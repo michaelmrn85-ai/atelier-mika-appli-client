@@ -65,6 +65,7 @@ class _CompteState extends State<Compte> {
     etat.profil = null;
     etat.credit = 0;
     etat.points = 0;
+    etat.achats = 0;
     etat.factures = [];
     etat.commandesWeb = [];
     etat.commande = null;
@@ -123,7 +124,7 @@ class _CompteState extends State<Compte> {
             ));
           }
           final cli = p['numero'] is num ? 'CLI-${(p['numero'] as num).toInt().toString().padLeft(4, '0')}' : '';
-          final achats = etat.points.clamp(0, 1000000);
+          final achats = etat.achats;
           final barre = (achats / 200).clamp(0.0, 1.0).toDouble();
           return Column(children: [
             Container(
@@ -157,7 +158,7 @@ class _CompteState extends State<Compte> {
                 ]),
                 const SizedBox(height: 6),
                 Text.rich(TextSpan(children: [
-                  TextSpan(text: euros(achats * 100), style: titre(26, c: Colors.white)),
+                  TextSpan(text: euros((achats * 100).round()), style: titre(26, c: Colors.white)),
                   TextSpan(text: ' d’achats', style: texte(13, c: const Color(0xFFC9D2C4), w: FontWeight.w600)),
                 ])),
                 const SizedBox(height: 8),

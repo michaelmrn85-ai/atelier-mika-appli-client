@@ -40,6 +40,7 @@ class Etat extends ChangeNotifier {
   bool cagnotte = true; // le client peut décliner la déduction de sa cagnotte
   int credit = 0; // lu sur le compte du client (en centimes)
   int points = 0;
+  double achats = 0; // achats en euros (factures payées) : carte de fidélité
   Map<String, dynamic>? profil;
   List<Map<String, dynamic>> factures = [], commandesWeb = [], devis = [];
   bool charge = false;
@@ -94,6 +95,7 @@ class Etat extends ChangeNotifier {
     if (d.ok) {
       credit = centimes(d.m['credit']);
       points = (d.m['points'] is num) ? (d.m['points'] as num).round() : 0;
+      achats = (d.m['achats'] is num) ? (d.m['achats'] as num).toDouble() : 0;
       factures = [for (final f in (d.m['factures'] as List? ?? [])) Map<String, dynamic>.from(f as Map)];
       devis = [for (final f in (d.m['devis'] as List? ?? [])) Map<String, dynamic>.from(f as Map)];
       commandesWeb = [for (final f in (d.m['web'] as List? ?? [])) Map<String, dynamic>.from(f as Map)];
