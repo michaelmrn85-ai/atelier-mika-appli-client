@@ -107,31 +107,25 @@ class _CoquilleState extends State<Coquille> {
             barre = _suivi('Commande ${c.numero}', 'Commande reçue', '${euros(c.total)} · étape 1 sur 5', 1, 5);
           }
           return Scaffold(
-            appBar: (i == 3 || (i == 4 && etat.profil != null)) ? null : i == 0 ? const Haut() : Haut(titreTxt: i == 2 ? 'Mon panier' : i == 3 ? 'Chat avec l’atelier' : i == 4 ? 'Mon compte' : 'Catalogue', panier: i != 2),
+            appBar: (i == 3 || (i == 4 && etat.profil != null)) ? null : i == 0 ? const Haut() : Haut(titreTxt: i == 2 ? 'Mon panier' : i == 3 ? 'Chat avec l’atelier' : i == 4 ? 'Mon compte' : 'Imprimer', panier: i != 2),
             body: _page(i),
             bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
               if (barre != null && (i == 0 || i == 1 || i == 4)) barre,
               Container(
-                height: 68 + MediaQuery.of(context).padding.bottom,
-                padding: EdgeInsets.fromLTRB(8, 0, 8, MediaQuery.of(context).padding.bottom),
-                decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: kT))),
-                child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-                  for (var k = 0; k < items.length; k++)
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => etat.aller(k),
-                      child: SizedBox(
-                        width: 62,
-                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Container(
-                            width: 52,
-                            height: 30,
-                            decoration: BoxDecoration(color: k == i ? kV : Colors.transparent, borderRadius: BorderRadius.circular(15)),
-                            child: Icon(items[k].$1, size: 22, color: k == i ? kN : kG),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(items[k].$2, style: texte(11.5, c: k == i ? kN : kG, w: k == i ? FontWeight.w700 : FontWeight.w500)),
-                        ]),
+                decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: kT, width: 1.5))),
+                child: Row(children: [
+                  // maquette 2027 : quatre onglets en texte seul (le panier s'ouvre par l'icône en haut et après « Ajouter au panier »)
+                  for (final t in const [('Accueil', 0), ('Imprimer', 1), ('Messages', 3), ('Compte', 4)])
+                    Expanded(
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => etat.aller(t.$2),
+                        child: Container(
+                          alignment: Alignment.center,
+                          padding: EdgeInsets.fromLTRB(0, 10, 0, 14 + MediaQuery.of(context).padding.bottom),
+                          decoration: BoxDecoration(border: Border(top: BorderSide(color: t.$2 == i ? kV : Colors.transparent, width: 3))),
+                          child: Text(t.$1, style: texte(12, c: t.$2 == i ? kN : kG, w: t.$2 == i ? FontWeight.w800 : FontWeight.w500)),
+                        ),
                       ),
                     ),
                 ]),
