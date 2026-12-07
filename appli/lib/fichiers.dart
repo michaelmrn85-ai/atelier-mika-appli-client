@@ -257,14 +257,14 @@ class ProdImpression extends Prod {
   @override
   (String, String)? note(Map<String, dynamic> c) => grand
       ? ('Aucun bord blanc.', 'Prolongez votre image de 3 à 5 mm au-delà du bord et gardez textes et logos à l’intérieur.')
-      : ('Bord blanc.', 'Environ 3 mm à gauche et 8 mm sur les autres côtés : gardez textes et logos à l’intérieur.');
+      : ('Bord blanc', 'Votre impression comportera un bord blanc d’environ 3 mm à gauche et 8 mm à droite, en haut et en bas.');
   @override
   List<(String, String)> notes(Map<String, dynamic> c) {
     final r = <(String, String)>[if (note(c) != null) note(c)!];
     if (!grand && c['impression'] == 1) {
       final g = _pap[c['papier'] ?? 0];
-      if (const ['90g', '100g', '120g', '160g', '200g', 'gloss_135g'].contains(g)) r.add(('Recto-verso de 90 à 200 g', 'Jeu de 1 mm entre le recto et le verso : en haut sur le recto et en bas sur le verso.'));
-      if (const ['250g', '300g'].contains(g)) r.add(('Recto-verso au-dessus de 200 g', 'Jeu de 2 à 3 mm : sur le côté droit sur le recto et sur le côté gauche sur le verso.'));
+      if (const ['90g', '100g', '120g', '160g', '200g', 'gloss_135g'].contains(g)) r.add(('Recto-verso de 90 à 200 g', 'Pour les jeux de cartes à imprimer, il y a un jeu de 1 mm entre le recto et le verso : en haut sur le recto et en bas sur le verso.'));
+      if (const ['250g', '300g'].contains(g)) r.add(('Recto-verso au-dessus de 200 g', 'Pour les jeux de cartes à imprimer, le jeu est plus important : de 2 à 3 mm, sur le côté droit sur le recto et sur le côté gauche sur le verso.'));
     }
     return r;
   }
