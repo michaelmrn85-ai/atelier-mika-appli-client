@@ -1,0 +1,14 @@
+#!/bin/bash
+# Autorisations et nom de l'appli dans le manifeste Android généré par « flutter create »
+# (sans la permission INTERNET, la version « release » ne peut joindre aucun serveur)
+set -e
+cd appli
+f=android/app/src/main/AndroidManifest.xml
+grep -q 'android.permission.INTERNET' "$f" || sed -i '0,/<application/s##<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$f"
+# Google Play : l'appli choisit les fichiers avec le sélecteur du système (aucun accès à la galerie) : on retire les autorisations photos/vidéos que des modules ajoutent
+grep -q 'xmlns:tools' "$f" || sed -i '0,/<manifest /s##<manifest xmlns:tools="http://schemas.android.com/tools" #' "$f"
+for perm in READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_AUDIO READ_EXTERNAL_STORAGE WRITE_EXTERNAL_STORAGE; do
+  grep -q "tools:node=\"remove\".*$perm\|$perm.*tools:node=\"remove\"" "$f" || sed -i "0,/<application/s##<uses-permission android:name=\"android.permission.$perm\" tools:node=\"remove\"/>\n    <application#" "$f"
+done
+sed -i 's#android:label="[^"]*"#android:label="Atelier Mika"#' "$f"
+grep -n 'INTERNET\|android:label' "$f"

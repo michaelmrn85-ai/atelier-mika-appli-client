@@ -1,0 +1,40 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'api.dart';
+
+/// Notifications instantanées (Firebase) : le serveur envoie directement, même appli fermée.
+/// Sans Firebase (fichier absent), l'appli continue avec la vérification toutes les 15 minutes.
+class Push {
+  static bool _pret = false;
+
+  static Future<void> demarrer() async {
+    try {
+      await Firebase.initializeApp();
+      _pret = true;
+      // canal « atelier » (importance haute) : celui que le serveur indique dans chaque notification
+      final p = FlutterLocalNotificationsPlugin();
+      await p.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+      await p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(const AndroidNotificationChannel('atelier', 'Atelier Mika', importance: Importance.high));
+      await FirebaseMessaging.instance.requestPermission();
+      FirebaseMessaging.instance.onTokenRefresh.listen((_) => enregistrer());
+      await enregistrer();
+    } catch (_) {}
+  }
+
+  /// À appeler dès que le client est connecté (et au démarrage)
+  static Future<void> enregistrer() async {
+    if (!_pret || !Api.connecte) return;
+    try {
+      final t = await FirebaseMessaging.instance.getToken();
+      if (t == null) return;
+      final prefs = await SharedPreferences.getInstance();
+      final chat = <String, dynamic>{};
+      final id = prefs.getString('chat_id') ?? '', jeton = prefs.getString('chat_jeton') ?? '';
+      if (id.isNotEmpty) chat['chat'] = {'id': id, 'jeton': jeton};
+      final r = await Api.post('/api/push/fcm', {'token': t, ...chat});
+      await prefs.setBool('fcm_ok', r.ok);
+    } catch (_) {}
+  }
+}

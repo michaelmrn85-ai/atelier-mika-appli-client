@@ -1,0 +1,219 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'etat.dart';
+
+const kV = Color(0xFF79FF22);
+const kN = Color(0xFF0D0F0D);
+const kG = Color(0xFF5B6358);
+const kT = Color(0xFFE3E8DF);
+const kD = Color(0xFFF1FFE5);
+
+TextStyle titre(double s, {Color c = kN}) =>
+    GoogleFonts.montserrat(fontSize: s, fontWeight: FontWeight.w800, color: c, height: 1.15);
+TextStyle texte(double s, {Color c = kN, FontWeight w = FontWeight.w400}) =>
+    GoogleFonts.inter(fontSize: s, fontWeight: w, color: c, height: 1.35);
+
+ThemeData theme() => ThemeData(
+      useMaterial3: true,
+      scaffoldBackgroundColor: Colors.white,
+      colorScheme: ColorScheme.fromSeed(seedColor: kV, primary: kN),
+      textTheme: GoogleFonts.interTextTheme(),
+    );
+
+/// Bouton vert principal (hauteur 54, comme sur la maquette)
+class BoutonVert extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  const BoutonVert(this.label, this.onTap, {super.key});
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 54,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(14)),
+          child: Text(label, style: titre(16)),
+        ),
+      );
+}
+
+/// Bouton à contour (invité, Google…)
+class BoutonContour extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  final bool noir;
+  const BoutonContour(this.label, this.onTap, {super.key, this.noir = false});
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 52,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+              border: Border.all(color: noir ? kN : kT, width: 1.5), borderRadius: BorderRadius.circular(14)),
+          child: Text(label, style: texte(15, w: FontWeight.w700)),
+        ),
+      );
+}
+
+/// Champ de saisie (étiquette en gras, bord arrondi)
+class Champ extends StatelessWidget {
+  final String label;
+  final TextEditingController c;
+  final bool requis, secret;
+  final TextInputType type;
+  final VoidCallback? onFin;
+  const Champ(this.label, this.c, {super.key, this.requis = false, this.secret = false, this.type = TextInputType.text, this.onFin});
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text.rich(TextSpan(children: [
+          TextSpan(text: label, style: texte(13, w: FontWeight.w700)),
+          if (requis) TextSpan(text: ' *', style: texte(13, c: const Color(0xFF2F7A06), w: FontWeight.w700)),
+        ])),
+        const SizedBox(height: 6),
+        TextField(
+          controller: c,
+          obscureText: secret,
+          keyboardType: type,
+          onEditingComplete: onFin == null ? null : () { FocusManager.instance.primaryFocus?.unfocus(); onFin!(); },
+          style: texte(15),
+          decoration: InputDecoration(
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kT, width: 1.5)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kN, width: 1.5)),
+          ),
+        ),
+      ]);
+}
+
+/// Habillage de Noël : du 1er décembre au 6 janvier (disparaît tout seul ensuite)
+bool noel() {
+  final n = DateTime.now();
+  return n.month == 12 || (n.month == 1 && n.day <= 6);
+}
+
+const kRouge = Color(0xFFD8262C);
+
+/// Guirlande lumineuse, neige qui tombe et bord enneigé sur le bandeau noir
+class _DecoHaut extends CustomPainter {
+  final double haut;
+  const _DecoHaut(this.haut);
+  @override
+  void paint(Canvas c, Size s) {
+    final fil = Paint()
+      ..color = const Color(0xFF4A4F4A)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+    final cols = [kRouge, kV, const Color(0xFFFFD23F)];
+    final y0 = haut + 2;
+    final chemin = Path()..moveTo(-28, y0);
+    var k = 0;
+    for (double x = -28; x < s.width + 64; x += 64) {
+      chemin.quadraticBezierTo(x + 32, y0 + 16, x + 64, y0);
+      final col = cols[k % 3];
+      c.drawCircle(Offset(x + 32, y0 + 8), 8, Paint()..color = col.withOpacity(0.22));
+      c.drawCircle(Offset(x + 32, y0 + 8), 4.2, Paint()..color = col);
+      k++;
+    }
+    c.drawPath(chemin, fil);
+    final neige = Paint()..color = Colors.white;
+    for (var i = 0; i < 26; i++) {
+      final x = (i * 53 + 17) % s.width;
+      final y = haut + 22 + (i * 37) % (s.height - haut - 34).clamp(10, 200);
+      c.drawCircle(Offset(x, y), 1.1 + (i % 3) * 0.55, neige..color = Colors.white.withOpacity(0.55 + (i % 4) * 0.1));
+    }
+    final bord = Path()..moveTo(0, s.height);
+    for (double x = 0; x <= s.width + 40; x += 40) {
+      bord.quadraticBezierTo(x + 10, s.height - 9, x + 20, s.height - 4);
+      bord.quadraticBezierTo(x + 30, s.height + 1, x + 40, s.height - 5);
+    }
+    bord
+      ..lineTo(s.width + 40, s.height + 2)
+      ..lineTo(0, s.height + 2)
+      ..close();
+    c.drawPath(bord, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(_DecoHaut o) => o.haut != haut;
+}
+
+/// Bonnet de Père Noël posé sur le sommet du « A » du logo
+class _Bonnet extends CustomPainter {
+  @override
+  void paint(Canvas c, Size s) {
+    final rouge = Path()
+      ..moveTo(3, 21)
+      ..cubicTo(5, 7, 15, 1, 24, 3)
+      ..cubicTo(31, 5, 35, 14, 34, 25)
+      ..cubicTo(31, 24, 30, 22, 29, 21)
+      ..close();
+    c.drawPath(rouge, Paint()..color = kRouge);
+    final pli = Path()
+      ..moveTo(3, 21)
+      ..cubicTo(6, 12, 12, 8, 18, 8)
+      ..cubicTo(14, 12, 12, 16, 12, 21)
+      ..close();
+    c.drawPath(pli, Paint()..color = const Color(0xFFA81C22));
+    final blanc = Paint()..color = Colors.white;
+    c.drawCircle(const Offset(34, 26), 4.6, blanc);
+    c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(0, 19, 36, 9), const Radius.circular(4.5)), blanc);
+    c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(2, 25.5, 32, 2.5), const Radius.circular(1.2)), Paint()..color = const Color(0xFFE3E8DF));
+  }
+
+  @override
+  bool shouldRepaint(_Bonnet o) => false;
+}
+
+/// Bandeau noir du haut (logo ou titre, flèche retour, panier)
+class Haut extends StatelessWidget implements PreferredSizeWidget {
+  final String? titreTxt;
+  final bool retour, panier;
+  const Haut({super.key, this.titreTxt, this.retour = false, this.panier = true});
+  @override
+  Size get preferredSize => Size.fromHeight(noel() ? 68 : 60);
+  @override
+  Widget build(BuildContext context) {
+    final fete = noel(), haut = MediaQuery.of(context).padding.top;
+    final h = (fete ? 68.0 : 60.0) + haut;
+    final barre = Container(
+      color: kN,
+      height: h,
+      padding: EdgeInsets.fromLTRB(retour ? 6 : 16, haut + (fete ? 8 : 0), 16, 0),
+      child: Row(children: [
+        if (retour) IconButton(onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.arrow_back, color: Colors.white)),
+        Expanded(child: titreTxt != null ? Text(titreTxt!, style: titre(18, c: Colors.white)) : const _Logo()),
+        if (panier)
+          GestureDetector(
+              onTap: () {
+                etat.aller(2);
+                Navigator.of(context).popUntil((r) => r.isFirst);
+              },
+              child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.shopping_cart_outlined, color: Colors.white, size: 24))),
+      ]),
+    );
+    if (!fete) return barre;
+    return SizedBox(
+      height: h,
+      child: Stack(children: [
+        barre,
+        Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _DecoHaut(haut)))),
+        if (titreTxt == null && !retour)
+          Positioned(left: 17, top: haut, child: IgnorePointer(child: Transform.rotate(angle: -0.17, child: CustomPaint(size: const Size(40, 32), painter: _Bonnet())))),
+      ]),
+    );
+  }
+}
+
+class _Logo extends StatelessWidget {
+  const _Logo();
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: SizedBox(height: 28, child: _svg('assets/logo/logo-complet-blanc-vert.svg')),
+      );
+}
+
+Widget _svg(String a, {double? h}) => SvgPicture.asset(a, height: h, fit: BoxFit.contain);

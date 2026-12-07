@@ -1,0 +1,6 @@
+.dart_tool/
+build/
+android/
+*.keystore
+*.jks
+google-services.json

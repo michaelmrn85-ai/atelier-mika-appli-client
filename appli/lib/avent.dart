@@ -1,0 +1,153 @@
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'theme.dart';
+
+/// Calendrier de l'avent : du 1er au 23 décembre 2026, une carte à gratter par jour (une fois par jour).
+/// Les offres sont celles du site (tarifs.js) ; la remise est appliquée par le serveur au récapitulatif.
+const _offres = {
+  1: 'Tirages photo 10×15', 2: 'Impression de documents', 3: 'Plastification', 4: 'Reliure', 5: 'Tirages photo 13×18',
+  6: 'Toute la boutique (Saint-Nicolas)', 7: 'Affiches et plans jusqu’au A1', 8: 'Tirages photo A4', 9: 'Idées cadeaux',
+  10: 'Menus de fêtes', 11: 'Impression de documents', 12: 'Tous les tirages photo', 13: 'Reliure', 14: 'Plastification',
+  15: 'Tirages photo 10×15', 16: 'Flyers pour vos événements', 17: 'Affiches et plans jusqu’au A1', 18: 'Tirages photo 13×18',
+  19: 'Sets de table', 20: 'Toute la boutique', 21: 'Tirages photo A4', 22: 'Toute la boutique (dernier jour avant la fermeture)', 23: 'Tous les tirages photo',
+};
+
+const _fond = Color(0xFF8F1A24), _carte = Color(0xFFA31F2A), _or = Color(0xFFF2C94C), _orClair = Color(0xFFFFE08A), _vert = Color(0xFF1F6B2E);
+
+DateTime _paris() => DateTime.now().toUtc().add(const Duration(hours: 1));
+
+/// À appeler à l'ouverture de l'appli : montre la carte du jour si elle n'a pas encore été vue aujourd'hui.
+Future<void> montrerAvent(BuildContext context) async {
+  final d = _paris();
+  if (d.year != 2026 || d.month != 12 || d.day < 1 || d.day > 23) return;
+  final cle = '2026-12-${d.day.toString().padLeft(2, '0')}';
+  try {
+    final p = await SharedPreferences.getInstance();
+    if (p.getString('mkAvent') == cle) return;
+    await p.setString('mkAvent', cle);
+  } catch (_) {}
+  if (!context.mounted) return;
+  await showDialog(context: context, barrierDismissible: false, barrierColor: Colors.black87, builder: (_) => GratterAvent(jour: d.day));
+}
+
+class GratterAvent extends StatefulWidget {
+  final int jour;
+  const GratterAvent({super.key, required this.jour});
+  @override
+  State<GratterAvent> createState() => _GratterAventState();
+}
+
+class _GratterAventState extends State<GratterAvent> {
+  final List<List<Offset>> traits = [];
+  final Set<int> cases = {};
+  bool revele = false;
+  static const _cols = 12, _lignes = 8;
+
+  void _toucher(Offset p, Size s) {
+    final cx = (p.dx / s.width * _cols).floor().clamp(0, _cols - 1), cy = (p.dy / s.height * _lignes).floor().clamp(0, _lignes - 1);
+    cases.add(cy * _cols + cx);
+    if (!revele && cases.length >= (_cols * _lignes * 0.4)) revele = true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final txt = _offres[widget.jour] ?? '';
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(16),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+        decoration: BoxDecoration(color: _fond, borderRadius: BorderRadius.circular(24), border: Border.all(color: _or, width: 2)),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Align(alignment: Alignment.centerRight, child: GestureDetector(onTap: () => Navigator.pop(context), child: const Icon(Icons.close, color: Color(0xFFFFD9D9)))),
+          Text('Calendrier de l’avent · jour ${widget.jour}', textAlign: TextAlign.center, style: titre(21, c: _orClair)),
+          const SizedBox(height: 4),
+          Text('Une offre chaque jour jusqu’au 23 décembre', textAlign: TextAlign.center, style: texte(13.5, c: const Color(0xFFFFD9D9), w: FontWeight.w600)),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              height: 200,
+              decoration: BoxDecoration(color: _carte, border: Border.all(color: _vert, width: 2), borderRadius: BorderRadius.circular(18)),
+              child: LayoutBuilder(builder: (ctx, cs) {
+                final s = Size(cs.maxWidth, 200);
+                return Stack(children: [
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Text('−20 %', style: titre(54, c: const Color(0xFFFFF3C4))),
+                        Text(txt, textAlign: TextAlign.center, style: titre(17, c: const Color(0xFFFFF8E6))),
+                        const SizedBox(height: 4),
+                        Text('Aujourd’hui seulement, déduit au récapitulatif', textAlign: TextAlign.center, style: texte(12, c: const Color(0xFFFFD9D9), w: FontWeight.w600)),
+                      ]),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      ignoring: revele,
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 450),
+                        opacity: revele ? 0 : 1,
+                        child: GestureDetector(
+                          onPanStart: (d) => setState(() {
+                            traits.add([d.localPosition]);
+                            _toucher(d.localPosition, s);
+                          }),
+                          onPanUpdate: (d) => setState(() {
+                            traits.last.add(d.localPosition);
+                            _toucher(d.localPosition, s);
+                          }),
+                          child: CustomPaint(size: s, painter: _Gratte(traits)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ]);
+              }),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (revele)
+            GestureDetector(
+              onTap: () => Navigator.pop(context),
+              child: Container(width: double.infinity, height: 50, alignment: Alignment.center, decoration: BoxDecoration(borderRadius: BorderRadius.circular(25), gradient: const LinearGradient(colors: [_or, _orClair])), child: Text('J’en profite', style: titre(17, c: const Color(0xFF5A0F16)))),
+            )
+          else
+            GestureDetector(onTap: () => setState(() => revele = true), child: Padding(padding: const EdgeInsets.all(8), child: Text('Révéler sans gratter', style: texte(13, c: const Color(0xFFFFD9D9), w: FontWeight.w700)))),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Gratte extends CustomPainter {
+  final List<List<Offset>> traits;
+  _Gratte(this.traits);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    canvas.saveLayer(r, Paint());
+    canvas.drawRect(r, Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [_or, _orClair, _or]).createShader(r));
+    final t = TextPainter(text: TextSpan(text: 'GRATTE ICI', style: titre(24, c: const Color(0x995A0F16))), textDirection: TextDirection.ltr)..layout();
+    t.paint(canvas, Offset((size.width - t.width) / 2, (size.height - t.height) / 2));
+    final c = Paint()..blendMode = BlendMode.clear..style = PaintingStyle.stroke..strokeWidth = 40..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round;
+    for (final l in traits) {
+      if (l.length == 1) {
+        canvas.drawCircle(l.first, 20, Paint()..blendMode = BlendMode.clear);
+      } else {
+        final p = Path()..moveTo(l.first.dx, l.first.dy);
+        for (final o in l.skip(1)) {
+          p.lineTo(o.dx, o.dy);
+        }
+        canvas.drawPath(p, c);
+      }
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_Gratte old) => true;
+}

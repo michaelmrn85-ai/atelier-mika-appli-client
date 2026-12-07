@@ -1,0 +1,47 @@
+name: Appli client (Flutter, fichier de test)
+
+on:
+  push:
+    branches: [main]
+    paths: ['appli/**', '.github/workflows/appli-client.yml', '.github/scripts/sdk36.sh', '.github/scripts/manifeste.sh', '.github/scripts/notif.sh', '.github/scripts/firebase.sh']
+  workflow_dispatch:
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Préparer le projet Android
+        working-directory: appli
+        run: flutter create --org fr.ateliermika --project-name app --platforms android . && rm -rf test
+      - name: Autorisations (Internet) et nom de l'appli
+        run: |
+          bash .github/scripts/manifeste.sh
+          cp -r appli/icone/mipmap-* appli/android/app/src/main/res/
+          rm -f appli/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+      - name: Notifications (desugaring, autorisation)
+        run: bash .github/scripts/notif.sh
+      - name: Firebase (notifications instantanées)
+        env:
+          FIREBASE_JSON: ${{ secrets.FIREBASE_CLIENT_JSON }}
+        run: bash .github/scripts/firebase.sh appli
+      - name: Analyse
+        working-directory: appli
+        run: flutter pub get && flutter analyze lib --no-fatal-infos --no-fatal-warnings
+      - name: Aligner la version du kit Android des modules (compileSdk 36)
+        run: bash .github/scripts/sdk36.sh
+      - name: Fabriquer le fichier de test (.apk)
+        working-directory: appli
+        run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atelier-mika-client-apk
+          retention-days: 1
+          path: appli/build/app/outputs/flutter-apk/app-release.apk
