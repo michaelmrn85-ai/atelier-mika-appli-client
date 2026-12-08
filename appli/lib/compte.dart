@@ -79,7 +79,7 @@ class _CompteState extends State<Compte> {
       context: context,
       builder: (c) => AlertDialog(
         title: Text('Supprimer mon compte ?', style: titre(17)),
-        content: const Text('Votre compte, votre carte de fidélité et votre crédit seront effacés. Les factures déjà émises sont conservées par l’atelier, comme la loi l’impose. Cette action est définitive.'),
+        content: const Text('Votre compte, votre carte de fidélité et votre cagnotte d’impression seront effacés. Les factures déjà émises sont conservées par l’atelier, comme la loi l’impose. Cette action est définitive.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
           TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Supprimer', style: TextStyle(color: Color(0xFFB91C1C)))),
@@ -109,7 +109,7 @@ class _CompteState extends State<Compte> {
                 const SizedBox(height: 24),
                 const Icon(Icons.person_outline, size: 48, color: kG),
                 espace(12),
-                Text('Connectez-vous pour retrouver votre crédit, votre carte de fidélité et vos factures.', textAlign: TextAlign.center, style: texte(14.5, c: kG)),
+                Text('Connectez-vous pour retrouver votre cagnotte d’impression, votre carte de fidélité et vos factures.', textAlign: TextAlign.center, style: texte(14.5, c: kG)),
                 espace(16),
                 SizedBox(
                     width: 240,
@@ -178,7 +178,7 @@ class _CompteState extends State<Compte> {
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kN, width: 2)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('MON CRÉDIT', style: texte(12, c: kG, w: FontWeight.w700).copyWith(letterSpacing: 1.2)),
+                Text('MA CAGNOTTE D’IMPRESSION', style: texte(12, c: kG, w: FontWeight.w700).copyWith(letterSpacing: 1.2)),
                 const SizedBox(height: 4),
                 Text(euros(etat.credit), style: titre(26)),
                 const SizedBox(height: 2),

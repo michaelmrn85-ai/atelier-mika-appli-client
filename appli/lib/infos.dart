@@ -3,6 +3,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'theme.dart';
 import 'commun.dart';
+import 'pages_appli.dart';
 
 const _site = 'https://atelier-mika.fr';
 
@@ -121,12 +122,12 @@ class BlocInfos extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _titre('Tarifs'),
-        _l(context, Icons.receipt_long_outlined, 'Tarifs d’impression', () => PageWeb('Tarifs', '$_site/#tarifs-complets')),
+        _l(context, Icons.receipt_long_outlined, 'Tarifs d’impression', () => const TarifsEcran()),
         _titre('Informations légales'),
-        _l(context, Icons.balance_outlined, 'Mentions légales', () => PageWeb('Mentions légales', '$_site/#doc-mentions-legales')),
-        _l(context, Icons.description_outlined, 'Conditions générales de vente', () => PageWeb('Conditions générales de vente', '$_site/#doc-cgv')),
-        _l(context, Icons.shield_outlined, 'Confidentialité et données', () => PageWeb('Confidentialité', '$_site/confidentialite-appli.html')),
-        _l(context, Icons.cookie_outlined, 'Cookies', () => PageWeb('Cookies', '$_site/#doc-cookies')),
+        _l(context, Icons.balance_outlined, 'Mentions légales', () => const LegalEcran('mentions-legales', 'Mentions légales')),
+        _l(context, Icons.description_outlined, 'Conditions générales de vente', () => const LegalEcran('cgv', 'Conditions générales de vente')),
+        _l(context, Icons.shield_outlined, 'Confidentialité et données', () => const LegalEcran('confidentialite', 'Confidentialité et données')),
+        _l(context, Icons.cookie_outlined, 'Cookies', () => const LegalEcran('cookies', 'Cookies et stockage')),
         _titre('L’appli'),
         _l(context, Icons.info_outline, 'À propos de l’appli', () => const AProposEcran()),
       ]);

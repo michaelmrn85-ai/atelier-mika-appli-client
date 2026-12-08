@@ -148,7 +148,16 @@ class _CommandeDetailState extends State<CommandeDetail> {
         const Titre('Suivi'),
         espace(12),
         for (final (i, e) in etapes.indexed)
-          Padding(
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: e['noter'] == true
+                ? () async {
+                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AvisCommandeEcran('${o['cle']}')));
+                    await etat.charger();
+                    if (mounted) Navigator.of(context).pop();
+                  }
+                : null,
+            child: Padding(
             padding: const EdgeInsets.only(bottom: 4),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Column(children: [
@@ -166,11 +175,12 @@ class _CommandeDetailState extends State<CommandeDetail> {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${e['nom']}', style: texte(14.5, c: e['fait'] == true || e['actif'] == true ? kN : kG, w: e['actif'] == true ? FontWeight.w800 : FontWeight.w600)),
                     if (_dateFr(e['date']).isNotEmpty) Text(_dateFr(e['date']), style: texte(12.5, c: kG)),
+                    if (e['noter'] == true && e['fait'] != true) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Appuyez pour noter votre commande', style: texte(12.5, c: kN, w: FontWeight.w700))),
                   ]),
                 ),
               ),
             ]),
-          ),
+          )),
         if (bat != null) ...[
           espace(18),
           const Titre('Bon à tirer (BAT)'),
@@ -387,6 +397,86 @@ class _EnqueteEcranState extends State<EnqueteEcran> {
                 espace(12),
                 Champ('Ce qui peut être amélioré (écran, bouton, texte, prix…)', ameliorerTxt),
                 if (erreur != null) ...[espace(12), Text(erreur!, style: texte(13, c: const Color(0xFFB3261E), w: FontWeight.w700))],
+              ]),
+        bottomNavigationBar: fait
+            ? BarreBouton(BoutonVert('Retour', () => Navigator.of(context).pop()))
+            : BarreBouton(occupe ? const SizedBox(height: 54, child: Center(child: CircularProgressIndicator(color: kN))) : BoutonVert('Envoyer mon avis', _envoyer)),
+      );
+}
+
+// ---------------------------------------------------------------- Noter une commande terminée
+
+class AvisCommandeEcran extends StatefulWidget {
+  final String cle;
+  const AvisCommandeEcran(this.cle, {super.key});
+  @override
+  State<AvisCommandeEcran> createState() => _AvisCommandeEcranState();
+}
+
+class _AvisCommandeEcranState extends State<AvisCommandeEcran> {
+  final texteAvis = TextEditingController();
+  int note = 0;
+  bool autorise = false, occupe = false, fait = false;
+  String? erreur;
+
+  Future<void> _envoyer() async {
+    if (note < 1) {
+      setState(() => erreur = 'Choisissez une note de 1 à 5 étoiles.');
+      return;
+    }
+    setState(() {
+      occupe = true;
+      erreur = null;
+    });
+    final r = await Api.post('/api/compte/avis', {'cle': widget.cle, 'note': note, 'texte': texteAvis.text.trim(), 'autorise': autorise});
+    if (!mounted) return;
+    setState(() {
+      occupe = false;
+      fait = r.ok;
+      erreur = r.ok ? null : r.erreur;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: const Haut(titreTxt: 'Noter ma commande', retour: true, panier: false),
+        body: fait
+            ? Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Container(width: 76, height: 76, decoration: const BoxDecoration(color: kN, shape: BoxShape.circle), child: const Icon(Icons.check, color: kV, size: 40)),
+                  espace(14),
+                  Text('Merci !', style: titre(24)),
+                  espace(8),
+                  Text('Votre avis a bien été enregistré.', textAlign: TextAlign.center, style: texte(14.5, c: kG)),
+                ]),
+              )
+            : ListView(padding: const EdgeInsets.all(16), children: [
+                Text('Votre commande est terminée', style: titre(21)),
+                espace(6),
+                Text('Votre avis nous aide à nous améliorer. Il ne s’affiche sur le site qu’avec votre autorisation.', style: texte(14, c: kG)),
+                espace(18),
+                Text('VOTRE NOTE', style: texte(13, c: kG, w: FontWeight.w700)),
+                espace(8),
+                Row(children: [
+                  for (var i = 1; i <= 5; i++)
+                    GestureDetector(
+                      onTap: () => setState(() => note = i),
+                      child: Padding(padding: const EdgeInsets.only(right: 6), child: Icon(i <= note ? Icons.star : Icons.star_border, size: 40, color: i <= note ? kN : kG)),
+                    ),
+                ]),
+                espace(16),
+                Champ('Votre commentaire (facultatif)', texteAvis),
+                espace(8),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  activeColor: kN,
+                  value: autorise,
+                  onChanged: (v) => setState(() => autorise = v == true),
+                  title: Text('J’autorise Atelier Mika à afficher mon avis sur son site', style: texte(13.5)),
+                ),
+                if (erreur != null) ...[espace(8), Text(erreur!, style: texte(13, c: const Color(0xFFB3261E), w: FontWeight.w700))],
               ]),
         bottomNavigationBar: fait
             ? BarreBouton(BoutonVert('Retour', () => Navigator.of(context).pop()))
