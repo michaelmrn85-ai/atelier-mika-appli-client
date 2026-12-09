@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:http/http.dart' show MultipartRequest, MultipartFile, Response;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -112,6 +113,9 @@ class Api {
         await post('/api/push/fcm/desabonnement', {'token': token});
       } catch (_) {}
     }
+    try {
+      await FirebaseMessaging.instance.deleteToken();
+    } catch (_) {}
     _cookie = '';
     await p.remove('cookie');
     await p.remove('fcm_ok');
