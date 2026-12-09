@@ -8,6 +8,7 @@ import 'compte.dart';
 import 'etat.dart';
 import 'commun.dart';
 import 'avent.dart';
+import 'evenement.dart';
 import 'devis_valider.dart';
 
 /// Barre du bas : Accueil, Catalogue, Panier, Chat, Compte
@@ -22,7 +23,13 @@ class _CoquilleState extends State<Coquille> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) montrerAvent(context).then((_) { if (mounted) montrerDevisAValider(context); });
+      () async {
+        if (!mounted) return;
+        await montrerEvenement(context);
+        if (!mounted) return;
+        await montrerAvent(context);
+        if (mounted) montrerDevisAValider(context);
+      }();
     });
   }
 
