@@ -6,6 +6,7 @@ import 'connexion.dart';
 import 'shell.dart';
 import 'api.dart';
 import 'etat.dart';
+import 'vitrine.dart';
 import 'horaires.dart';
 import 'notif.dart';
 import 'push.dart';
@@ -49,6 +50,7 @@ class _DemarrageState extends State<Demarrage> {
     final prefs = await SharedPreferences.getInstance();
     etat.charger();
     Horaires.i.charger();
+    Vitrine.i.charger();
     Notif.autoriser();
     Push.demarrer();
     await Future.delayed(const Duration(milliseconds: 4600));

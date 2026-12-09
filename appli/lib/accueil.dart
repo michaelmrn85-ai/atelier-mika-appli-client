@@ -7,6 +7,8 @@ import 'devis.dart';
 import 'fichiers.dart';
 import 'compte_ecrans.dart';
 import 'horaires.dart';
+import 'vitrine.dart';
+import 'api.dart';
 
 class Accueil extends StatelessWidget {
   const Accueil({super.key});
@@ -27,6 +29,39 @@ class Accueil extends StatelessWidget {
           ),
         ]),
       ));
+
+  // Où mène une carte de la Vitrine : les quatre cartes d'origine gardent leur écran, les autres ouvrent le catalogue
+  Widget Function()? _ecranDe(CarteVitrine c) {
+    final k = c.photo.isNotEmpty ? '' : c.img;
+    if (k == 'documents.jpg') return () => const Deposer();
+    if (k == 'photos.jpg') return () => MesFichiers(ProdPhoto());
+    if (k == 'flyers.jpg') return () => const Support(type: 'flyers');
+    if (k == 'plans.jpg') return () => const Deposer(type: 'plans');
+    return null;
+  }
+
+  Widget _carteVitrine(BuildContext context, CarteVitrine c) {
+    final ecran = _ecranDe(c);
+    final Widget visuel = c.photo.isNotEmpty
+        ? Image.network('${Api.base}/accueil-photo/${c.photo}', height: 84, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(height: 84, color: kD))
+        : Image.asset('assets/img/${c.img}', height: 84, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(height: 84, color: kD));
+    return GestureDetector(
+        onTap: () => ecran != null ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => ecran())) : etat.aller(1),
+        child: Container(
+          decoration: BoxDecoration(border: Border.all(color: kT), borderRadius: BorderRadius.circular(16), color: Colors.white),
+          clipBehavior: Clip.antiAlias,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            visuel,
+            Padding(
+              padding: const EdgeInsets.all(10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(c.nom, style: titre(14)),
+                if (c.sous.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(c.sous, style: texte(12.5, c: kG))),
+              ]),
+            ),
+          ]),
+        ));
+  }
 
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
@@ -67,28 +102,38 @@ class Accueil extends StatelessWidget {
                     ]),
                   )),
         const SizedBox(height: 18),
-        Row(children: [
-          Transform(
-              transform: Matrix4.skewX(-0.24),
-              child: Container(width: 7, height: 24, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
-          const SizedBox(width: 10),
-          Text('Les plus demandés', style: titre(20)),
-        ]),
-        const SizedBox(height: 12),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 0.98,
-          children: [
-            _carte(context, 'assets/img/documents.jpg', 'Impression de documents', () => const Deposer(), 'A5, A4, A3 en volume'),
-            _carte(context, 'assets/img/photos.jpg', 'Impression photos', () => MesFichiers(ProdPhoto()), '10×15, 13×18, A4'),
-            _carte(context, 'assets/img/flyers.jpg', 'Flyers', () => const Support(type: 'flyers')),
-            _carte(context, 'assets/img/plans.jpg', 'Plans', () => const Deposer(type: 'plans')),
-          ],
-        ),
+        ListenableBuilder(
+            listenable: Vitrine.i,
+            builder: (_, __) {
+              final v = Vitrine.i;
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Transform(
+                      transform: Matrix4.skewX(-0.24),
+                      child: Container(width: 7, height: 24, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(v.titre, style: titre(20))),
+                ]),
+                if (v.sousTitre.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(v.sousTitre, style: texte(13.5, c: kG))),
+                const SizedBox(height: 12),
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: 0.98,
+                  children: v.cartes != null
+                      ? [for (final c in v.cartes!) _carteVitrine(context, c)]
+                      : [
+                          _carte(context, 'assets/img/documents.jpg', 'Impression de documents', () => const Deposer(), 'A5, A4, A3 en volume'),
+                          _carte(context, 'assets/img/photos.jpg', 'Impression photos', () => MesFichiers(ProdPhoto()), '10×15, 13×18, A4'),
+                          _carte(context, 'assets/img/flyers.jpg', 'Flyers', () => const Support(type: 'flyers')),
+                          _carte(context, 'assets/img/plans.jpg', 'Plans', () => const Deposer(type: 'plans')),
+                        ],
+                ),
+              ]);
+            }),
         const SizedBox(height: 14),
         GestureDetector(
           onTap: () => etat.aller(1),

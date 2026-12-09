@@ -416,7 +416,7 @@ class AvisCommandeEcran extends StatefulWidget {
 class _AvisCommandeEcranState extends State<AvisCommandeEcran> {
   final texteAvis = TextEditingController();
   int note = 0;
-  bool autorise = false, occupe = false, fait = false;
+  bool occupe = false, fait = false;
   String? erreur;
 
   Future<void> _envoyer() async {
@@ -424,16 +424,24 @@ class _AvisCommandeEcranState extends State<AvisCommandeEcran> {
       setState(() => erreur = 'Choisissez une note de 1 à 5 étoiles.');
       return;
     }
+    if (texteAvis.text.trim().length < 5) {
+      setState(() => erreur = 'Le commentaire est obligatoire : dites-nous en quelques mots ce que vous avez pensé de votre commande.');
+      return;
+    }
     setState(() {
       occupe = true;
       erreur = null;
     });
-    final r = await Api.post('/api/compte/avis', {'cle': widget.cle, 'note': note, 'texte': texteAvis.text.trim(), 'autorise': autorise});
+    // Nouvel avis : note + commentaire obligatoire ; il n'apparaît sur le site qu'avec le feu vert de l'atelier
+    final r = await Api.post('/api/avis-clients', {'note': note, 'commentaire': texteAvis.text.trim(), 'commande': widget.cle});
+    final dejaDonne = r.statut == 409;
+    // Referme l'étape « Noter ma commande » du suivi (ancienne route, sans autorisation d'affichage)
+    if (r.ok || dejaDonne) await Api.post('/api/compte/avis', {'cle': widget.cle, 'note': note, 'texte': texteAvis.text.trim(), 'autorise': false});
     if (!mounted) return;
     setState(() {
       occupe = false;
-      fait = r.ok;
-      erreur = r.ok ? null : r.erreur;
+      fait = r.ok || dejaDonne;
+      erreur = (r.ok || dejaDonne) ? null : r.erreur;
     });
   }
 
@@ -448,13 +456,13 @@ class _AvisCommandeEcranState extends State<AvisCommandeEcran> {
                   espace(14),
                   Text('Merci !', style: titre(24)),
                   espace(8),
-                  Text('Votre avis a bien été enregistré.', textAlign: TextAlign.center, style: texte(14.5, c: kG)),
+                  Text('Votre avis a bien été enregistré. Il sera visible sur notre site après validation par l’atelier.', textAlign: TextAlign.center, style: texte(14.5, c: kG)),
                 ]),
               )
             : ListView(padding: const EdgeInsets.all(16), children: [
                 Text('Votre commande est terminée', style: titre(21)),
                 espace(6),
-                Text('Votre avis nous aide à nous améliorer. Il ne s’affiche sur le site qu’avec votre autorisation.', style: texte(14, c: kG)),
+                Text('Votre note et votre commentaire nous aident à nous améliorer. Ils ne s’affichent sur notre site qu’après validation par l’atelier.', style: texte(14, c: kG)),
                 espace(18),
                 Text('VOTRE NOTE', style: texte(13, c: kG, w: FontWeight.w700)),
                 espace(8),
@@ -466,16 +474,7 @@ class _AvisCommandeEcranState extends State<AvisCommandeEcran> {
                     ),
                 ]),
                 espace(16),
-                Champ('Votre commentaire (facultatif)', texteAvis),
-                espace(8),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  activeColor: kN,
-                  value: autorise,
-                  onChanged: (v) => setState(() => autorise = v == true),
-                  title: Text('J’autorise Atelier Mika à afficher mon avis sur son site', style: texte(13.5)),
-                ),
+                Champ('Votre commentaire (obligatoire)', texteAvis),
                 if (erreur != null) ...[espace(8), Text(erreur!, style: texte(13, c: const Color(0xFFB3261E), w: FontWeight.w700))],
               ]),
         bottomNavigationBar: fait
