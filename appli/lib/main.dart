@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'theme.dart';
 import 'splash.dart';
@@ -14,6 +15,7 @@ import 'miseajour.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
   Notif.demarrer();
   runApp(const AtelierMika());
   Future.delayed(const Duration(seconds: 4), () => MiseAJour.verifier(() => navCle.currentContext, 'd’Atelier Mika'));
