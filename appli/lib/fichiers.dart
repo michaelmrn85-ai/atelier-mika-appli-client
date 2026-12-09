@@ -1041,7 +1041,7 @@ class _MesFichiersState extends State<MesFichiers> {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6F2),
       body: Column(children: [
-        EnteteM(p is ProdImpression ? 'Imprimer' : p.libelle, p is ProdImpression ? 'Mes documents' : 'Imprimer'),
+        EnteteM(p is ProdImpression ? ((p as ProdImpression).type == 'plans' ? 'Impression de plans' : (p as ProdImpression).type == 'affiches' ? 'Impression d’affiches' : 'Impression de documents') : p.libelle, 'Imprimer'),
         Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), children: [
         if (p.intro != null) ...[
           Text(p.libelle, style: titre(22)),
