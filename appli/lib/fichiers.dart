@@ -690,23 +690,17 @@ class ProdPhoto extends Prod {
         Row(children: [SegC('Marge', const ['Avec marge', 'Sans marge'], c['marge'], (i) { c['marge'] = i; maj(); })]),
         QteC(c['qte'], (n) { c['qte'] = n; maj(); }, max: 500),
       ];
+  Map<String, dynamic> _spec(Map<String, dynamic> c) => {
+    'nature': 'photo', 'format': const ['10x15', '13x18', 'a4'][c['taille'] as int],
+    'qte': c['qte'], 'bord': c['marge'] == 0 ? 'avec_bord' : 'sans_bord',
+  };
   @override
-  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {
-        'parcours': 'support',
-        'support': {'support': cles[c['taille']], 'type': 'Photo ${tailles[c['taille']]} brillant', 'quantite': c['qte'], 'recto': 'recto'},
-      };
+  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {'lignes': [_spec(c)]};
   @override
-  Future<Rep> envoyer(Fic f) async {
-    final c = f.c;
-    final k = cles[c['taille']];
-    return Api.envoyer('/api/upload', {
-      'meta': jsonEncode([{'quantite': c['qte'], 'format': k, 'bord': c['marge'] == 0 ? 'avec_bord' : 'sans_bord'}]),
-      'support': jsonEncode({'support': k, 'type': 'Photo ${tailles[c['taille']]} brillant', 'quantite': c['qte'], 'recto': 'recto'}),
-      'panierId': await Api.panierId(),
-      'parcours': 'support',
-      'intention': 'precommande',
-    }, f.chemin, f.nom);
-  }
+  Future<Rep> envoyer(Fic f) async => Api.envoyer('/api/commande-v2/creer', {
+    'lignes': jsonEncode([_spec(f.c)]),
+    'panierId': await Api.panierId(), 'canal': 'appli',
+  }, f.chemin, f.nom);
   @override
   Ligne ligne(Fic f, int net, String id, {String? delaiServeur}) => Ligne('Impression photos', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: f.c['qte'], delaiProduction: delaiServeur ?? delai);
 }
