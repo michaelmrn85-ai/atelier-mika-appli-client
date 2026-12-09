@@ -6,6 +6,7 @@ import 'api.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'commun.dart';
+import 'devis_valider.dart';
 
 /// Factures du client : les mêmes que dans son espace du site, lues sur le serveur. Le PDF est celui de la facturation.
 class Factures extends StatefulWidget {
@@ -46,6 +47,7 @@ class _FacturesState extends State<Factures> {
         body: ListenableBuilder(
           listenable: etat,
           builder: (_, __) => ListView(padding: const EdgeInsets.all(16), children: [
+            if (widget.genre != 'devis') const BlocFacturesAtelier(),
             if ((widget.genre == 'devis' ? etat.devis : etat.factures).isEmpty) Text(widget.genre == 'devis' ? 'Vous n’avez pas encore de devis.' : 'Vous n’avez pas encore de facture.', style: texte(14, c: kG)),
             for (final f in (widget.genre == 'devis' ? etat.devis : etat.factures))
               Padding(
