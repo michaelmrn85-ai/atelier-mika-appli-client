@@ -79,7 +79,7 @@ class AProposEcran extends StatelessWidget {
                   child: Text('M', style: titre(30, c: kV)))),
           const SizedBox(height: 10),
           Center(child: Text('Atelier Mika', style: titre(19))),
-          Center(child: Text('Version 1.0.0', style: texte(13, c: kG))),
+          Center(child: Text('Version 2.0.0', style: texte(13, c: kG))),
           const SizedBox(height: 12),
           _l('Éditeur', 'EI Michaël Moreno'),
           _l('Atelier', '3 rue de la Fragonnette, 85140 Chauché'),
