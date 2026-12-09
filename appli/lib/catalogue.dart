@@ -37,6 +37,12 @@ class _CatalogueState extends State<Catalogue> {
 
   @override
   Widget build(BuildContext context) {
+    String nn(String t) => t.toLowerCase().replaceAll(RegExp(r's\b'), '');
+    final connus = produits.map((p) => nn(p.$3)).toList();
+    final extra = [
+      for (final g in Tarifs.supportsGestion)
+        if (!connus.any((n) => n.contains(nn(g['produit'].toString()))) && ProdGestion(g).vars.isNotEmpty) g
+    ];
     final liste = produits.where((p) => (p.$2 != 'baches' || Tarifs.bacheM2 > 0) && (filtre == 'Tout' || p.$1 == filtre) && (q.text.isEmpty || p.$3.toLowerCase().contains(q.text.toLowerCase()))).toList();
     return ListView(padding: const EdgeInsets.all(16), children: [
       Container(
@@ -77,6 +83,20 @@ class _CatalogueState extends State<Catalogue> {
         ]),
       ),
       const SizedBox(height: 8),
+      for (final g in extra.where((g) => filtre == 'Tout' && (q.text.isEmpty || ProdGestion(g).libelle.toLowerCase().contains(q.text.toLowerCase()))))
+        GestureDetector(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MesFichiers(ProdGestion(g)))),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: kT))),
+            child: Row(children: [
+              ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.asset('assets/img/documents.jpg', width: 72, height: 72, fit: BoxFit.cover)),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(ProdGestion(g).libelle, style: titre(16)), const SizedBox(height: 3), Text('Choisir les options', style: texte(13.5, c: kG))])),
+              const Icon(Icons.chevron_right, color: kG, size: 20),
+            ]),
+          ),
+        ),
       for (final p in liste)
         GestureDetector(
           onTap: () {

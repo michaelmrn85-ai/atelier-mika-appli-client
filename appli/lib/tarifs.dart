@@ -17,15 +17,21 @@ class Tarifs {
     'Impression Couleur A3': [0.52, 0.46, 0.38, 0.30, 0.24],
   };
 
-  /// Prix de la bâche au m² (TTC), lu dans Produits de la Gestion ; 0 tant qu'il n'est pas lu
+  /// Produits de la Gestion : prix de la bâche au m² (TTC) et produits « Support com' » créés dans la Gestion ; rien n'est écrit dans l'appli
   static double bacheM2 = 0;
+  static List<Map> supportsGestion = [];
+  static bool _produitsLus = false;
   static Future<void> chargerBache() async {
-    if (bacheM2 > 0) return;
+    if (_produitsLus) return;
     final r = await Api.get('/api/produits-v2');
     if (r.ok && r.m['produits'] is List) {
       for (final p in r.m['produits'] as List) {
         if (p is Map && p['famille'] == 'bache' && p['actifAppli'] != false && p['ttc'] is num) bacheM2 = (p['ttc'] as num).toDouble();
       }
+      if (r.m['supports'] is List) {
+        supportsGestion = [for (final s in r.m['supports'] as List) if (s is Map) Map<String, dynamic>.from(s)];
+      }
+      _produitsLus = true;
     }
   }
 

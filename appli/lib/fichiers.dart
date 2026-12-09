@@ -661,6 +661,70 @@ class ProdPhoto extends Prod {
   Ligne ligne(Fic f, int net, String id) => Ligne('Impression photos', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: f.c['qte']);
 }
 
+// ---------------------------------------------------------------- produit créé dans la Gestion (Support com'), sans écran écrit dans l'appli
+
+class ProdGestion extends Prod {
+  final Map g; // {produit, format, variantes: [{ref, impressionLib, support, qte, ttc, promo, actifAppli}]}
+  ProdGestion(this.g);
+  List<Map> get vars => [for (final v in (g['variantes'] as List? ?? [])) if (v is Map && v['actifAppli'] != false && v['ttc'] is num) v];
+  List<String> get imps => {for (final v in vars) (v['impressionLib'] ?? 'Recto').toString()}.toList();
+  List<String> get sups => {for (final v in vars) (v['support'] ?? '').toString()}.toList();
+  List<Map> lots(Map<String, dynamic> c) {
+    final im = imps, su = sups;
+    final i = im.isEmpty ? '' : im[(c['imp'] as int).clamp(0, im.length - 1)], s = su.isEmpty ? '' : su[(c['sup'] as int).clamp(0, su.length - 1)];
+    final L = [for (final v in vars) if ((v['impressionLib'] ?? 'Recto').toString() == i && (v['support'] ?? '').toString() == s) v];
+    L.sort((a, b) => ((a['qte'] ?? 0) as num).compareTo((b['qte'] ?? 0) as num));
+    return L;
+  }
+  Map? choisi(Map<String, dynamic> c) {
+    final L = lots(c);
+    return L.isEmpty ? null : L[(c['lot'] as int).clamp(0, L.length - 1)];
+  }
+  @override
+  String get libelle => '${g['produit']}${(g['format'] ?? '').toString().isEmpty ? '' : ' ${g['format']}'}';
+  @override
+  String get image => 'assets/img/documents.jpg';
+  @override
+  List<String> get ext => ['pdf', 'jpg', 'jpeg', 'png'];
+  @override
+  Map<String, dynamic> defaut(int pages) => {'imp': 0, 'sup': 0, 'lot': 0};
+  @override
+  int qte(Map<String, dynamic> c) => 1;
+  @override
+  int prix(Map<String, dynamic> c, int pages) {
+    final v = choisi(c);
+    if (v == null) return 0;
+    final pr = v['promo'];
+    final ttc = (pr is Map && pr['ttc'] is num && (pr['ttc'] as num) < (v['ttc'] as num)) ? pr['ttc'] as num : v['ttc'] as num;
+    return (ttc * 100).round();
+  }
+  @override
+  String resume(Map<String, dynamic> c, int pages) {
+    final v = choisi(c);
+    return v == null ? libelle : '$libelle · ${v['impressionLib'] ?? 'Recto'} · ${v['support'] ?? ''} · lot de ${v['qte']}';
+  }
+  @override
+  List<Widget> options(BuildContext ctx, Map<String, dynamic> c, int pages, VoidCallback maj) {
+    final im = imps, su = sups, L = lots(c);
+    return [
+      if (im.length > 1) Row(children: [SegC('Impression', im, (c['imp'] as int).clamp(0, im.length - 1), (i) { c['imp'] = i; c['lot'] = 0; maj(); })]),
+      if (su.length > 1) Row(children: [MenuC('Papier', su, (c['sup'] as int).clamp(0, su.length - 1), (i) { c['sup'] = i; c['lot'] = 0; maj(); })]),
+      Row(children: [MenuC('Quantité', [for (final v in L) 'Lot de ${v['qte']}'], L.isEmpty ? 0 : (c['lot'] as int).clamp(0, L.length - 1), (i) { c['lot'] = i; maj(); })]),
+    ];
+  }
+  @override
+  Future<Rep> envoyer(Fic f) async {
+    final v = choisi(f.c);
+    if (v == null) return Rep(400, {'erreur': 'Ce produit n’est plus disponible.'}, const []);
+    return Api.envoyer('/api/commande-v2/creer', {
+      'lignes': jsonEncode([{'ref': v['ref'], 'qte': 1}]),
+      'panierId': await Api.panierId(),
+    }, f.chemin, f.nom);
+  }
+  @override
+  Ligne ligne(Fic f, int net, String id) => Ligne(libelle, '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: 1);
+}
+
 // ---------------------------------------------------------------- bâche (vendue au m²)
 
 class ProdBache extends Prod {
