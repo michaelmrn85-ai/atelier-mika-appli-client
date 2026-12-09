@@ -713,7 +713,22 @@ class _MesFichiersState extends State<MesFichiers> {
     for (final f in r.files) {
       if (f.path == null) continue;
       final n = await compterPages(f.path!);
-      nouveaux.add(Fic(f.path!, f.name, n, p.defaut(n)));
+      final c = p.defaut(n);
+      final pr = p;
+      if (pr is ProdSupport && pr.flyers) {
+        // Flyers : 1 page = recto, 2 pages = recto verso ; confirmation, refus au-delà
+        if (n > 2) {
+          if (mounted) await _fenetreFlyer('Un flyer fait 1 ou 2 pages', 'Votre fichier « ${f.name} » contient $n pages. Envoyez un PDF d’une page (recto) ou de deux pages (recto verso).', null, 'Choisir un autre fichier');
+          continue;
+        }
+        if (!mounted) return;
+        final rv = n == 2;
+        final ok = await _fenetreFlyer(rv ? 'Flyer recto verso' : 'Flyer recto seul',
+            rv ? 'Votre fichier contient 2 pages : le flyer sera imprimé en recto verso, la page 1 au recto et la page 2 au verso.' : 'Votre fichier contient 1 page : le flyer sera imprimé en recto seul, le verso restera blanc.', 'Je confirme', 'Changer de fichier');
+        if (!ok) continue;
+        c['face'] = rv ? 1 : 0;
+      }
+      nouveaux.add(Fic(f.path!, f.name, n, c));
     }
     if (nouveaux.isEmpty || !mounted) return;
     setState(() {
@@ -723,6 +738,23 @@ class _MesFichiersState extends State<MesFichiers> {
       fics.addAll(nouveaux);
       nouveaux.first.ouvert = true;
     });
+  }
+
+  Future<bool> _fenetreFlyer(String titreF, String corps, String? oui, String non) async {
+    final r = await showDialog<bool>(
+      context: context,
+      builder: (b) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Text(titreF, style: titre(19)),
+        content: Text(corps, style: texte(14.5)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(b, false), child: Text(non, style: texte(14, c: kG, w: FontWeight.w700))),
+          if (oui != null) TextButton(onPressed: () => Navigator.pop(b, true), child: Text(oui, style: texte(14, c: kN, w: FontWeight.w800))),
+        ],
+      ),
+    );
+    return r ?? false;
   }
 
   void _ouvrir(Fic f) => setState(() {
