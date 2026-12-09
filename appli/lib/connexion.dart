@@ -120,7 +120,27 @@ class _ConnexionState extends State<Connexion> {
             const SizedBox(height: 14),
             _ou(),
             const SizedBox(height: 14),
-            BoutonContour('Continuer avec Google', _google, noir: true),
+            SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: OutlinedButton(
+                onPressed: occupe ? null : _google,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF1F1F1F),
+                  backgroundColor: Colors.white,
+                  side: const BorderSide(color: Color(0xFF747775)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  SvgPicture.string(
+                    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path fill="#4285F4" d="M43.61 24.46c0-1.36-.12-2.66-.35-3.92H24v7.42h11a9.4 9.4 0 0 1-4.08 6.17v5.13h6.6c3.86-3.56 6.09-8.8 6.09-14.8z"/><path fill="#34A853" d="M24 44c5.51 0 10.13-1.83 13.52-4.74l-6.6-5.13c-1.83 1.23-4.17 1.96-6.92 1.96-5.33 0-9.85-3.6-11.47-8.44H5.72v5.29A20 20 0 0 0 24 44z"/><path fill="#FBBC05" d="M12.53 27.65a12.02 12.02 0 0 1 0-7.3v-5.29H5.72a20 20 0 0 0 0 17.88z"/><path fill="#EA4335" d="M24 11.91c3 0 5.69 1.03 7.81 3.06l5.86-5.86A19.63 19.63 0 0 0 24 4 20 20 0 0 0 5.72 15.06l6.81 5.29C14.15 15.51 18.67 11.91 24 11.91z"/></svg>',
+                    width: 22, height: 22,
+                  ),
+                  const SizedBox(width: 12),
+                  Text('Continuer avec Google', style: texte(15, w: FontWeight.w700)),
+                ]),
+              ),
+            ),
             const SizedBox(height: 14),
             _ou(),
             const SizedBox(height: 14),
