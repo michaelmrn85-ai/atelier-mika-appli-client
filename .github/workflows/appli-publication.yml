@@ -48,7 +48,7 @@ jobs:
           AM_KEYSTORE_FILE: ${{ runner.temp }}/cle-envoi.jks
           AM_KEYSTORE_MDP: ${{ secrets.CLE_MOT_DE_PASSE }}
           AM_KEY_ALIAS: envoi
-        run: flutter pub get && flutter build appbundle --release --build-name=1.0.0 --build-number=$((100 + ${{ github.run_number }}))
+        run: flutter pub get && flutter build appbundle --release --build-name=1.1.0 --build-number=$(date -u +%y%m%d%H)
       - uses: actions/upload-artifact@v4
         with:
           name: atelier-mika-aab
