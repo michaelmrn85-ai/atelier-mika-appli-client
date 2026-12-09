@@ -92,10 +92,31 @@ class _CommandeDetailState extends State<CommandeDetail> {
   bool refus = false, occupe = false;
   String? erreur;
   Map get o => widget.o;
-  Map? get bat => o['bat'] is Map ? o['bat'] as Map : null;
+  Map? batV2;
+  String get _idCmd => '${o['cle'] ?? ''}'.replaceFirst(RegExp(r'^\w+:'), '');
+  Map? get bat => batV2;
+
+  @override
+  void initState() {
+    super.initState();
+    _chargerBat();
+  }
+
+  // Circuit BAT neuf : /api/bat-v2 (le BAT de cette commande, s'il y en a un)
+  Future<void> _chargerBat() async {
+    final r = await Api.get('/api/bat-v2/mes');
+    if (!mounted || !r.ok || r.json is! Map) return;
+    final l = (r.json['bats'] is List) ? r.json['bats'] as List : const [];
+    for (final x in l) {
+      if (x is Map && '${x['id']}' == _idCmd && x['bat'] is Map) {
+        setState(() => batV2 = x['bat'] as Map);
+        return;
+      }
+    }
+  }
 
   Future<void> _voirBat() async {
-    final r = await Api.get('/api/compte/bat/${Uri.encodeComponent('${o['cle']}')}/fichier');
+    final r = await Api.get('/api/bat-v2/${Uri.encodeComponent(_idCmd)}/fichier');
     if (!mounted) return;
     if (!r.ok) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le BAT n’est pas disponible pour le moment.')));
@@ -116,7 +137,7 @@ class _CommandeDetailState extends State<CommandeDetail> {
       occupe = true;
       erreur = null;
     });
-    final r = await Api.post('/api/compte/bat/decision', {'cle': o['cle'], 'decision': accepte ? 'accepte' : 'refuse', 'texte': texteRefus.text.trim()});
+    final r = await Api.post('/api/bat-v2/decision', {'id': _idCmd, 'decision': accepte ? 'accepte' : 'refuse', 'texte': texteRefus.text.trim()});
     if (!mounted) return;
     setState(() => occupe = false);
     if (!r.ok) {
