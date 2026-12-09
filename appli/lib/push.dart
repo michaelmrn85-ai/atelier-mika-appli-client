@@ -56,6 +56,7 @@ class Push {
       final id = prefs.getString('chat_id') ?? '', jeton = prefs.getString('chat_jeton') ?? '';
       if (id.isNotEmpty) chat['chat'] = {'id': id, 'jeton': jeton};
       final r = await Api.post('/api/push/fcm', {'token': t, ...chat});
+      if (r.ok) await prefs.setString('fcm_token', t);
       await prefs.setBool('fcm_ok', r.ok);
     } catch (_) {}
   }
