@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:pdfx/pdfx.dart' as pdfx;
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -202,17 +203,12 @@ Widget noteBord(String t, String b) => Container(
 
 Future<int> compterPages(String ch) async {
   if (!ch.toLowerCase().endsWith('.pdf')) return 1;
+  final doc = await pdfx.PdfDocument.openFile(ch);
   try {
-    final t = latin1.decode(await File(ch).readAsBytes());
-    final a = RegExp(r'/Type\s*/Page(?![s\w])').allMatches(t).length;
-    var c = 0;
-    for (final m in RegExp(r'/Count\s+(\d+)').allMatches(t)) {
-      final n = int.parse(m.group(1)!);
-      if (n > c) c = n;
-    }
-    return a > c ? a : (c > 0 ? c : 1);
-  } catch (_) {
-    return 1;
+    if (doc.pagesCount < 1) throw StateError('PDF vide');
+    return doc.pagesCount;
+  } finally {
+    await doc.close();
   }
 }
 
@@ -825,7 +821,14 @@ class _MesFichiersState extends State<MesFichiers> {
     final nouveaux = <Fic>[];
     for (final f in r.files) {
       if (f.path == null) continue;
-      final n = await compterPages(f.path!);
+      int n;
+      try {
+        n = await compterPages(f.path!);
+      } catch (_) {
+        if (!mounted) return;
+        await _fenetreFlyer('PDF illisible', 'Impossible de déterminer le nombre de pages de « ${f.name} ». Veuillez envoyer un PDF lisible, non protégé.', null, 'Choisir un autre fichier');
+        continue;
+      }
       final c = p.defaut(n);
       final pr = p;
       if (pr is ProdSupport && pr.flyers) {
