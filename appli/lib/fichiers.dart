@@ -904,6 +904,7 @@ class _MesFichiersState extends State<MesFichiers> {
             rv = true;
           }
         }
+        if (!mounted) return;
         final ok = await _fenetreFlyer(rv ? 'Flyer recto verso' : 'Flyer recto seul',
             rv ? (c['verso'] != null ? 'Recto : ${f.name} · Verso : ${c['nomVerso']}' : 'Votre fichier contient 2 pages : le flyer sera imprimé en recto verso, la page 1 au recto et la page 2 au verso.') : 'Votre fichier contient 1 page : le flyer sera imprimé en recto seul, le verso restera blanc.', 'Je confirme', 'Changer de fichier');
         if (!ok) continue;
@@ -949,6 +950,11 @@ class _MesFichiersState extends State<MesFichiers> {
   void _valider(Fic f) {
     if (p.corpsEstimation(f.c, f.pages) != null && !_prixConfirme(f)) {
       setState(() => f.erreur = 'Tarif Gestion en attente. Réessayez dans quelques instants.');
+      return;
+    }
+    final produit = p;
+    if (produit is ProdSupport && produit.flyers && produit.rv(f.c) && f.pages != 2) {
+      setState(() => f.erreur = 'Ajoutez un verso ou choisissez recto seul.');
       return;
     }
     if (_peutAjuster(f) && !f.ajuste) {
