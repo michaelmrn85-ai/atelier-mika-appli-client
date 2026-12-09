@@ -78,12 +78,13 @@ class Api {
   }
 
   /// Envoi d'un fichier (multipart), comme le site : champs texte + un fichier « fichiers »
-  static Future<Rep> envoyer(String chemin, Map<String, String> champs, String? chemFichier, String? nom, {String champ = 'fichiers', Map<String, String>? entetes}) async {
+  static Future<Rep> envoyer(String chemin, Map<String, String> champs, String? chemFichier, String? nom, {String champ = 'fichiers', Map<String, String>? entetes, String? verso, String? nomVerso}) async {
     try {
       final rq = MultipartRequest('POST', Uri.parse('$base$chemin'));
       rq.headers.addAll({'Accept': 'application/json', 'X-Atelier-Appli': 'android', if (_cookie.isNotEmpty) 'Cookie': 'am_compte=$_cookie', ...?entetes});
       rq.fields.addAll(champs);
       if (chemFichier != null) rq.files.add(await MultipartFile.fromPath(champ, chemFichier, filename: nom));
+      if (verso != null) rq.files.add(await MultipartFile.fromPath(champ, verso, filename: nomVerso));
       final r = await Response.fromStream(await rq.send().timeout(const Duration(minutes: 5)));
       return await _fin(r);
     } catch (_) {
