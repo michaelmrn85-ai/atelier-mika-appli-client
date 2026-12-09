@@ -132,7 +132,7 @@ class _CoquilleState extends State<Coquille> {
                           alignment: Alignment.center,
                           padding: EdgeInsets.fromLTRB(0, 10, 0, 14 + MediaQuery.of(context).padding.bottom),
                           decoration: BoxDecoration(border: Border(top: BorderSide(color: t.$2 == i ? kV : Colors.transparent, width: 3))),
-                          child: Text(t.$1, style: texte(12, c: t.$2 == i ? kN : kG, w: t.$2 == i ? FontWeight.w800 : FontWeight.w500)),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(t.$2 == 0 ? Icons.home_outlined : t.$2 == 1 ? Icons.print_outlined : t.$2 == 3 ? Icons.chat_bubble_outline : Icons.person_outline, color: t.$2 == i ? kN : kG, size: 23), const SizedBox(height: 4), Text(t.$1, style: texte(12, c: t.$2 == i ? kN : kG, w: t.$2 == i ? FontWeight.w800 : FontWeight.w500))]),
                         ),
                       ),
                     ),
