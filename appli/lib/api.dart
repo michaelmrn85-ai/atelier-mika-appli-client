@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:http/http.dart' show MultipartRequest, MultipartFile, Response;
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Réponse du serveur d'Atelier Mika (le même que celui du site et de la Gestion)
@@ -84,8 +85,22 @@ class Api {
       final rq = MultipartRequest('POST', Uri.parse('$base$chemin'));
       rq.headers.addAll({'Accept': 'application/json', 'X-Atelier-Appli': 'android', if (_cookie.isNotEmpty) 'Cookie': 'am_compte=$_cookie', ...?entetes});
       rq.fields.addAll(champs);
-      if (chemFichier != null) rq.files.add(await MultipartFile.fromPath(champ, chemFichier, filename: nom));
-      if (verso != null) rq.files.add(await MultipartFile.fromPath(champ, verso, filename: nomVerso));
+      Future<MultipartFile> fichier(String chemin, String? nom) {
+        final extension = (nom ?? chemin).split('.').last.toLowerCase();
+        final type = switch (extension) {
+          'pdf' => 'application/pdf',
+          'jpg' || 'jpeg' => 'image/jpeg',
+          'png' => 'image/png',
+          'tif' || 'tiff' => 'image/tiff',
+          'webp' => 'image/webp',
+          'doc' => 'application/msword',
+          'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          _ => 'application/octet-stream',
+        };
+        return MultipartFile.fromPath(champ, chemin, filename: nom, contentType: MediaType.parse(type));
+      }
+      if (chemFichier != null) rq.files.add(await fichier(chemFichier, nom));
+      if (verso != null) rq.files.add(await fichier(verso, nomVerso));
       final r = await Response.fromStream(await rq.send().timeout(const Duration(minutes: 5)));
       return await _fin(r);
     } catch (_) {

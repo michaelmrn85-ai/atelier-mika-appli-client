@@ -133,11 +133,16 @@ class _TarifsEcranState extends State<TarifsEcran> {
     final promo = l['promo'] is Map ? l['promo'] as Map : null;
     num prix(Map m) => (ht ? m['ht'] : m['ttc']) as num;
     final base = prix(l);
+    final fin = DateTime.tryParse((promo?['fin'] ?? '').toString());
+    const mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
       decoration: BoxDecoration(border: premier ? null : const Border(top: BorderSide(color: kT))),
       child: Row(children: [
-        Expanded(child: Text('${l['nom']}', style: texte(14.5))),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${l['nom']}', style: texte(14.5)),
+          if (fin != null) Text('Promotion jusqu’au ${fin.day} ${mois[fin.month - 1]}', style: texte(12, c: kG)),
+        ])),
         const SizedBox(width: 10),
         if (promo != null) ...[
           Text(_eur(base), style: texte(13, c: kG).copyWith(decoration: TextDecoration.lineThrough)),
@@ -186,7 +191,7 @@ class _TarifsEcranState extends State<TarifsEcran> {
                         ),
                     ]),
                     const SizedBox(height: 6),
-                    Text('Prix ${ht ? 'hors taxes' : 'toutes taxes comprises (TVA 20 %)'}. Le prix définitif est calculé à la commande avec le nombre de pages de votre fichier.', style: texte(12.5, c: kG)),
+                    Text('Prix ${ht ? 'hors taxes' : 'toutes taxes comprises (TVA 20 %)'}. Les paliers tiennent compte du nombre de pages imprimées, exemplaires compris. Le panier indique le total avec le papier et les options choisis.', style: texte(12.5, c: kG)),
                     for (final s in sections!) ...[
                       Padding(padding: const EdgeInsets.only(top: 22, bottom: 8), child: Text('${s['titre']}', style: titre(16.5))),
                       Container(

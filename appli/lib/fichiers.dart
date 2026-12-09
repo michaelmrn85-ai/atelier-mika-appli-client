@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:image/image.dart' as img;
 import 'package:pdfx/pdfx.dart' as pdfx;
 import 'dart:convert';
@@ -7,10 +6,8 @@ import 'package:flutter/material.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'api.dart';
-import 'tarifs.dart';
 import 'commun.dart';
 import 'ajuster.dart';
-import 'supports_data.dart';
 
 /// Écran « Mes fichiers » commun à tous les produits (maquettes I2 à I5) :
 /// le client dépose un ou plusieurs fichiers ; chaque fichier est une carte en menu déroulant avec ses options,
@@ -22,6 +19,7 @@ class Fic {
   final Map<String, dynamic> c;
   bool ok = false, ouvert = false, ajuste = false;
   String? erreur;
+  int? prixAttenduCentimes;
   Fic(this.chemin, this.nom, this.pages, this.c) : origine = chemin, nomOrigine = nom;
 }
 
@@ -34,14 +32,12 @@ abstract class Prod {
   bool get pdfSeul => false;
   Map<String, dynamic> defaut(int pages);
   List<Widget> options(BuildContext ctx, Map<String, dynamic> c, int pages, VoidCallback maj);
-  int prix(Map<String, dynamic> c, int pages);
   int qte(Map<String, dynamic> c);
   String resume(Map<String, dynamic> c, int pages);
   (String, String)? note(Map<String, dynamic> c) => null;
   /// Notes affichées sous la carte d'options (bord blanc, jeu recto-verso…) : la maquette les met hors de la carte
   List<(String, String)> notes(Map<String, dynamic> c) => [if (note(c) != null) note(c)!];
-  /// Corps de la demande de prix « avec les offres du moment » au serveur (null : on garde le prix indicatif de l'appli)
-  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => null;
+  Map<String, dynamic> corpsEstimation(Map<String, dynamic> c, int pages);
   /// Taille et fond perdu du produit pour l'éditeur « Ajuster mon fichier » (null : pas d'éditeur)
   Zone? zone(Map<String, dynamic> c) => null;
   Future<Rep> envoyer(Fic f);
@@ -125,36 +121,6 @@ Widget ligneSeg(List<Widget> segs) => Column(children: [
     ]);
 
 /// Choix du nombre de pages (de 8 à 60, par 4) : puces défilantes
-class PagesChoix extends StatelessWidget {
-  final int v;
-  final ValueChanged<int> onChange;
-  const PagesChoix(this.v, this.onChange, {super.key});
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('PAGES (COUVERTURE COMPRISE)', style: texte(11.5, c: kG, w: FontWeight.w700)),
-        const SizedBox(height: 6),
-        SizedBox(
-          height: 38,
-          child: ListView(scrollDirection: Axis.horizontal, children: [
-            for (var p = 8; p <= 60; p += 4)
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: GestureDetector(
-                  onTap: () => onChange(p),
-                  child: Container(
-                    width: 52,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: p == v ? kN : null, border: p == v ? null : Border.all(color: kT, width: 1.5), borderRadius: BorderRadius.circular(11)),
-                    child: Text('$p', style: texte(13, c: p == v ? kV : kN, w: FontWeight.w700)),
-                  ),
-                ),
-              ),
-          ]),
-        ),
-      ]);
-}
-
-/// Quantité : − / nombre (touchez pour saisir) / +
 class QteC extends StatelessWidget {
   final int n, max;
   final String label;
@@ -275,12 +241,6 @@ class ProdImpression extends Prod {
   @override
   int qte(Map<String, dynamic> c) => c['qte'] as int;
   @override
-  int prix(Map<String, dynamic> c, int pages) => grand
-      ? Tarifs.traceur(format: formats[c['format']].toLowerCase(), affiche: type == 'affiches', pages: pages, qte: c['qte'])
-      : Tarifs.document(
-          format: formats[c['format']].toLowerCase(), couleur: c['couleur'] == 0, pages: pages, qte: c['qte'], rv: c['impression'] == 1, papier: _pap[c['papier'] ?? 0],
-          plast: c['finition'] == 1, relie: c['finition'] == 2, couverture: c['reliureType'] != 1, pagesCouleur: c['couleur'] == 2 ? (c['couleursDetectees'] as List).length : null);
-  @override
   String resume(Map<String, dynamic> c, int pages) => grand
       ? '${pl(pages, 'page')} · ${formats[c['format']]} · ${type == 'affiches' ? '180 g' : '90 g'} · × ${c['qte']}'
       : '${pl(pages, 'page')} · ${formats[c['format']]} · ${c['couleur'] == 0 ? 'couleur' : c['couleur'] == 2 ? 'mixte' : 'N&B'} · ${c['impression'] == 0 ? 'recto' : 'recto-verso'}${(c['papier'] ?? 0) == 0 ? '' : ' · ${_papLib(_pap[c['papier']])}'}${_fin(c).isEmpty ? '' : ' · ${_fin(c)}'} · × ${c['qte']}';
@@ -347,166 +307,15 @@ class ProdImpression extends Prod {
     },
   };
   @override
-  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {'lignes': [_spec(c, pages)]};
+  Map<String, dynamic> corpsEstimation(Map<String, dynamic> c, int pages) => {'lignes': [_spec(c, pages)]};
   @override
   Future<Rep> envoyer(Fic f) async => Api.envoyer('/api/commande-v2/creer', {
     'lignes': jsonEncode([_spec(f.c, f.pages)]),
     'panierId': await Api.panierId(), 'canal': 'appli',
+    if (f.prixAttenduCentimes != null) 'prixAttenduCentimes': f.prixAttenduCentimes.toString(),
   }, f.chemin, f.nom);
   @override
   Ligne ligne(Fic f, int net, String id, {String? delaiServeur}) => Ligne(grand ? (type == 'affiches' ? 'Affiches' : 'Plans') : 'Impression de documents', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: f.c['qte'], delaiProduction: delaiServeur ?? delai);
-}
-
-// ---------------------------------------------------------------- flyers et cartes de visite
-
-class ProdSupport extends Prod {
-  final String type; // flyers | cartes
-  ProdSupport(this.type);
-  @override
-  Zone? zone(Map<String, dynamic> c) {
-    final x = sup(c);
-    if (flyers) {
-      final k = x.cle;
-      final d = k.contains('_a6') ? (105.0, 148.0) : k.contains('_dl') ? (99.0, 210.0) : k.contains('_a4') ? (210.0, 297.0) : (148.0, 210.0);
-      return Zone(d.$1, d.$2, 2, false, x.label);
-    }
-    final rond = x.cle.contains('carre') || x.cle.endsWith('_rond');
-    return Zone(rond ? 55.0 : 85.0, 55.0, 2, false, 'Carte de visite');
-  }
-  bool get flyers => type == 'flyers';
-  @override
-  String get delai => flyers ? '5 jours' : '3 jours';
-  List<(String, bool Function(Sup))> get formes => flyers
-      ? [
-          ('A6', (x) => x.cle.contains('_a6')),
-          ('A5', (x) => x.cle.contains('_a5')),
-          ('DL', (x) => x.cle.contains('_dl')),
-          ('A4', (x) => x.cle.contains('_a4')),
-        ]
-      : [
-          ('Coins droits', (x) => x.cle.startsWith('carte_') && !x.cle.contains('arrondi') && !x.cle.contains('carre') && !x.cle.contains('rond')),
-          ('Coins arrondis', (x) => x.cle.contains('arrondi')),
-          ('Carrées', (x) => x.cle.contains('carre')),
-          ('Rondes', (x) => x.cle.endsWith('_rond')),
-        ];
-  List<Sup> opts(Map<String, dynamic> c) => supports.where((x) => (flyers ? x.cle.startsWith('flx_') : x.cle.startsWith('carte_')) && formes[c['forme']].$2(x)).toList();
-  Sup sup(Map<String, dynamic> c) {
-    final o = opts(c);
-    return o[(c['option'] as int).clamp(0, o.length - 1)];
-  }
-
-  @override
-  String get libelle => flyers ? 'Mes flyers' : 'Mes cartes de visite';
-  @override
-  String get image => 'assets/img/${flyers ? 'flyers' : 'cartes'}.jpg';
-  @override
-  List<String> get ext => ['pdf', 'jpg', 'jpeg', 'png', 'tif', 'tiff'];
-  @override
-  Map<String, dynamic> defaut(int pages) => {'forme': 0, 'option': 0, 'face': 1, 'qi': 1};
-  @override
-  int qte(Map<String, dynamic> c) => Tarifs.qtesSupport[c['qi']];
-  bool rv(Map<String, dynamic> c) => c['face'] == 1 && sup(c).rv.isNotEmpty;
-  @override
-  int prix(Map<String, dynamic> c, int pages) => Tarifs.support(sup(c).cle, rv(c), qte(c));
-  @override
-  String resume(Map<String, dynamic> c, int pages) => '${sup(c).label} · ${rv(c) ? 'recto-verso' : 'recto'} · × ${qte(c)}';
-
-  String _papier(Sup s) => s.papier.isNotEmpty ? s.papier : (s.cle.contains('350') ? '350 g mat' : 'Papier standard de l’atelier');
-
-  void _choisirPapier(BuildContext ctx, Map<String, dynamic> c, VoidCallback maj) {
-    showModalBottomSheet(
-      context: ctx,
-      backgroundColor: Colors.white,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (b) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
-          child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 16, 16, 12), children: [
-            Text('Papier et finition', style: titre(17)),
-            const SizedBox(height: 10),
-            for (final (i, o) in opts(c).indexed)
-              GestureDetector(
-                onTap: () {
-                  c['option'] = i;
-                  maj();
-                  Navigator.pop(b);
-                },
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
-                  decoration: BoxDecoration(color: c['option'] == i ? kD : null, border: Border.all(color: c['option'] == i ? kN : kT, width: c['option'] == i ? 2 : 1.5), borderRadius: BorderRadius.circular(16)),
-                  child: Row(children: [
-                    Pastille(c['option'] == i),
-                    const SizedBox(width: 12),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(_papier(o), style: titre(14.5)),
-                      Text('Délai ${o.delai}${o.rv.isEmpty ? ' · recto seul' : ''}', style: texte(12.5, c: kG)),
-                    ])),
-                    Text('dès ${euros((o.recto.first * 100).round())}', style: texte(12.5, w: FontWeight.w700)),
-                  ]),
-                ),
-              ),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  @override
-  List<Widget> options(BuildContext ctx, Map<String, dynamic> c, int pages, VoidCallback maj) {
-    final s = sup(c);
-    return [
-      Row(children: [
-        SegC(flyers ? 'Format' : 'Forme', [for (final f in formes) f.$1], c['forme'], (i) {
-          c['forme'] = i;
-          c['option'] = 0;
-          maj();
-        })
-      ]),
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('PAPIER ET FINITION', style: texte(11.5, c: kG, w: FontWeight.w700)),
-        const SizedBox(height: 6),
-        GestureDetector(
-          onTap: () => _choisirPapier(ctx, c, maj),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
-            decoration: BoxDecoration(color: kD, border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(14)),
-            child: Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_papier(s), style: titre(13.5)),
-                Text('Délai ${s.delai}${s.rv.isEmpty ? ' · recto seul' : ''}', style: texte(12, c: kG)),
-              ])),
-              const Icon(Icons.expand_more, size: 22),
-            ]),
-          ),
-        ),
-      ]),
-      if (s.rv.isNotEmpty) Row(children: [SegC('Impression', const ['Recto', 'Recto-verso'], c['face'], (i) { c['face'] = i; maj(); })]),
-      Row(children: [SegC('Quantité', [for (final q in Tarifs.qtesSupport) '$q'], c['qi'], (i) { c['qi'] = i; maj(); })]),
-    ];
-  }
-
-  @override
-  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {
-    'parcours': 'support',
-    'support': {'support': sup(c).cle, 'type': sup(c).label, 'recto': rv(c) ? 'recto_verso' : 'recto', 'quantite': qte(c)},
-  };
-  @override
-  Future<Rep> envoyer(Fic f) async {
-    final c = f.c;
-    final s = sup(c);
-    return Api.envoyer('/api/upload', {
-      'meta': jsonEncode([{'format': s.cle, 'categorie': s.cle, 'quantite': qte(c), 'papier': '80g', if (c['verso'] != null) 'face': 'recto'}, if (c['verso'] != null && rv(c)) {'format': s.cle, 'categorie': s.cle, 'quantite': qte(c), 'papier': '80g', 'face': 'verso'}]),
-      'support': jsonEncode({'support': s.cle, 'type': s.label, 'recto': rv(c) ? 'recto_verso' : 'recto', 'quantite': qte(c)}),
-      'panierId': await Api.panierId(),
-      'parcours': 'support',
-      'intention': 'precommande',
-    }, f.chemin, f.nom, verso: rv(c) ? c['verso'] as String? : null, nomVerso: c['nomVerso'] as String?);
-  }
-
-  @override
-  Ligne ligne(Fic f, int net, String id, {String? delaiServeur}) => Ligne(flyers ? 'Flyers' : 'Cartes de visite', '${resume(f.c, f.pages)} · ${f.nom}', image, net, id: id, qte: qte(f.c), delaiProduction: delaiServeur ?? sup(f.c).delai);
 }
 
 // ---------------------------------------------------------------- livret (A5), brochure ou catalogue (A4)
@@ -528,62 +337,48 @@ class ProdLivret extends Prod {
   @override
   bool get pdfSeul => true;
   @override
-  Map<String, dynamic> defaut(int pages) => {'pages': ((pages / 4).ceil() * 4).clamp(8, 60), 'couv': '200g', 'couvNb': false, 'inter': '80g', 'intNb': false, 'qte': brochure ? 10 : 25};
+  Map<String, dynamic> defaut(int pages) => {'pages': pages, 'couv': '200g', 'couvNb': false, 'inter': brochure ? '100g' : '80g', 'intNb': false, 'qte': brochure ? 10 : 25};
   @override
   int qte(Map<String, dynamic> c) => c['qte'];
-  @override
-  int prix(Map<String, dynamic> c, int pages) => Tarifs.brochure(a3: brochure, pages: c['pages'], qte: c['qte'], couv: c['couv'], inter: c['inter'], couvNb: c['couvNb'], intNb: c['intNb']);
   @override
   String resume(Map<String, dynamic> c, int pages) => '${c['pages']} pages · $fmt · × ${c['qte']}';
   @override
   (String, String)? note(Map<String, dynamic> c) => ('Bords blancs de 2 à 3 mm.', 'Imprimé à l’atelier, votre fichier ne va pas jusqu’au bord de la feuille.');
 
   static const _couv = ['160g', '200g'];
-  static const _inter = ['80g', '90g', '120g', '160g'];
+  List<String> get _inter => [brochure ? '100g' : '80g', if (!brochure) '90g', '120g', '160g'];
   String _g(String g) => g.replaceAll('g', ' g');
 
   @override
   List<Widget> options(BuildContext ctx, Map<String, dynamic> c, int pages, VoidCallback maj) => [
-        PagesChoix(c['pages'], (p) { c['pages'] = p; maj(); }),
+        Text('$pages pages dans le PDF', style: texte(14)),
         ligneSeg([
           SegC('Couverture', [for (final g in _couv) _g(g)], _couv.indexOf(c['couv']).clamp(0, 1), (i) { c['couv'] = _couv[i]; maj(); }),
           SegC('Impression', const ['Couleur', 'N&B'], c['couvNb'] ? 1 : 0, (i) { c['couvNb'] = i == 1; maj(); }),
         ]),
         ligneSeg([
-          SegC('Intérieur', [for (final g in _inter) _g(g)], _inter.indexOf(c['inter']).clamp(0, 3), (i) { c['inter'] = _inter[i]; maj(); }, flex: 2),
+          SegC('Intérieur', [for (final g in _inter) _g(g)], _inter.indexOf(c['inter']).clamp(0, _inter.length - 1), (i) { c['inter'] = _inter[i]; maj(); }, flex: 2),
           SegC('Impression', const ['Couleur', 'N&B'], c['intNb'] ? 1 : 0, (i) { c['intNb'] = i == 1; maj(); }),
         ]),
         QteC(c['qte'], (n) { c['qte'] = n; maj(); }, max: 2000),
       ];
 
-  @override
-  Map<String, dynamic> _support(Map<String, dynamic> c) {
-    final nm = (bool nb) => nb ? 'N&B' : 'couleur';
-    final sp = {
-      'support': 'brochure_atelier', 'type': 'Brochure à l’atelier', if (!brochure) 'livret': 'Livret', 'formatAtelier': brochure ? 'a4' : 'a5',
-      'format': brochure ? 'A4 (feuille A3 pliée)' : 'A5 (feuille A4 pliée)', 'pages': c['pages'], 'couverture': c['couv'], 'interieur': c['inter'],
-      'couleurCouverture': c['couvNb'] ? 'nb' : 'couleur', 'couleurInterieur': c['intNb'] ? 'nb' : 'couleur', 'quantite': c['qte'], 'recto': 'recto_verso',
-      'papier': 'Couverture ${_g(c['couv'])} ${nm(c['couvNb'])}', 'grammage': 'Intérieur ${_g(c['inter'])} ${nm(c['intNb'])}',
-      'detail': '${c['pages']} pages · agrafée · bords blancs 2–3 mm acceptés',
-    };
-    return sp;
-  }
+  Map<String, dynamic> _spec(Map<String, dynamic> c, int pages) => {
+    'nature': 'replie', 'type': brochure ? 'catalogue' : 'livret', 'pages': pages, 'qte': c['qte'],
+    'papier': (c['couv'] as String).replaceAll('g', ''),
+    'papierInterieur': (c['inter'] as String).replaceAll('g', ''),
+    'couleur': c['intNb'] ? 'nb' : 'couleur', 'couvertureCouleur': !c['couvNb'],
+  };
 
   @override
-  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {'parcours': 'support', 'support': _support(c)};
+  Map<String, dynamic> corpsEstimation(Map<String, dynamic> c, int pages) => {'lignes': [_spec(c, pages)]};
 
   @override
-  Future<Rep> envoyer(Fic f) async {
-    final c = f.c;
-    final sp = _support(c);
-    return Api.envoyer('/api/upload', {
-      'meta': jsonEncode([{'quantite': c['qte'], 'recto': 'recto_verso', 'face': 'recto_verso', 'fichiers': 'un'}]),
-      'support': jsonEncode(sp),
-      'panierId': await Api.panierId(),
-      'parcours': 'support',
-      'intention': 'precommande',
-    }, f.chemin, f.nom);
-  }
+  Future<Rep> envoyer(Fic f) async => Api.envoyer('/api/commande-v2/creer', {
+    'lignes': jsonEncode([_spec(f.c, f.pages)]),
+    'panierId': await Api.panierId(), 'canal': 'appli',
+    if (f.prixAttenduCentimes != null) 'prixAttenduCentimes': f.prixAttenduCentimes.toString(),
+  }, f.chemin, f.nom);
 
   @override
   Ligne ligne(Fic f, int net, String id, {String? delaiServeur}) => Ligne(brochure ? 'Brochure' : 'Livret', '${f.nom} · ${resume(f.c, f.pages)} · bords blancs 2–3 mm', image, net, id: id, qte: f.c['qte'], delaiProduction: delaiServeur ?? delai);
@@ -606,49 +401,37 @@ class ProdDepliant extends Prod {
   Map<String, dynamic> defaut(int pages) => {'a3': false, 'papier': '120g', 'nb': false, 'qte': 100};
   @override
   int qte(Map<String, dynamic> c) => c['qte'];
-  @override
-  int prix(Map<String, dynamic> c, int pages) => Tarifs.depliant(a3: c['a3'], qte: c['qte'], papier: c['papier'], nb: c['nb']);
   String _f(Map<String, dynamic> c) => c['a3'] ? 'A4' : 'A5';
   @override
   String resume(Map<String, dynamic> c, int pages) => 'Dépliant ${_f(c)} · ${(c['papier'] as String).replaceAll('g', ' g')} · × ${c['qte']}';
   @override
   (String, String)? note(Map<String, dynamic> c) => ('Fichier à plat ${c['a3'] ? 'A3' : 'A4'}, plié en deux.', 'Marge de 2 mm mini tout autour ; au pli, pas de marge.');
 
-  static const _pap = ['90g', '120g', '160g', '200g'];
+  List<String> _papiers(Map<String, dynamic> c) => [c['a3'] ? '100g' : '90g', '120g', '160g', '200g'];
 
   @override
   List<Widget> options(BuildContext ctx, Map<String, dynamic> c, int pages, VoidCallback maj) => [
-        Row(children: [SegC('Format', const ['A5 (A4 plié)', 'A4 (A3 plié)'], c['a3'] ? 1 : 0, (i) { c['a3'] = i == 1; maj(); })]),
-        Row(children: [SegC('Papier', [for (final g in _pap) g.replaceAll('g', ' g')], _pap.indexOf(c['papier']).clamp(0, 3), (i) { c['papier'] = _pap[i]; maj(); })]),
+        Row(children: [SegC('Format', const ['A5 (A4 plié)', 'A4 (A3 plié)'], c['a3'] ? 1 : 0, (i) { c['a3'] = i == 1; if (!_papiers(c).contains(c['papier'])) c['papier'] = _papiers(c).first; maj(); })]),
+        Row(children: [SegC('Papier', [for (final g in _papiers(c)) g.replaceAll('g', ' g')], _papiers(c).indexOf(c['papier']).clamp(0, 3), (i) { c['papier'] = _papiers(c)[i]; maj(); })]),
         Row(children: [SegC('Impression', const ['Couleur', 'N&B'], c['nb'] ? 1 : 0, (i) { c['nb'] = i == 1; maj(); })]),
         QteC(c['qte'], (n) { c['qte'] = n; maj(); }, max: 5000),
       ];
 
-  @override
-  Map<String, dynamic> _support(Map<String, dynamic> c) {
-    final sp = {
-      'support': 'depliant_atelier', 'type': 'Dépliant à l’atelier', 'formatAtelier': c['a3'] ? 'a4' : 'a5',
-      'format': c['a3'] ? 'A4 (feuille A3 pliée)' : 'A5 (feuille A4 pliée)', 'papier': (c['papier'] as String).replaceAll('g', ' g'), 'couleur': c['nb'] ? 'nb' : 'couleur',
-      'quantite': c['qte'], 'recto': 'recto_verso', 'grammage': '', 'detail': 'Plié en deux · ${c['nb'] ? 'noir et blanc' : 'couleur'} · bords blancs 2–3 mm acceptés',
-    };
-    return sp;
-  }
+  Map<String, dynamic> _spec(Map<String, dynamic> c, int pages) => {
+    'nature': 'replie', 'type': 'depliant', 'pages': pages, 'qte': c['qte'],
+    'papier': (c['papier'] as String).replaceAll('g', ''),
+    'format': c['a3'] ? 'a4' : 'a5', 'couleur': c['nb'] ? 'nb' : 'couleur',
+  };
 
   @override
-  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {'parcours': 'support', 'support': _support(c)};
+  Map<String, dynamic> corpsEstimation(Map<String, dynamic> c, int pages) => {'lignes': [_spec(c, pages)]};
 
   @override
-  Future<Rep> envoyer(Fic f) async {
-    final c = f.c;
-    final sp = _support(c);
-    return Api.envoyer('/api/upload', {
-      'meta': jsonEncode([{'quantite': c['qte'], 'recto': 'recto_verso', 'face': 'recto_verso', 'fichiers': 'un'}]),
-      'support': jsonEncode(sp),
-      'panierId': await Api.panierId(),
-      'parcours': 'support',
-      'intention': 'precommande',
-    }, f.chemin, f.nom);
-  }
+  Future<Rep> envoyer(Fic f) async => Api.envoyer('/api/commande-v2/creer', {
+    'lignes': jsonEncode([_spec(f.c, f.pages)]),
+    'panierId': await Api.panierId(), 'canal': 'appli',
+    if (f.prixAttenduCentimes != null) 'prixAttenduCentimes': f.prixAttenduCentimes.toString(),
+  }, f.chemin, f.nom);
 
   @override
   Ligne ligne(Fic f, int net, String id, {String? delaiServeur}) => Ligne('Dépliant', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: f.c['qte'], delaiProduction: delaiServeur ?? delai);
@@ -677,8 +460,6 @@ class ProdPhoto extends Prod {
   @override
   int qte(Map<String, dynamic> c) => c['qte'];
   @override
-  int prix(Map<String, dynamic> c, int pages) => Tarifs.photo(c['taille'], c['qte']);
-  @override
   String resume(Map<String, dynamic> c, int pages) => '${tailles[c['taille']]} brillant · ${c['marge'] == 0 ? 'avec marge' : 'sans marge'} · × ${c['qte']}';
   @override
   (String, String)? note(Map<String, dynamic> c) => c['marge'] == 0
@@ -695,11 +476,12 @@ class ProdPhoto extends Prod {
     'qte': c['qte'], 'bord': c['marge'] == 0 ? 'avec_bord' : 'sans_bord',
   };
   @override
-  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {'lignes': [_spec(c)]};
+  Map<String, dynamic> corpsEstimation(Map<String, dynamic> c, int pages) => {'lignes': [_spec(c)]};
   @override
   Future<Rep> envoyer(Fic f) async => Api.envoyer('/api/commande-v2/creer', {
     'lignes': jsonEncode([_spec(f.c)]),
     'panierId': await Api.panierId(), 'canal': 'appli',
+    if (f.prixAttenduCentimes != null) 'prixAttenduCentimes': f.prixAttenduCentimes.toString(),
   }, f.chemin, f.nom);
   @override
   Ligne ligne(Fic f, int net, String id, {String? delaiServeur}) => Ligne('Impression photos', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: f.c['qte'], delaiProduction: delaiServeur ?? delai);
@@ -710,11 +492,18 @@ class ProdPhoto extends Prod {
 class ProdGestion extends Prod {
   final Map g; // {produit, format, variantes: [{ref, impressionLib, support, qte, ttc, promo, actifAppli}]}
   ProdGestion(this.g);
+  bool get ephemere => g['ephemere'] == true;
+  bool rectoVerso(Map<String, dynamic> c) => choisi(c)?['impression'] == 'RV';
   List<Map> get vars => [for (final v in (g['variantes'] as List? ?? [])) if (v is Map && v['actifAppli'] != false && v['ttc'] is num) v];
   List<String> get imps => {for (final v in vars) (v['impressionLib'] ?? 'Recto').toString()}.toList();
-  List<String> get sups => {for (final v in vars) (v['support'] ?? '').toString()}.toList();
+  List<String> supportsPour(Map<String, dynamic> c) {
+    final impressions = imps;
+    if (impressions.isEmpty) return [];
+    final impression = impressions[(c['imp'] as int).clamp(0, impressions.length - 1)];
+    return {for (final v in vars) if ((v['impressionLib'] ?? 'Recto') == impression) (v['support'] ?? '').toString()}.toList();
+  }
   List<Map> lots(Map<String, dynamic> c) {
-    final im = imps, su = sups;
+    final im = imps, su = supportsPour(c);
     final i = im.isEmpty ? '' : im[(c['imp'] as int).clamp(0, im.length - 1)], s = su.isEmpty ? '' : su[(c['sup'] as int).clamp(0, su.length - 1)];
     final L = [for (final v in vars) if ((v['impressionLib'] ?? 'Recto').toString() == i && (v['support'] ?? '').toString() == s) v];
     L.sort((a, b) => ((a['qte'] ?? 0) as num).compareTo((b['qte'] ?? 0) as num));
@@ -727,37 +516,55 @@ class ProdGestion extends Prod {
   @override
   String get libelle => '${g['produit']}${(g['format'] ?? '').toString().isEmpty ? '' : ' ${g['format']}'}';
   @override
-  String get image => 'assets/img/documents.jpg';
+  String get image => switch (categorie) {
+    'flyers' => 'assets/img/flyers.jpg',
+    'cartes' => 'assets/img/cartes.jpg',
+    _ => 'assets/img/documents.jpg',
+  };
+  String get categorie {
+    final nom = (g['produit'] ?? '').toString().toLowerCase();
+    if (nom.startsWith('flyer')) return 'flyers';
+    if (nom.startsWith('carte de visite') || nom.startsWith('cartes de visite')) return 'cartes';
+    return '';
+  }
   @override
-  List<String> get ext => ['pdf', 'jpg', 'jpeg', 'png'];
+  List<String> get ext => ['pdf', 'jpg', 'jpeg', 'png', if (categorie.isNotEmpty) ...['tif', 'tiff']];
+  @override
+  Zone? zone(Map<String, dynamic> c) {
+    final format = (g['format'] ?? '').toString().trim().toUpperCase();
+    final taille = switch (format) {
+      'A6' => (105.0, 148.0),
+      'A5' => (148.0, 210.0),
+      'A4' => (210.0, 297.0),
+      'DL' => (99.0, 210.0),
+      _ => null,
+    };
+    if (categorie == 'flyers' && taille != null) return Zone(taille.$1, taille.$2, 2, false, libelle);
+    if (categorie != 'cartes') return null;
+    final dimensions = RegExp(r'^(\d+)\s*[X×]\s*(\d+)(?:\s*MM)?$').firstMatch(format);
+    if (dimensions == null) return null;
+    return Zone(double.parse(dimensions.group(1)!), double.parse(dimensions.group(2)!), 2, false, libelle);
+  }
   @override
   Map<String, dynamic> defaut(int pages) => {'imp': 0, 'sup': 0, 'lot': 0};
   @override
   int qte(Map<String, dynamic> c) => 1;
   @override
-  int prix(Map<String, dynamic> c, int pages) {
-    final v = choisi(c);
-    if (v == null) return 0;
-    final pr = v['promo'];
-    final ttc = (pr is Map && pr['ttc'] is num && (pr['ttc'] as num) < (v['ttc'] as num)) ? pr['ttc'] as num : v['ttc'] as num;
-    return (ttc * 100).round();
-  }
-  @override
   String resume(Map<String, dynamic> c, int pages) {
     final v = choisi(c);
-    return v == null ? libelle : '$libelle · ${v['impressionLib'] ?? 'Recto'} · ${v['support'] ?? ''} · lot de ${v['qte']}';
+    return v == null || ephemere ? libelle : '$libelle · ${v['impressionLib'] ?? 'Recto'} · ${v['support'] ?? ''} · lot de ${v['qte']}';
   }
   @override
   List<Widget> options(BuildContext ctx, Map<String, dynamic> c, int pages, VoidCallback maj) {
-    final im = imps, su = sups, L = lots(c);
+    final im = imps, su = supportsPour(c), L = lots(c);
     return [
-      if (im.length > 1) Row(children: [SegC('Impression', im, (c['imp'] as int).clamp(0, im.length - 1), (i) { c['imp'] = i; c['lot'] = 0; maj(); })]),
+      if (im.length > 1) Row(children: [SegC('Impression', im, (c['imp'] as int).clamp(0, im.length - 1), (i) { c['imp'] = i; c['sup'] = 0; c['lot'] = 0; maj(); })]),
       if (su.length > 1) Row(children: [MenuC('Papier', su, (c['sup'] as int).clamp(0, su.length - 1), (i) { c['sup'] = i; c['lot'] = 0; maj(); })]),
-      Row(children: [MenuC('Quantité', [for (final v in L) 'Lot de ${v['qte']}'], L.isEmpty ? 0 : (c['lot'] as int).clamp(0, L.length - 1), (i) { c['lot'] = i; maj(); })]),
+      if (!ephemere) Row(children: [MenuC('Quantité', [for (final v in L) 'Lot de ${v['qte']}'], L.isEmpty ? 0 : (c['lot'] as int).clamp(0, L.length - 1), (i) { c['lot'] = i; maj(); })]),
     ];
   }
   @override
-  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {'lignes': [{'ref': choisi(c)?['ref'], 'qte': 1}]};
+  Map<String, dynamic> corpsEstimation(Map<String, dynamic> c, int pages) => {'lignes': [{'ref': choisi(c)?['ref'], 'qte': 1}]};
   @override
   Future<Rep> envoyer(Fic f) async {
     final v = choisi(f.c);
@@ -765,7 +572,8 @@ class ProdGestion extends Prod {
     return Api.envoyer('/api/commande-v2/creer', {
       'lignes': jsonEncode([{'ref': v['ref'], 'qte': 1}]),
       'panierId': await Api.panierId(), 'canal': 'appli',
-    }, f.chemin, f.nom);
+      if (f.prixAttenduCentimes != null) 'prixAttenduCentimes': f.prixAttenduCentimes.toString(),
+    }, f.chemin, f.nom, verso: rectoVerso(f.c) ? f.c['verso'] as String? : null, nomVerso: f.c['nomVerso'] as String?);
   }
   @override
   Ligne ligne(Fic f, int net, String id, {String? delaiServeur}) => Ligne(libelle, '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: 1, delaiProduction: delaiServeur ?? delai);
@@ -791,8 +599,6 @@ class ProdBache extends Prod {
   @override
   int qte(Map<String, dynamic> c) => c['qte'];
   @override
-  int prix(Map<String, dynamic> c, int pages) => ((c['l'] * c['h'] / 10000.0 * Tarifs.bacheM2 * 100).round()) * (c['qte'] as int);
-  @override
   String resume(Map<String, dynamic> c, int pages) => '${c['l']} × ${c['h']} cm · × ${c['qte']}';
   @override
   (String, String)? note(Map<String, dynamic> c) => ((c['l'] as int) > 490 && (c['h'] as int) > 490)
@@ -807,13 +613,14 @@ class ProdBache extends Prod {
         QteC(c['qte'], (n) { c['qte'] = n; maj(); }, max: 100),
       ];
   @override
-  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {'lignes': [{'nature': 'bache', 'largeur': c['l'], 'hauteur': c['h'], 'qte': c['qte']}]};
+  Map<String, dynamic> corpsEstimation(Map<String, dynamic> c, int pages) => {'lignes': [{'nature': 'bache', 'largeur': c['l'], 'hauteur': c['h'], 'qte': c['qte']}]};
   @override
   Future<Rep> envoyer(Fic f) async {
     final c = f.c;
     return Api.envoyer('/api/commande-v2/creer', {
       'lignes': jsonEncode([{'nature': 'bache', 'largeur': c['l'], 'hauteur': c['h'], 'qte': c['qte']}]),
       'panierId': await Api.panierId(), 'canal': 'appli',
+    if (f.prixAttenduCentimes != null) 'prixAttenduCentimes': f.prixAttenduCentimes.toString(),
     }, f.chemin, f.nom);
   }
   @override
@@ -833,41 +640,31 @@ class _MesFichiersState extends State<MesFichiers> {
   final fics = <Fic>[];
   bool envoi = false;
   Prod get p => widget.prod;
-  final _srv = <String, int>{}, _enCours = <String>{};
-  bool _prixConfirme(Fic f) {
-    final corps = p.corpsEstimation(f.c, f.pages);
-    return corps != null && _srv.containsKey(jsonEncode(corps));
-  }
-  String _prixTexte(Fic f) => _prixConfirme(f) ? euros(_px(f)) : 'Tarif indicatif : ${euros(_px(f))}';
+  final _srv = <String, Rep>{}, _enCours = <String>{};
 
-  /// Prix du fichier : celui du serveur (avec les offres du moment) dès qu'il est arrivé, sinon le prix indicatif de l'appli
-  int _px(Fic f) {
-    final corps = p.corpsEstimation(f.c, f.pages);
-    if (corps == null) return p.prix(f.c, f.pages);
-    final k = jsonEncode(corps);
-    final v = _srv[k];
-    if (v == null && _enCours.add(k)) {
-      Api.post(corps.containsKey('lignes') ? '/api/commande-v2/estimer-appli' : '/api/tarifs/estimer', corps).then((r) {
-        _enCours.remove(k);
-        if (r.ok && r.m['net'] != null) {
-          _srv[k] = centimes(r.m['net']);
-          if (mounted) setState(() {});
-        } else {
-          // Pas de réponse : on réessaie un peu plus tard, le prix se met alors à jour tout seul
-          Future.delayed(const Duration(seconds: 3), () {
-            if (mounted) setState(() {});
-          });
-        }
-      });
-    }
-    return v ?? p.prix(f.c, f.pages);
+  String _cle(Fic f) => jsonEncode(p.corpsEstimation(f.c, f.pages));
+
+  int? _prix(Fic f) {
+    final reponse = _srv[_cle(f)];
+    return reponse?.ok == true && reponse?.m['net'] is num ? centimes(reponse!.m['net']) : null;
   }
 
-  @override
-  void initState() {
-    super.initState();
-    Tarifs.charger().then((_) => mounted ? setState(() {}) : null);
-    Tarifs.chargerBache().then((_) => mounted ? setState(() {}) : null);
+  bool _prixConfirme(Fic f) => _prix(f) != null;
+
+  String _prixTexte(Fic f) {
+    final prix = _prix(f);
+    return prix == null ? (_srv[_cle(f)]?.erreur ?? 'Calcul du tarif…') : euros(prix);
+  }
+
+  void _demanderPrix(Fic f, {bool actualiser = false}) {
+    final corps = p.corpsEstimation(f.c, f.pages);
+    final cle = jsonEncode(corps);
+    if (actualiser) _srv.remove(cle);
+    if (_srv.containsKey(cle) || !_enCours.add(cle)) return;
+    Api.post('/api/commande-v2/estimer-appli', corps).then((reponse) {
+      _enCours.remove(cle);
+      if (mounted) setState(() => _srv[cle] = reponse);
+    });
   }
 
   Future<void> _choisir() async {
@@ -892,39 +689,7 @@ class _MesFichiersState extends State<MesFichiers> {
           c['couleursDetectees'] = null;
         }
       }
-      final pr = p;
-      if (pr is ProdSupport && pr.flyers) {
-        // Flyers : 1 page = recto, 2 pages = recto verso ; confirmation, refus au-delà
-        if (n > 2) {
-          if (mounted) await _fenetreFlyer('Un flyer fait 1 ou 2 pages', 'Votre fichier « ${f.name} » contient $n pages. Envoyez un PDF d’une page (recto) ou de deux pages (recto verso).', null, 'Choisir un autre fichier');
-          continue;
-        }
-        if (!mounted) return;
-        var rv = n == 2;
-        if (n == 1) {
-          final ajouterVerso = await _fenetreFlyer('Choisir les faces', 'Ce fichier contient une page. Souhaitez-vous ajouter un fichier séparé pour le verso ?', 'Ajouter le verso', 'Recto seul');
-          if (ajouterVerso) {
-            final v = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: pr.ext);
-            if (v == null || v.files.single.path == null) continue;
-            final vf = v.files.single;
-            try {
-              if (await compterPages(vf.path!) != 1) throw StateError('Verso multipage');
-            } catch (_) {
-              if (mounted) await _fenetreFlyer('Verso invalide', 'Le verso doit être un fichier lisible d’une seule page.', null, 'Recommencer');
-              continue;
-            }
-            c['verso'] = vf.path!;
-            c['nomVerso'] = vf.name;
-            rv = true;
-          }
-        }
-        if (!mounted) return;
-        final ok = await _fenetreFlyer(rv ? 'Flyer recto verso' : 'Flyer recto seul',
-            rv ? (c['verso'] != null ? 'Recto : ${f.name} · Verso : ${c['nomVerso']}' : 'Votre fichier contient 2 pages : le flyer sera imprimé en recto verso, la page 1 au recto et la page 2 au verso.') : 'Votre fichier contient 1 page : le flyer sera imprimé en recto seul, le verso restera blanc.', 'Je confirme', 'Changer de fichier');
-        if (!ok) continue;
-        c['face'] = rv ? 1 : 0;
-      }
-      nouveaux.add(Fic(f.path!, f.name, c['verso'] != null ? 2 : n, c));
+      nouveaux.add(Fic(f.path!, f.name, n, c));
     }
     if (nouveaux.isEmpty || !mounted) return;
     setState(() {
@@ -961,15 +726,33 @@ class _MesFichiersState extends State<MesFichiers> {
         f.ouvert = v;
       });
 
-  void _valider(Fic f) {
-    if (p.corpsEstimation(f.c, f.pages) != null && !_prixConfirme(f)) {
-      setState(() => f.erreur = 'Tarif Gestion en attente. Réessayez dans quelques instants.');
+  Future<void> _valider(Fic f) async {
+    if (!_prixConfirme(f)) {
+      final erreur = _srv[_cle(f)]?.erreur;
+      _demanderPrix(f, actualiser: true);
+      setState(() => f.erreur = erreur ?? 'Calcul du tarif en cours.');
       return;
     }
     final produit = p;
-    if (produit is ProdSupport && produit.flyers && produit.rv(f.c) && f.pages != 2) {
-      setState(() => f.erreur = 'Ajoutez un verso ou choisissez recto seul.');
-      return;
+    if (produit is ProdGestion && !produit.ephemere) {
+      final rv = produit.rectoVerso(f.c);
+      if (rv && f.pages == 1 && f.c['verso'] == null) {
+        final selection = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: produit.ext);
+        if (!mounted || selection == null || selection.files.single.path == null) return;
+        final verso = selection.files.single;
+        try {
+          if (await compterPages(verso.path!) != 1) throw StateError('Verso multipage');
+        } catch (_) {
+          if (mounted) setState(() => f.erreur = 'Choisissez un verso lisible d’une seule page.');
+          return;
+        }
+        if (!mounted) return;
+        f.c['verso'] = verso.path;
+        f.c['nomVerso'] = verso.name;
+      } else if (f.pages > (rv ? 2 : 1)) {
+        setState(() => f.erreur = rv ? 'Choisissez un fichier d’une ou deux pages.' : 'Le recto doit contenir une seule page.');
+        return;
+      }
     }
     if (_peutAjuster(f) && !f.ajuste) {
       setState(() => f.erreur = 'Ajustez votre fichier avant de le valider.');
@@ -991,15 +774,17 @@ class _MesFichiersState extends State<MesFichiers> {
       });
 
   Future<void> _ajouter() async {
-    if (fics.any((f) => p.corpsEstimation(f.c, f.pages) != null && !_prixConfirme(f))) {
+    if (fics.any((f) => !_prixConfirme(f))) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tarif Gestion indisponible. Réessayez dans quelques instants.')));
       return;
     }
     setState(() => envoi = true);
     for (final f in List<Fic>.of(fics)) {
+      f.prixAttenduCentimes = _prix(f);
       final r = await p.envoyer(f);
       if (!mounted) return;
       if (!r.ok || r.m['id'] == null) {
+        _demanderPrix(f, actualiser: true);
         setState(() {
           envoi = false;
           f.erreur = r.erreur;
@@ -1013,8 +798,8 @@ class _MesFichiersState extends State<MesFichiers> {
       }
       final est = (r.m['estimation'] is Map) ? r.m['estimation'] as Map : {};
       final montant = est['net'] ?? r.m['total'];
-      final net = montant != null ? centimes(montant) : p.prix(f.c, f.pages);
-      if (montant == null || net != _px(f)) {
+      final net = montant != null ? centimes(montant) : f.prixAttenduCentimes!;
+      if (montant == null || net != f.prixAttenduCentimes) {
         if (!mounted) return;
         await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
           title: const Text('Tarif après analyse'),
@@ -1024,7 +809,7 @@ class _MesFichiersState extends State<MesFichiers> {
         if (!mounted) return;
       }
       final d = r.m['delaiFabrication'];
-      final delaiServeur = d is num && d >= 0 ? '${d.ceil()} jours ouvrés' : null;
+      final delaiServeur = d is num && d >= 0 ? '${d.ceil()} jours ouvrés' : 'à confirmer';
       etat.ajouter(p.ligne(f, net, r.m['id'].toString(), delaiServeur: delaiServeur));
       fics.remove(f); // déjà au panier : on ne le renvoie pas si un autre fichier échoue
     }
@@ -1149,7 +934,10 @@ class _MesFichiersState extends State<MesFichiers> {
   Widget build(BuildContext context) {
     final n = fics.length;
     final nOk = fics.where((f) => f.ok).length;
-    final total = fics.fold<int>(0, (a, f) => a + _px(f));
+    for (final f in fics) {
+      _demanderPrix(f);
+    }
+    final total = fics.fold<int>(0, (a, f) => a + (_prix(f) ?? 0));
     final prixConfirmes = fics.every(_prixConfirme);
     final premier = fics.where((x) => !x.ok).isEmpty ? null : fics.firstWhere((x) => !x.ok);
     final String labelBouton = envoi ? 'Envoi…' : n == 0 ? 'Choisir mes fichiers' : nOk == n ? 'Ajouter au panier' : 'Valider';
@@ -1205,7 +993,7 @@ class _MesFichiersState extends State<MesFichiers> {
           ),
       ])),
       ]),
-      bottomNavigationBar: CartePrix(n == 0 ? '—' : prixConfirmes ? euros(total) : 'Est. ${euros(total)}', labelBouton, actionBouton),
+      bottomNavigationBar: CartePrix(n == 0 ? '—' : prixConfirmes ? euros(total) : 'Tarif à confirmer', labelBouton, actionBouton),
     );
   }
 }

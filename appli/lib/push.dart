@@ -9,12 +9,16 @@ import 'etat.dart';
 /// Sans Firebase (fichier absent), l'appli continue avec la vérification toutes les 15 minutes.
 class Push {
   static bool _pret = false;
-  static String? destinationEnAttente;
-
   static void ouvrir(String? url) {
-    if (!Api.connecte || url == null) return;
-    destinationEnAttente = url;
-    etat.aller(url.startsWith('/contact.html') ? 3 : 4);
+    final chemin = Uri.tryParse(url ?? '')?.path;
+    if (chemin == null || chemin.isEmpty) return;
+    if (chemin == '/contact.html') {
+      etat.aller(3);
+    } else if (chemin == '/mon-compte.html' || chemin == '/compte.html' || chemin.startsWith('/api/compte/')) {
+      if (Api.connecte) etat.aller(4);
+    } else {
+      etat.aller(0);
+    }
   }
 
   static Future<void> demarrer() async {
@@ -26,9 +30,13 @@ class Push {
       await p.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')), onDidReceiveNotificationResponse: (r) => ouvrir(r.payload));
       FirebaseMessaging.onMessageOpenedApp.listen((m) => ouvrir(m.data['url']?.toString()));
       final initial = await FirebaseMessaging.instance.getInitialMessage();
-      if (initial != null) ouvrir(initial.data['url']?.toString());
+      final local = await p.getNotificationAppLaunchDetails();
+      if (initial != null) {
+        ouvrir(initial.data['url']?.toString());
+      } else if (local?.didNotificationLaunchApp == true) {
+        ouvrir(local?.notificationResponse?.payload);
+      }
       await p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(const AndroidNotificationChannel('atelier', 'Atelier Mika', importance: Importance.high));
-      await FirebaseMessaging.instance.requestPermission();
       // Android ne présente pas automatiquement les notifications FCM au premier plan.
       FirebaseMessaging.onMessage.listen((message) async {
         final n = message.notification;
@@ -41,6 +49,7 @@ class Push {
         );
       });
       FirebaseMessaging.instance.onTokenRefresh.listen((_) => enregistrer());
+      await FirebaseMessaging.instance.requestPermission();
       await enregistrer();
     } catch (_) {}
   }

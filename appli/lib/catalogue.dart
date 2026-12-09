@@ -2,13 +2,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'theme.dart';
 import 'deposer.dart';
-import 'support.dart';
 import 'devis.dart';
 import 'fichiers.dart';
 import 'tarifs.dart';
 
 class Catalogue extends StatefulWidget {
-  const Catalogue({super.key});
+  final String filtreInitial;
+  const Catalogue({super.key, this.filtreInitial = 'Tout'});
   @override
   State<Catalogue> createState() => _CatalogueState();
 }
@@ -30,6 +30,7 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    filtre = widget.filtreInitial;
     WidgetsBinding.instance.addObserver(this);
     _rafraichir();
     _veille = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -49,27 +50,40 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
   }
 
   static const produits = [
-    ('Documents', 'documents', 'Impression de documents', 'A5, A4, A3 en volume · sous 24 h'),
-    ('Documents', 'photos', 'Impression photos', '10×15, 13×18, A4 · sous 24 h'),
-    ('Plans', 'affiches', 'Impression Affiches', 'A3, A2, A1 · sous 24 h'),
-    ('Plans', 'plans', 'Impression Plans', 'A3, A2, A1 · sous 24 h'),
-    ('Flyers', 'flyers', 'Flyers', 'Choisir les options · délai 5 jours'),
-    ('Cartes', 'cartes', 'Carte de visite', 'Choisir les options · délai 3 jours'),
-    ('Livrets', 'brochures', 'Livret', 'Livret A5 pour des occasions : messe, baptême… · sous 24 h'),
-    ('Livrets', 'brochures', 'Brochure', 'Brochure A4 pour vos catalogues, programmes… · sous 24 h'),
-    ('Livrets', 'brochures', 'Dépliant', 'A5 ou A4 plié en deux · sous 24 h'),
+    ('Documents', 'documents', 'Impression de documents', 'A5, A4, A3 en volume'),
+    ('Documents', 'photos', 'Impression photos', '10×15, 13×18, A4'),
+    ('Plans', 'affiches', 'Impression Affiches', 'A3, A2, A1'),
+    ('Plans', 'plans', 'Impression Plans', 'A3, A2, A1'),
+    ('Livrets', 'brochures', 'Livret', 'Livret A5 pour des occasions : messe, baptême…'),
+    ('Livrets', 'brochures', 'Brochure', 'Brochure A4 pour vos catalogues, programmes…'),
+    ('Livrets', 'brochures', 'Dépliant', 'A5 ou A4 plié en deux'),
     ('Plans', 'baches', 'Bâche', 'PVC 510 g, au m² · sur mesure'),
   ];
 
   @override
   Widget build(BuildContext context) {
-    String nn(String t) => t.toLowerCase().replaceAll(RegExp(r's\b'), '');
-    final connus = produits.map((p) => nn(p.$3)).toList();
+    final actifs = Tarifs.produitsGestion;
     final extra = [
       for (final g in Tarifs.supportsGestion)
-        if (!connus.any((n) => n.contains(nn(g['produit'].toString()))) && ProdGestion(g).vars.isNotEmpty) g
+        if (ProdGestion(g).vars.isNotEmpty) g,
+      for (final p in actifs)
+        if (p['famille'] == 'ephemere')
+          {'produit': p['nom'], 'ephemere': true, 'variantes': [p]},
     ];
-    final liste = produits.where((p) => (p.$2 != 'baches' || Tarifs.bacheM2 > 0) && (filtre == 'Tout' || p.$1 == filtre) && (q.text.isEmpty || p.$3.toLowerCase().contains(q.text.toLowerCase()))).toList();
+    bool disponible((String, String, String, String) p) {
+      final famille = switch (p.$2) {
+        'documents' => 'impression',
+        'photos' => 'photo',
+        'plans' || 'affiches' => 'traceur',
+        'baches' => 'bache',
+        _ => p.$3 == 'Livret' ? 'livret' : p.$3 == 'Dépliant' ? 'depliant' : 'catalogue',
+      };
+      return actifs.any((x) => x['famille'] == famille &&
+          (famille != 'traceur' || x['papier'] == (p.$2 == 'plans' ? 'plan' : 'affiche')));
+    }
+    bool cherche(String nom) => nom.toLowerCase().contains(q.text.trim().toLowerCase());
+    final liste = produits.where((p) => disponible(p) && (filtre == 'Tout' || p.$1 == filtre) && cherche(p.$3));
+    final groupes = extra.where((g) => (filtre == 'Tout' || Tarifs.categorieSupport(g) == filtre) && cherche(ProdGestion(g).libelle));
     return ListView(padding: const EdgeInsets.all(16), children: [
       Container(
         height: 52,
@@ -109,14 +123,16 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
         ]),
       ),
       const SizedBox(height: 8),
-      for (final g in extra.where((g) => filtre == 'Tout' && (q.text.isEmpty || ProdGestion(g).libelle.toLowerCase().contains(q.text.toLowerCase()))))
+      if (liste.isEmpty && groupes.isEmpty)
+        Text(Tarifs.catalogueCharge ? 'Aucun produit disponible pour cette sélection.' : 'Catalogue en cours de chargement ou indisponible.', style: texte(14, c: kG)),
+      for (final g in groupes)
         GestureDetector(
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MesFichiers(ProdGestion(g)))),
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: kT))),
             child: Row(children: [
-              ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.asset('assets/img/documents.jpg', width: 72, height: 72, fit: BoxFit.cover)),
+              ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.asset(ProdGestion(g).image, width: 72, height: 72, fit: BoxFit.cover)),
               const SizedBox(width: 14),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(ProdGestion(g).libelle, style: titre(16)), const SizedBox(height: 3), Text('Choisir les options', style: texte(13.5, c: kG))])),
               const Icon(Icons.chevron_right, color: kG, size: 20),
@@ -131,8 +147,6 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
               'photos' => MesFichiers(ProdPhoto()),
               'plans' => const Deposer(type: 'plans'),
               'affiches' => const Deposer(type: 'affiches'),
-              'flyers' => const Support(type: 'flyers'),
-              'cartes' => const Support(type: 'cartes'),
               'baches' => MesFichiers(ProdBache()),
               'brochures' => MesFichiers(p.$3 == 'Livret' ? ProdLivret(false) : p.$3 == 'Dépliant' ? ProdDepliant() : ProdLivret(true)),
               _ => Devis(produit: p.$3),

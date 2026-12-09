@@ -21,71 +21,49 @@ class _LivraisonState extends State<Livraison> {
   Map<String, dynamic>? opt; // options de livraison données par le serveur pour l'adresse
   bool calcul = false;
   int seq = 0;
-  final _debutEstimation = DateTime.now();
+  Map<String, dynamic> _delais = {};
 
   @override
   void initState() {
     super.initState();
     adresse.text = etat.adresse.isNotEmpty ? etat.adresse : (etat.profil?['adresseLivraison'] ?? etat.profil?['adresse'] ?? '').toString();
-    _lireCreneaux();
+    _chargerRetrait();
     if (etat.mode != 'atelier' && adresse.text.trim().length >= 8) _calculer();
   }
 
-  // Estimation locale : jours ouvrés en France métropolitaine.
-  DateTime _jour(DateTime d) => DateTime(d.year, d.month, d.day);
-  DateTime _paques(int y) {
-    final a = y % 19, b = y ~/ 100, c = y % 100;
-    final d = b ~/ 4, e = b % 4, f = (b + 8) ~/ 25;
-    final g = (b - f + 1) ~/ 3;
-    final h = (19 * a + b - d - g + 15) % 30;
-    final l = (32 + 2 * e + 2 * (c ~/ 4) - h - c % 4) % 7;
-    final m = (a + 11 * h + 22 * l) ~/ 451;
-    final n = h + l - 7 * m + 114;
-    return DateTime(y, n ~/ 31, n % 31 + 1);
+  Future<void> _chargerRetrait() async {
+    await _lireDelais();
+    if (mounted) await _lireCreneaux();
   }
-  bool _ouvre(DateTime d) {
-    if (d.weekday >= DateTime.saturday) return false;
-    final fixes = [101, 501, 508, 714, 815, 1101, 1111, 1225];
-    if (fixes.contains(d.month * 100 + d.day)) return false;
-    final p = _paques(d.year);
-    return ![1, 39, 50].any((n) => _jour(d) == DateTime(p.year, p.month, p.day + n));
-  }
-  DateTime _ajouterJours(DateTime d, int n) {
-    while (n > 0) {
-      d = DateTime(d.year, d.month, d.day + 1, d.hour, d.minute);
-      if (_ouvre(d)) n--;
+
+  Future<void> _lireDelais() async {
+    var fabrication = 0;
+    for (final ligne in etat.lignes) {
+      final match = RegExp(r'^(\d+) jours ouvrés$').firstMatch(ligne.delaiProduction);
+      if (match == null) return;
+      final jours = int.parse(match.group(1)!);
+      if (jours > fabrication) fabrication = jours;
     }
-    return d;
+    if (etat.lignes.isEmpty) return;
+    final r = await Api.get('/api/appli/delais-livraison?fabrication=$fabrication');
+    if (mounted && r.ok) setState(() => _delais = Map<String, dynamic>.from(r.m));
   }
-  DateTime? get _pret {
-    final maintenant = _debutEstimation;
-    var max = maintenant;
-    for (final l in etat.lignes) {
-      final t = l.delaiProduction.toLowerCase();
-      final n = int.tryParse(RegExp(r'(\d+)\s*jours?').firstMatch(t)?.group(1) ?? '');
-      if (n == null && !t.contains('24 h')) return null;
-      final d = n == null ? maintenant.add(const Duration(hours: 24)) : _ajouterJours(maintenant, n);
-      if (d.isAfter(max)) max = d;
-    }
-    return max;
+
+  String _estimation(String mode, String defaut) {
+    final valeur = _delais[mode];
+    return valeur is Map && valeur['texte'] is String ? valeur['texte'] as String : defaut;
   }
-  String _dateTexte(DateTime d) => '${_sem[d.weekday - 1]} ${d.day} ${_mois[d.month - 1]}';
-  String get _retraitEstime => _pret == null ? 'Date de disponibilité à confirmer par l’atelier' : 'Disponible à partir du ${_dateTexte(_pret!)} (estimation)';
-  String get _atelierEstime => _pret == null ? 'Date de livraison à confirmer' : 'Livraison estimée au plus tard le ${_dateTexte(_pret!.add(const Duration(hours: 24)))}';
-  String get _mondialEstime {
-    final p = _pret;
-    if (p == null) return 'Date de livraison à confirmer';
-    final t = ((etat.mondialMode == 'Domicile' ? modeDomicile : modeRelais)?['delai'] ?? '').toString();
-    final ns = RegExp(r'\d+').allMatches(t).map((m) => int.parse(m.group(0)!)).toList();
-    if (!t.contains('jour') || ns.isEmpty || ns.length > 2 || ns.any((n) => n > 60)) return 'Expédition estimée à partir du ${_dateTexte(p)} ; transport en supplément';
-    return 'Livraison estimée : ${_dateTexte(_ajouterJours(p, ns.first))} – ${_dateTexte(_ajouterJours(p, ns.last))}';
-  }
+
+  String get _retraitEstime => _estimation('retrait', 'Date de disponibilité à confirmer par l’atelier');
+  String get _atelierEstime => _estimation('atelier', 'Date de livraison à confirmer');
+  String get _mondialEstime => _estimation('relais', 'Date de livraison à confirmer');
 
   Future<void> _lireCreneaux() async {
     final r = await Api.get('/api/creneaux');
     if (!mounted) return;
     setState(() {
-      final pret = _pret;
+      final retrait = _delais['retrait'];
+      final pret = retrait is Map ? DateTime.tryParse(retrait['debut']?.toString() ?? '') : null;
       dates = [];
       if (pret != null) {
         for (final raw in (r.m['dates'] as List? ?? [])) {

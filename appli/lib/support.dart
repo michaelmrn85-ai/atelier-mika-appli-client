@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'fichiers.dart';
+import 'catalogue.dart';
 
-/// Flyers et cartes de visite : écran « Mes fichiers » (plusieurs fichiers, validés un par un)
+/// Accès direct aux variantes actives des flyers ou cartes de visite.
 class Support extends StatelessWidget {
   final String type; // flyers | cartes
   const Support({super.key, required this.type});
   @override
-  Widget build(BuildContext context) => MesFichiers(ProdSupport(type));
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(type == 'flyers' ? 'Flyers' : 'Cartes de visite')), body: Catalogue(filtreInitial: type == 'flyers' ? 'Flyers' : 'Cartes'));
 }
