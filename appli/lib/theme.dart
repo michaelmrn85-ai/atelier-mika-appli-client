@@ -210,9 +210,27 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
 class _Logo extends StatelessWidget {
   const _Logo();
   @override
-  Widget build(BuildContext context) => Align(
-        alignment: Alignment.centerLeft,
-        child: SizedBox(height: 28, child: _svg('assets/logo/logo-complet-blanc-vert.svg')),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: etat,
+        builder: (_, __) {
+          // Badge à droite du logo pour les comptes professionnels, associations et administrations
+          final t = (etat.profil?['type'] ?? 'particulier').toString().toLowerCase();
+          final badge = t == 'particulier' ? null : t.startsWith('asso') ? 'ASSO' : t.startsWith('admin') ? 'ADMIN' : 'PRO';
+          return Align(
+            alignment: Alignment.centerLeft,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(height: 28, child: _svg('assets/logo/logo-complet-blanc-vert.svg')),
+              if (badge != null) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(8)),
+                  child: Text(badge, style: texte(11.5, c: kN, w: FontWeight.w800)),
+                ),
+              ],
+            ]),
+          );
+        },
       );
 }
 
