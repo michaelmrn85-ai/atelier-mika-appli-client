@@ -116,6 +116,18 @@ class Etat extends ChangeNotifier {
   bool attentePaiement = false, paye = false;
   /// Moyen de paiement choisi à l'écran Paiement : en_ligne | especes | virement | cheque | compte (accepté par le serveur selon le type de client)
   String moyen = 'en_ligne';
+  /// Supports de com' retirés à l'atelier : le client paie en ligne l'acompte (prix d'achat TTC) ou la totalité. Montants en centimes, null = pas d'acompte pour cette commande.
+  bool paiementTotal = false;
+  ({int acompte, int reste})? acompteEst;
+  Future<void> estimerAcompte() async {
+    acompteEst = null;
+    if (lignes.isEmpty || mode != 'atelier') return;
+    final type = (profil?['type'] ?? 'particulier').toString();
+    final r = await Api.post('/api/acompte/estimer', {'ids': [for (final l in lignes) l.id], 'mode': mode, 'typeClient': type, 'total': total / 100.0});
+    if (r.ok && r.m['acompte'] != null) acompteEst = (acompte: centimes(r.m['acompte']), reste: centimes(r.m['reste']));
+    if (acompteEst == null) paiementTotal = false;
+    notifyListeners();
+  }
 
   /// Page de paiement de la banque DANS l'appli (écran de l'appli, sans navigateur ni page du site).
   /// À la fermeture (retour de la banque, bouton Abandonner ou retour arrière) : on vérifie le paiement, sinon « Paiement refusé ».
@@ -225,6 +237,7 @@ class Etat extends ChangeNotifier {
       if (type != 'particulier') 'adresseFacturation': (p['adresse'] ?? '').toString(),
       'mode': mode == 'atelier' ? 'atelier' : 'domicile',
       'moyenPaiement': moyen,
+      if (moyen == 'en_ligne' && paiementTotal) 'paiementTotal': true,
       'cagnotte': cagnotte,
       'notes': 'Commande passée depuis l’appli Android',
       if (liens.isNotEmpty) 'liens': liens,
@@ -251,6 +264,8 @@ class Etat extends ChangeNotifier {
     commande = Commande((j['codeRetrait'] ?? j['id']).toString(), mode, libelle, totalDu, payerEnLigne: du, aPayer: urlPaiement != null);
     _sauv = (lignes: List<Ligne>.from(lignes), cagnotte: cagnotte, fraisLiv: fraisLiv, relaisId: relaisId, modeLivId: modeLivId);
     lignes.clear();
+    paiementTotal = false;
+    acompteEst = null;
     cagnotte = true;
     fraisLiv = 0;
     relaisId = '';
