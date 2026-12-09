@@ -20,23 +20,23 @@ class Tarifs {
   /// Produits de la Gestion : prix de la bâche au m² (TTC) et produits « Support com' » créés dans la Gestion ; rien n'est écrit dans l'appli
   static double bacheM2 = 0;
   static List<Map> supportsGestion = [];
-  static bool _produitsLus = false;
   static Future<void> chargerBache() async {
-    if (_produitsLus) return;
+
     final r = await Api.get('/api/produits-v2');
     if (r.ok && r.m['produits'] is List) {
+      bacheM2 = 0;
+      supportsGestion = [];
       for (final p in r.m['produits'] as List) {
         if (p is Map && p['famille'] == 'bache' && p['actifAppli'] != false && p['ttc'] is num) bacheM2 = (p['ttc'] as num).toDouble();
       }
       if (r.m['supports'] is List) {
         supportsGestion = [for (final s in r.m['supports'] as List) if (s is Map) Map<String, dynamic>.from(s)];
       }
-      _produitsLus = true;
     }
   }
 
   static Future<void> charger() async {
-    if (lu) return;
+
     final r = await Api.get('/api/tarifs');
     if (r.ok && r.m['prix'] is Map) {
       _prix = Map<String, dynamic>.from(r.m['prix'] as Map);
