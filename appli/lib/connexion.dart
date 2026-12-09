@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -37,21 +38,34 @@ class _ConnexionState extends State<Connexion> {
   static const _idGoogle = '86939360083-i6194d6hv9r1c8ijhjv37stnjo77ge4b.apps.googleusercontent.com';
 
   Future<void> _google() async {
+    if (occupe) return;
     setState(() => occupe = true);
+    var etape = 'initialisation';
     try {
       final g = GoogleSignIn(scopes: const ['email'], serverClientId: _idGoogle);
+      etape = 'déconnexion Google';
       await g.signOut();
+      etape = 'sélection du compte';
       final u = await g.signIn();
       if (u == null) {
         if (mounted) setState(() => occupe = false);
         return;
       }
+      etape = 'récupération du jeton';
       final jeton = (await u.authentication).idToken;
-      if (jeton == null) throw 'pas de jeton';
+      if (jeton == null || jeton.isEmpty) {
+        if (mounted) {
+          setState(() => occupe = false);
+          _msg('Google : jeton absent (G02). Utilisez votre e-mail.');
+        }
+        return;
+      }
+      etape = 'validation serveur';
       final r = await Api.post('/api/compte/google', {'credential': jeton});
       if (!mounted) return;
       setState(() => occupe = false);
-      if (!r.ok) return _msg(r.erreur);
+      if (!r.ok) return _msg('Google (${r.statut}) : ${r.erreur}');
+      etape = 'ouverture de session';
       if (r.m['etape'] == 'inscription') {
         Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => Profil(email: '${r.m['email']}', preuve: '${r.m['preuve']}', google: true, nomInitial: '${r.m['nom'] ?? ''}')));
@@ -61,7 +75,8 @@ class _ConnexionState extends State<Connexion> {
     } catch (e) {
       if (mounted) {
         setState(() => occupe = false);
-        _msg('La connexion Google n’a pas abouti. Utilisez votre e-mail.');
+        final code = e is PlatformException ? e.code : e.runtimeType.toString();
+        _msg('Google : $etape ($code). Utilisez votre e-mail.');
       }
     }
   }
