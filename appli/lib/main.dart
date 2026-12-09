@@ -18,7 +18,6 @@ void main() {
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
   Notif.demarrer();
   runApp(const AtelierMika());
-  Future.delayed(const Duration(seconds: 4), () => MiseAJour.verifier(() => navCle.currentContext, 'd’Atelier Mika'));
 }
 
 class AtelierMika extends StatelessWidget {
@@ -60,6 +59,10 @@ class _DemarrageState extends State<Demarrage> {
     final deja = prefs.getBool('acces') ?? false;
     Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => deja ? const Coquille() : const Connexion()));
+    // Attendre la fin de la transition, puis une seconde après le chargement.
+    Future.delayed(const Duration(milliseconds: 1400), () {
+      MiseAJour.verifier(() => navCle.currentState?.overlay?.context, 'd’Atelier Mika');
+    });
   }
 
   @override
