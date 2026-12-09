@@ -331,7 +331,7 @@ class ProdImpression extends Prod {
         QteC(c['qte'], (n) { c['qte'] = n; maj(); }),
       ];
   @override
-  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {
+  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => !grand && (c['couleur'] == 2 || c['finition'] != 0) ? null : {
         'parcours': 'impression',
         'meta': [
           {
@@ -999,6 +999,15 @@ class _MesFichiersState extends State<MesFichiers> {
       }
       final est = (r.m['estimation'] is Map) ? r.m['estimation'] as Map : {};
       final net = est['net'] != null ? centimes(est['net']) : p.prix(f.c, f.pages);
+      if (est['net'] == null || net != _px(f)) {
+        if (!mounted) return;
+        await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+          title: const Text('Tarif après analyse'),
+          content: Text(est['net'] == null ? 'Le tarif définitif reste à confirmer par l’atelier. Vérifiez votre panier avant de poursuivre.' : 'Le montant recalculé est de ${euros(net)}. Vérifiez votre panier avant de poursuivre.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Compris'))],
+        ));
+        if (!mounted) return;
+      }
       etat.ajouter(p.ligne(f, net, r.m['id'].toString()));
       fics.remove(f); // déjà au panier : on ne le renvoie pas si un autre fichier échoue
     }
