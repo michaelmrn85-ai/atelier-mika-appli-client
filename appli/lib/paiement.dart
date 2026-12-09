@@ -22,12 +22,29 @@ class _PaiementState extends State<Paiement> {
   @override
   void initState() {
     super.initState();
+    if (!_moyens.any((m) => m.$1 == etat.moyen)) etat.moyen = 'en_ligne';
     SharedPreferences.getInstance().then((p) => setState(() {
           final pr = etat.profil;
           email.text = pr != null ? etat.emailCommande : (p.getString('visiteur_email') ?? '');
           tel.text = etat.mobile.isNotEmpty ? etat.mobile : (pr != null ? etat.telCommande : (p.getString('visiteur_tel') ?? ''));
           nom.text = pr != null ? (pr['nom'] ?? '').toString() : (p.getString('visiteur_nom') ?? '');
         }));
+  }
+
+  String get _type => (etat.profil?['type'] ?? 'particulier').toString();
+  /// Moyens proposés selon le type de client (mêmes règles que le site) : particulier = carte ou espèces à l'atelier ;
+  /// pro, association, administration = carte, virement ou chèque à l'atelier ; compte différé = sur facture.
+  List<(String, String, String)> get _moyens {
+    final atelier = etat.mode == 'atelier';
+    final r = <(String, String, String)>[('en_ligne', 'Payer en ligne par carte', 'Paiement sécurisé')];
+    if (_type == 'particulier') {
+      if (atelier) r.add(('especes', 'Espèces à l’atelier', 'Au retrait de votre commande'));
+    } else {
+      r.add(('virement', 'Virement', 'Les coordonnées bancaires figurent sur la facture'));
+      if (atelier) r.add(('cheque', 'Chèque à l’atelier', 'Au retrait de votre commande'));
+      if (etat.profil?['enCompte'] == true) r.add(('compte', 'Sur facture, en compte', 'Réglé selon vos conditions de paiement'));
+    }
+    return r;
   }
 
   Widget _lig(String a, String b, {bool gras = false}) => Padding(
@@ -142,14 +159,25 @@ class _PaiementState extends State<Paiement> {
                   ]),
                 ])),
             espace(10),
-            Container(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-              decoration: BoxDecoration(color: kD, border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(16)),
-              child: Row(children: [const Pastille(true), const SizedBox(width: 12), Text('Payer en ligne par carte', style: titre(15))]),
-            ),
+            Bloc('Moyen de paiement', Column(children: [
+              for (final (k, t, s) in _moyens)
+                GestureDetector(
+                  onTap: () => setState(() => etat.moyen = k),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+                    decoration: BoxDecoration(color: etat.moyen == k ? kD : null, border: Border.all(color: etat.moyen == k ? kN : kT, width: etat.moyen == k ? 2 : 1.5), borderRadius: BorderRadius.circular(16)),
+                    child: Row(children: [
+                      Pastille(etat.moyen == k),
+                      const SizedBox(width: 12),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: titre(15)), if (s.isNotEmpty) Text(s, style: texte(12.5, c: kG))])),
+                    ]),
+                  ),
+                ),
+            ])),
             if (erreur != null) ...[espace(12), Text(erreur!, style: texte(13.5, c: const Color(0xFFB3261E), w: FontWeight.w700))],
           ]),
-          bottomNavigationBar: BarreBouton(occupe ? const SizedBox(height: 54, child: Center(child: CircularProgressIndicator(color: kN))) : BoutonVert('Commander et payer · ${euros(etat.total)}', _commander)),
+          bottomNavigationBar: BarreBouton(occupe ? const SizedBox(height: 54, child: Center(child: CircularProgressIndicator(color: kN))) : BoutonVert(etat.moyen == 'en_ligne' ? 'Commander et payer · ${euros(etat.total)}' : 'Valider ma commande · ${euros(etat.total)}', _commander)),
         ),
       );
 }

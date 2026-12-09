@@ -114,6 +114,8 @@ class Etat extends ChangeNotifier {
   String? urlPaiement;
   String? idCommande;
   bool attentePaiement = false, paye = false;
+  /// Moyen de paiement choisi à l'écran Paiement : en_ligne | especes | virement | cheque | compte (accepté par le serveur selon le type de client)
+  String moyen = 'en_ligne';
 
   /// Page de paiement de la banque DANS l'appli (écran de l'appli, sans navigateur ni page du site).
   /// À la fermeture (retour de la banque, bouton Abandonner ou retour arrière) : on vérifie le paiement, sinon « Paiement refusé ».
@@ -222,7 +224,7 @@ class Etat extends ChangeNotifier {
       if (type != 'particulier') 'siret': (p['siret'] ?? '').toString(),
       if (type != 'particulier') 'adresseFacturation': (p['adresse'] ?? '').toString(),
       'mode': mode == 'atelier' ? 'atelier' : 'domicile',
-      'moyenPaiement': 'en_ligne',
+      'moyenPaiement': moyen,
       'cagnotte': cagnotte,
       'notes': 'Commande passée depuis l’appli Android',
       if (liens.isNotEmpty) 'liens': liens,
