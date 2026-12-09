@@ -820,7 +820,11 @@ class _MesFichiersState extends State<MesFichiers> {
   bool envoi = false;
   Prod get p => widget.prod;
   final _srv = <String, int>{}, _enCours = <String>{};
-  final _dernier = <Fic, int>{};
+  bool _prixConfirme(Fic f) {
+    final corps = p.corpsEstimation(f.c, f.pages);
+    return corps != null && _srv.containsKey(jsonEncode(corps));
+  }
+  String _prixTexte(Fic f) => _prixConfirme(f) ? euros(_px(f)) : 'Tarif indicatif : ${euros(_px(f))}';
 
   /// Prix du fichier : celui du serveur (avec les offres du moment) dès qu'il est arrivé, sinon le prix indicatif de l'appli
   int _px(Fic f) {
@@ -943,6 +947,10 @@ class _MesFichiersState extends State<MesFichiers> {
       });
 
   void _valider(Fic f) {
+    if (p.corpsEstimation(f.c, f.pages) != null && !_prixConfirme(f)) {
+      setState(() => f.erreur = 'Tarif Gestion en attente. Réessayez dans quelques instants.');
+      return;
+    }
     if (_peutAjuster(f) && !f.ajuste) {
       setState(() => f.erreur = 'Ajustez votre fichier avant de le valider.');
       return;
@@ -963,6 +971,10 @@ class _MesFichiersState extends State<MesFichiers> {
       });
 
   Future<void> _ajouter() async {
+    if (fics.any((f) => p.corpsEstimation(f.c, f.pages) != null && !_prixConfirme(f))) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tarif Gestion indisponible. Réessayez dans quelques instants.')));
+      return;
+    }
     setState(() => envoi = true);
     for (final f in List<Fic>.of(fics)) {
       final r = await p.envoyer(f);
@@ -1054,7 +1066,7 @@ class _MesFichiersState extends State<MesFichiers> {
                   if (f.ouvert) Text('Options du fichier', style: titre(15)),
                   if (!f.ouvert) Text(f.nom, style: titre(14.5), maxLines: 1, overflow: TextOverflow.ellipsis),
                   if (f.ouvert) Text('${f.nom} · ${pl(f.pages, 'page')}', style: texte(12.5, c: kG), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  if (!f.ouvert) Text(f.ok ? '${p.resume(f.c, f.pages)} · ${euros(_px(f))}' : '${pl(f.pages, 'page')} · à configurer', style: texte(12.5, c: kG), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  if (!f.ouvert) Text(f.ok ? '${p.resume(f.c, f.pages)} · ${_prixTexte(f)}' : '${pl(f.pages, 'page')} · à configurer', style: texte(12.5, c: kG), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ]),
               ),
               const SizedBox(width: 8),
@@ -1106,6 +1118,7 @@ class _MesFichiersState extends State<MesFichiers> {
     final n = fics.length;
     final nOk = fics.where((f) => f.ok).length;
     final total = fics.fold<int>(0, (a, f) => a + _px(f));
+    final prixConfirmes = fics.every(_prixConfirme);
     final premier = fics.where((x) => !x.ok).isEmpty ? null : fics.firstWhere((x) => !x.ok);
     final String labelBouton = envoi ? 'Envoi…' : n == 0 ? 'Choisir mes fichiers' : nOk == n ? 'Ajouter au panier' : 'Valider';
     final VoidCallback? actionBouton = envoi ? null : n == 0 ? _choisir : nOk == n ? _ajouter : (premier == null ? null : () => _valider(premier));
@@ -1160,7 +1173,7 @@ class _MesFichiersState extends State<MesFichiers> {
           ),
       ])),
       ]),
-      bottomNavigationBar: CartePrix(n == 0 ? '—' : euros(total), labelBouton, actionBouton),
+      bottomNavigationBar: CartePrix(n == 0 ? '—' : prixConfirmes ? euros(total) : 'Est. ${euros(total)}', labelBouton, actionBouton),
     );
   }
 }
