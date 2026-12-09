@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'theme.dart';
 import 'deposer.dart';
@@ -12,14 +13,39 @@ class Catalogue extends StatefulWidget {
   State<Catalogue> createState() => _CatalogueState();
 }
 
-class _CatalogueState extends State<Catalogue> {
+class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
   String filtre = 'Tout';
   final q = TextEditingController();
 
+  Timer? _veille;
+  bool _actualisation = false;
+  Future<void> _rafraichir() async {
+    if (_actualisation || !mounted) return;
+    _actualisation = true;
+    try {
+      await Tarifs.chargerBache();
+      if (mounted) setState(() {});
+    } finally { _actualisation = false; }
+  }
   @override
   void initState() {
     super.initState();
-    Tarifs.chargerBache().then((_) => mounted ? setState(() {}) : null);
+    WidgetsBinding.instance.addObserver(this);
+    _rafraichir();
+    _veille = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) _rafraichir();
+    });
+  }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _rafraichir();
+  }
+  @override
+  void dispose() {
+    _veille?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    q.dispose();
+    super.dispose();
   }
 
   static const produits = [
