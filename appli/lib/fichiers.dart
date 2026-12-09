@@ -490,16 +490,21 @@ class ProdSupport extends Prod {
   }
 
   @override
+  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {
+    'parcours': 'support',
+    'support': {'support': sup(c).cle, 'type': sup(c).label, 'recto': rv(c) ? 'recto_verso' : 'recto', 'quantite': qte(c)},
+  };
+  @override
   Future<Rep> envoyer(Fic f) async {
     final c = f.c;
     final s = sup(c);
     return Api.envoyer('/api/upload', {
-      'meta': jsonEncode([{'format': s.cle, 'categorie': s.cle, 'quantite': qte(c), 'papier': '80g'}]),
+      'meta': jsonEncode([{'format': s.cle, 'categorie': s.cle, 'quantite': qte(c), 'papier': '80g', if (c['verso'] != null) 'face': 'recto'}, if (c['verso'] != null && rv(c)) {'format': s.cle, 'categorie': s.cle, 'quantite': qte(c), 'papier': '80g', 'face': 'verso'}]),
       'support': jsonEncode({'support': s.cle, 'type': s.label, 'recto': rv(c) ? 'recto_verso' : 'recto', 'quantite': qte(c)}),
       'panierId': await Api.panierId(),
       'parcours': 'support',
       'intention': 'precommande',
-    }, f.chemin, f.nom);
+    }, f.chemin, f.nom, verso: rv(c) ? c['verso'] as String? : null, nomVerso: c['nomVerso'] as String?);
   }
 
   @override
@@ -837,8 +842,7 @@ class _MesFichiersState extends State<MesFichiers> {
         }
       });
     }
-    if (v != null) _dernier[f] = v;
-    return v ?? _dernier[f] ?? p.prix(f.c, f.pages);
+    return v ?? p.prix(f.c, f.pages);
   }
 
   @override
@@ -878,13 +882,30 @@ class _MesFichiersState extends State<MesFichiers> {
           continue;
         }
         if (!mounted) return;
-        final rv = n == 2;
+        var rv = n == 2;
+        if (n == 1) {
+          final ajouterVerso = await _fenetreFlyer('Choisir les faces', 'Ce fichier contient une page. Souhaitez-vous ajouter un fichier séparé pour le verso ?', 'Ajouter le verso', 'Recto seul');
+          if (ajouterVerso) {
+            final v = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: pr.ext);
+            if (v == null || v.files.single.path == null) continue;
+            final vf = v.files.single;
+            try {
+              if (await compterPages(vf.path!) != 1) throw StateError('Verso multipage');
+            } catch (_) {
+              if (mounted) await _fenetreFlyer('Verso invalide', 'Le verso doit être un fichier lisible d’une seule page.', null, 'Recommencer');
+              continue;
+            }
+            c['verso'] = vf.path!;
+            c['nomVerso'] = vf.name;
+            rv = true;
+          }
+        }
         final ok = await _fenetreFlyer(rv ? 'Flyer recto verso' : 'Flyer recto seul',
-            rv ? 'Votre fichier contient 2 pages : le flyer sera imprimé en recto verso, la page 1 au recto et la page 2 au verso.' : 'Votre fichier contient 1 page : le flyer sera imprimé en recto seul, le verso restera blanc.', 'Je confirme', 'Changer de fichier');
+            rv ? (c['verso'] != null ? 'Recto : ${f.name} · Verso : ${c['nomVerso']}' : 'Votre fichier contient 2 pages : le flyer sera imprimé en recto verso, la page 1 au recto et la page 2 au verso.') : 'Votre fichier contient 1 page : le flyer sera imprimé en recto seul, le verso restera blanc.', 'Je confirme', 'Changer de fichier');
         if (!ok) continue;
         c['face'] = rv ? 1 : 0;
       }
-      nouveaux.add(Fic(f.path!, f.name, n, c));
+      nouveaux.add(Fic(f.path!, f.name, c['verso'] != null ? 2 : n, c));
     }
     if (nouveaux.isEmpty || !mounted) return;
     setState(() {
@@ -1046,6 +1067,7 @@ class _MesFichiersState extends State<MesFichiers> {
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (f.c['nomVerso'] != null) Text('Verso : ${f.c['nomVerso']}', style: texte(13, c: kG)),
               if (p is ProdImpression && f.origine.toLowerCase().endsWith('.pdf')) ...[
                 Text(f.c['couleursDetectees'] is List
                     ? 'Analyse indicative : ${(f.c['couleursDetectees'] as List).length} page(s) couleur · ${f.pages - (f.c['couleursDetectees'] as List).length} page(s) N&B'
