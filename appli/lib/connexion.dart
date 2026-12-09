@@ -76,7 +76,9 @@ class _ConnexionState extends State<Connexion> {
       if (mounted) {
         setState(() => occupe = false);
         final code = e is PlatformException ? e.code : e.runtimeType.toString();
-        _msg('Google : $etape ($code). Utilisez votre e-mail.');
+        final detail = e is PlatformException ? (e.message ?? '') : '';
+        final statut = RegExp(r'ApiException:\s*(\d+)').firstMatch(detail)?.group(1);
+        _msg('Google : $etape ($code${statut == null ? '' : ' / $statut'}). Utilisez votre e-mail.');
       }
     }
   }
