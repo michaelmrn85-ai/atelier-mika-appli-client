@@ -20,7 +20,8 @@ int htDe(int ttc) => ttc - tvaDe(ttc); // le TTC est la référence, le HT s'en 
 class Ligne {
   final String titre, detail, image, id; // id = dossier créé sur le serveur (même base que le site et la Gestion)
   final int prix, qte;
-  Ligne(this.titre, this.detail, this.image, this.prix, {this.id = '', this.qte = 1});
+  final String delaiProduction;
+  Ligne(this.titre, this.detail, this.image, this.prix, {this.id = '', this.qte = 1, this.delaiProduction = ''});
 }
 
 class Commande {
