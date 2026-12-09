@@ -4,6 +4,7 @@ import 'deposer.dart';
 import 'support.dart';
 import 'devis.dart';
 import 'fichiers.dart';
+import 'tarifs.dart';
 
 class Catalogue extends StatefulWidget {
   const Catalogue({super.key});
@@ -15,6 +16,12 @@ class _CatalogueState extends State<Catalogue> {
   String filtre = 'Tout';
   final q = TextEditingController();
 
+  @override
+  void initState() {
+    super.initState();
+    Tarifs.chargerBache().then((_) => mounted ? setState(() {}) : null);
+  }
+
   static const produits = [
     ('Documents', 'documents', 'Impression de documents', 'A5, A4, A3 en volume · sous 24 h'),
     ('Documents', 'photos', 'Impression photos', '10×15, 13×18, A4 · sous 24 h'),
@@ -25,11 +32,12 @@ class _CatalogueState extends State<Catalogue> {
     ('Livrets', 'brochures', 'Livret', 'Livret A5 pour des occasions : messe, baptême… · sous 24 h'),
     ('Livrets', 'brochures', 'Brochure', 'Brochure A4 pour vos catalogues, programmes… · sous 24 h'),
     ('Livrets', 'brochures', 'Dépliant', 'A5 ou A4 plié en deux · sous 24 h'),
+    ('Plans', 'baches', 'Bâche', 'PVC 510 g, au m² · sur mesure'),
   ];
 
   @override
   Widget build(BuildContext context) {
-    final liste = produits.where((p) => (filtre == 'Tout' || p.$1 == filtre) && (q.text.isEmpty || p.$3.toLowerCase().contains(q.text.toLowerCase()))).toList();
+    final liste = produits.where((p) => (p.$2 != 'baches' || Tarifs.bacheM2 > 0) && (filtre == 'Tout' || p.$1 == filtre) && (q.text.isEmpty || p.$3.toLowerCase().contains(q.text.toLowerCase()))).toList();
     return ListView(padding: const EdgeInsets.all(16), children: [
       Container(
         height: 52,
@@ -79,6 +87,7 @@ class _CatalogueState extends State<Catalogue> {
               'affiches' => const Deposer(type: 'affiches'),
               'flyers' => const Support(type: 'flyers'),
               'cartes' => const Support(type: 'cartes'),
+              'baches' => MesFichiers(ProdBache()),
               'brochures' => MesFichiers(p.$3 == 'Livret' ? ProdLivret(false) : p.$3 == 'Dépliant' ? ProdDepliant() : ProdLivret(true)),
               _ => Devis(produit: p.$3),
             };
@@ -88,7 +97,7 @@ class _CatalogueState extends State<Catalogue> {
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: kT))),
             child: Row(children: [
-              ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.asset('assets/img/${p.$2}.jpg', width: 72, height: 72, fit: BoxFit.cover)),
+              ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.asset('assets/img/${p.$2 == 'baches' ? 'affiches' : p.$2}.jpg', width: 72, height: 72, fit: BoxFit.cover)),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -155,15 +155,16 @@ class PagesChoix extends StatelessWidget {
 /// Quantité : − / nombre (touchez pour saisir) / +
 class QteC extends StatelessWidget {
   final int n, max;
+  final String label;
   final ValueChanged<int> onChange;
-  const QteC(this.n, this.onChange, {super.key, this.max = 100000});
+  const QteC(this.n, this.onChange, {super.key, this.max = 100000, this.label = 'Quantité'});
 
   Future<void> _saisir(BuildContext context) async {
     final t = TextEditingController(text: '$n');
     final v = await showDialog<int>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('Quantité', style: titre(18)),
+        title: Text(label, style: titre(18)),
         content: TextField(controller: t, autofocus: true, keyboardType: TextInputType.number, style: texte(18)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c), child: Text('Annuler', style: texte(14, c: kG, w: FontWeight.w700))),
@@ -176,7 +177,7 @@ class QteC extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('QUANTITÉ', style: texte(11.5, c: kG, w: FontWeight.w700)),
+        Text(label.toUpperCase(), style: texte(11.5, c: kG, w: FontWeight.w700)),
         const SizedBox(height: 6),
         Row(children: [
           GestureDetector(
@@ -660,6 +661,53 @@ class ProdPhoto extends Prod {
   Ligne ligne(Fic f, int net, String id) => Ligne('Impression photos', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: f.c['qte']);
 }
 
+// ---------------------------------------------------------------- bâche (vendue au m²)
+
+class ProdBache extends Prod {
+  @override
+  Zone? zone(Map<String, dynamic> c) => null;
+  @override
+  String get libelle => 'Bâche';
+  @override
+  String? get intro => 'Bâche PVC 510 g, impression couleur recto, vendue au m². Un côté de 490 cm au maximum. Ourlet et œillets tous les 30 cm.';
+  @override
+  String get image => 'assets/img/affiches.jpg';
+  @override
+  String get delai => 'selon la commande';
+  @override
+  List<String> get ext => ['pdf', 'jpg', 'jpeg', 'png'];
+  @override
+  Map<String, dynamic> defaut(int pages) => {'l': 100, 'h': 100, 'qte': 1};
+  @override
+  int qte(Map<String, dynamic> c) => c['qte'];
+  @override
+  int prix(Map<String, dynamic> c, int pages) => ((c['l'] * c['h'] / 10000.0 * Tarifs.bacheM2 * 100).round()) * (c['qte'] as int);
+  @override
+  String resume(Map<String, dynamic> c, int pages) => '${c['l']} × ${c['h']} cm · × ${c['qte']}';
+  @override
+  (String, String)? note(Map<String, dynamic> c) => ((c['l'] as int) > 490 && (c['h'] as int) > 490)
+      ? ('Trop grande.', 'Un des deux côtés doit faire 490 cm ou moins.')
+      : ('Prix au m².', 'Le prix exact est confirmé avant l’impression.');
+  @override
+  List<Widget> options(BuildContext ctx, Map<String, dynamic> c, int pages, VoidCallback maj) => [
+        Row(children: [
+          Expanded(child: QteC(c['l'], (n) { c['l'] = n; maj(); }, max: 5000, label: 'Largeur (cm)')),
+          Expanded(child: QteC(c['h'], (n) { c['h'] = n; maj(); }, max: 5000, label: 'Hauteur (cm)')),
+        ]),
+        QteC(c['qte'], (n) { c['qte'] = n; maj(); }, max: 100),
+      ];
+  @override
+  Future<Rep> envoyer(Fic f) async {
+    final c = f.c;
+    return Api.envoyer('/api/commande-v2/creer', {
+      'lignes': jsonEncode([{'nature': 'bache', 'largeur': c['l'], 'hauteur': c['h'], 'qte': c['qte']}]),
+      'panierId': await Api.panierId(),
+    }, f.chemin, f.nom);
+  }
+  @override
+  Ligne ligne(Fic f, int net, String id) => Ligne('Bâche', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: 1);
+}
+
 // ---------------------------------------------------------------- l'écran
 
 class MesFichiers extends StatefulWidget {
@@ -704,6 +752,7 @@ class _MesFichiersState extends State<MesFichiers> {
   void initState() {
     super.initState();
     Tarifs.charger().then((_) => mounted ? setState(() {}) : null);
+    Tarifs.chargerBache().then((_) => mounted ? setState(() {}) : null);
   }
 
   Future<void> _choisir() async {
