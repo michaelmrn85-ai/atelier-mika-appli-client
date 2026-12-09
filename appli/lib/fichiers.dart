@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:image/image.dart' as img;
 import 'package:pdfx/pdfx.dart' as pdfx;
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
@@ -207,6 +208,38 @@ Future<int> compterPages(String ch) async {
   try {
     if (doc.pagesCount < 1) throw StateError('PDF vide');
     return doc.pagesCount;
+  } finally {
+    await doc.close();
+  }
+}
+
+// Analyse visuelle indicative : les pages sont rendues une à une, sans conserver les images.
+Future<List<int>> analyserCouleursPdf(String chemin) async {
+  final doc = await pdfx.PdfDocument.openFile(chemin);
+  final couleurs = <int>[];
+  try {
+    for (var i = 1; i <= doc.pagesCount; i++) {
+      final page = await doc.getPage(i);
+      try {
+        final facteur = 1200.0 / (page.width > page.height ? page.width : page.height);
+        final rendu = await page.render(width: page.width * facteur, height: page.height * facteur, format: pdfx.PdfPageImageFormat.png, backgroundColor: '#FFFFFF');
+        if (rendu == null) throw StateError('Rendu PDF impossible');
+        final im = img.decodePng(rendu.bytes);
+        if (im == null) throw StateError('Image PDF illisible');
+        var couleur = false;
+        for (final pixel in im) {
+          final r = pixel.r.toDouble(), g = pixel.g.toDouble(), b = pixel.b.toDouble();
+          if ((r-g).abs() > 12 || (r-b).abs() > 12 || (g-b).abs() > 12) {
+            couleur = true;
+            break;
+          }
+        }
+        if (couleur) couleurs.add(i);
+      } finally {
+        await page.close();
+      }
+    }
+    return couleurs;
   } finally {
     await doc.close();
   }
@@ -830,6 +863,13 @@ class _MesFichiersState extends State<MesFichiers> {
         continue;
       }
       final c = p.defaut(n);
+      if (f.path!.toLowerCase().endsWith('.pdf') && p is ProdImpression) {
+        try {
+          c['couleursDetectees'] = await analyserCouleursPdf(f.path!);
+        } catch (_) {
+          c['couleursDetectees'] = null;
+        }
+      }
       final pr = p;
       if (pr is ProdSupport && pr.flyers) {
         // Flyers : 1 page = recto, 2 pages = recto verso ; confirmation, refus au-delà
@@ -1006,6 +1046,12 @@ class _MesFichiersState extends State<MesFichiers> {
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (p is ProdImpression && f.origine.toLowerCase().endsWith('.pdf')) ...[
+                Text(f.c['couleursDetectees'] is List
+                    ? 'Analyse indicative : ${(f.c['couleursDetectees'] as List).length} page(s) couleur · ${f.pages - (f.c['couleursDetectees'] as List).length} page(s) N&B'
+                    : 'Analyse couleur indisponible', style: texte(13, c: kG)),
+                const SizedBox(height: 10),
+              ],
               for (final w in p.options(context, f.c, f.pages, maj)) ...[w, const SizedBox(height: 11)],
               if (_peutAjuster(f)) ...[_boutonAjuster(f), const SizedBox(height: 11)],
               if (f.erreur != null) ...[Text(f.erreur!, style: texte(13, c: const Color(0xFFB3261E), w: FontWeight.w700)), const SizedBox(height: 11)],
