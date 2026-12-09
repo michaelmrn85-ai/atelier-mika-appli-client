@@ -21,6 +21,7 @@ class _LivraisonState extends State<Livraison> {
   Map<String, dynamic>? opt; // options de livraison données par le serveur pour l'adresse
   bool calcul = false;
   int seq = 0;
+  final _debutEstimation = DateTime.now();
 
   @override
   void initState() {
@@ -57,7 +58,7 @@ class _LivraisonState extends State<Livraison> {
     return d;
   }
   DateTime? get _pret {
-    final maintenant = DateTime.now();
+    final maintenant = _debutEstimation;
     var max = maintenant;
     for (final l in etat.lignes) {
       final t = l.delaiProduction.toLowerCase();
@@ -84,7 +85,19 @@ class _LivraisonState extends State<Livraison> {
     final r = await Api.get('/api/creneaux');
     if (!mounted) return;
     setState(() {
-      dates = [for (final d in (r.m['dates'] as List? ?? [])) Map<String, dynamic>.from(d as Map)].where((d) => _pret != null && !_jour(_d(d)).isBefore(_jour(_pret!))).take(4).toList();
+      final pret = _pret;
+      dates = [];
+      if (pret != null) {
+        for (final raw in (r.m['dates'] as List? ?? [])) {
+          final d = Map<String, dynamic>.from(raw as Map);
+          final cr = (d['creneaux'] as List? ?? []).where((c) {
+            final instant = DateTime.tryParse('${d['date']}T$c:00');
+            return instant != null && !instant.isBefore(pret);
+          }).toList();
+          if (cr.isNotEmpty) dates.add({...d, 'creneaux': cr});
+          if (dates.length == 4) break;
+        }
+      }
       creneauxOk = true;
       if (etat.jour >= dates.length) etat.jour = 0;
       _horaires();
