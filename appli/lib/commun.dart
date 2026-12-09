@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter/services.dart';
 import 'theme.dart';
 
 /// Carte noire en bas : lignes de total + bouton
@@ -215,18 +217,12 @@ class EnteteM extends StatelessWidget {
   final String titreTxt, sous;
   const EnteteM(this.titreTxt, this.sous, {super.key});
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: Container(
         width: double.infinity,
         padding: EdgeInsets.fromLTRB(18, 16 + MediaQuery.of(context).padding.top, 18, 16),
         decoration: const BoxDecoration(color: kN, border: Border(bottom: BorderSide(color: kV, width: 5))),
         child: Row(children: [
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), border: Border.all(color: Colors.white, width: 2)),
-            child: Text.rich(TextSpan(children: [TextSpan(text: 'M', style: titre(20, c: Colors.white)), TextSpan(text: '.', style: titre(20, c: kV))])),
-          ),
+          SizedBox(width: 108, child: SvgPicture.asset('assets/logo/logo-complet-blanc-vert.svg', fit: BoxFit.contain)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -235,7 +231,7 @@ class EnteteM extends StatelessWidget {
             ]),
           ),
         ]),
-      );
+      ));
 }
 
 /// Carte du prix des maquettes 2027 : total TTC à gauche, bouton noir à droite
