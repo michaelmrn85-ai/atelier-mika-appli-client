@@ -330,31 +330,29 @@ class ProdImpression extends Prod {
         ],
         QteC(c['qte'], (n) { c['qte'] = n; maj(); }),
       ];
+  Map<String, dynamic> _spec(Map<String, dynamic> c, int pages) => {
+    'nature': grand ? 'grand' : 'doc',
+    'format': formats[c['format']].toLowerCase(),
+    'pages': pages, 'qte': c['qte'],
+    if (grand) ...{
+      'type': type == 'affiches' ? 'affiche' : 'plan',
+      'bord': 'sans_bord', 'orient': 'auto', 'echelle': 'adaptee',
+    } else ...{
+      'papier': _pap[c['papier'] ?? 0],
+      'mode': c['couleur'] == 0 ? 'couleur' : c['couleur'] == 2 ? 'mixte' : 'nb',
+      'pagesCouleur': c['couleur'] == 2 ? c['couleursDetectees'] : [],
+      'recto': c['impression'] == 1 ? 'recto_verso' : 'recto',
+      'plastif': c['finition'] == 1, 'reliure': c['finition'] == 2,
+      'rtype': c['reliureType'] == 1 ? 'transparentes' : 'classique',
+    },
+  };
   @override
-  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {
-        'parcours': 'impression',
-        'meta': [
-          {
-            'format': formats[c['format']].toLowerCase(), 'papier': grand ? (type == 'affiches' ? '180g' : '90g') : _pap[c['papier'] ?? 0], 'bord': grand ? 'sans_bord' : 'avec_bord', 'quantite': c['qte'],
-            'plastification': !grand && c['finition'] == 1, 'reliure': !grand && c['finition'] == 2, 'reliureType': c['reliureType'] == 1 ? 'transparentes' : 'classique', 'finitions': !grand && c['finition'] == 2 && c['reliureType'] != 1 ? ['couverture'] : [],
-            'recto': !grand && c['impression'] == 1 ? 'recto_verso' : 'recto', 'couleur': grand || c['couleur'] == 0 ? 'couleur' : c['couleur'] == 2 ? 'mixte' : 'nb', 'pages': pages, 'pagesCouleur': !grand && c['couleur'] == 2 ? c['couleursDetectees'] : [],
-          }
-        ],
-      };
+  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {'lignes': [_spec(c, pages)]};
   @override
-  Future<Rep> envoyer(Fic f) async {
-    final c = f.c;
-    final fmt = formats[c['format']].toLowerCase();
-    final meta = [
-      {
-        'format': fmt, 'papier': grand ? (type == 'affiches' ? '180g' : '90g') : _pap[c['papier'] ?? 0], 'bord': grand ? 'sans_bord' : 'avec_bord', 'categorie': fmt, 'quantite': c['qte'],
-        'recto': !grand && c['impression'] == 1 ? 'recto_verso' : 'recto', 'couleur': grand || c['couleur'] == 0 ? 'couleur' : c['couleur'] == 2 ? 'mixte' : 'nb', 'pagesCouleur': !grand && c['couleur'] == 2 ? c['couleursDetectees'] : [],
-        'orientation': 'auto', 'taille': 'adaptee', 'pages': f.pages, 'plage': '', 'plastification': !grand && c['finition'] == 1,
-        'reliure': !grand && c['finition'] == 2, 'reliureType': c['reliureType'] == 1 ? 'transparentes' : 'classique', 'finitions': !grand && c['finition'] == 2 && c['reliureType'] != 1 ? ['couverture'] : [],
-      }
-    ];
-    return Api.envoyer('/api/upload', {'meta': jsonEncode(meta), 'panierId': await Api.panierId(), 'parcours': 'impression', 'intention': 'precommande'}, f.chemin, f.nom);
-  }
+  Future<Rep> envoyer(Fic f) async => Api.envoyer('/api/commande-v2/creer', {
+    'lignes': jsonEncode([_spec(f.c, f.pages)]),
+    'panierId': await Api.panierId(), 'canal': 'appli',
+  }, f.chemin, f.nom);
   @override
   Ligne ligne(Fic f, int net, String id, {String? delaiServeur}) => Ligne(grand ? (type == 'affiches' ? 'Affiches' : 'Plans') : 'Impression de documents', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: f.c['qte'], delaiProduction: delaiServeur ?? delai);
 }
