@@ -18,6 +18,16 @@ class Push {
       await p.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
       await p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(const AndroidNotificationChannel('atelier', 'Atelier Mika', importance: Importance.high));
       await FirebaseMessaging.instance.requestPermission();
+      // Android ne présente pas automatiquement les notifications FCM au premier plan.
+      FirebaseMessaging.onMessage.listen((message) async {
+        final n = message.notification;
+        if (n == null) return;
+        await p.show(
+          (message.messageId ?? DateTime.now().toIso8601String()).hashCode & 0x7fffffff,
+          n.title, n.body,
+          const NotificationDetails(android: AndroidNotificationDetails('atelier', 'Atelier Mika', importance: Importance.high, priority: Priority.high)),
+        );
+      });
       FirebaseMessaging.instance.onTokenRefresh.listen((_) => enregistrer());
       await enregistrer();
     } catch (_) {}
