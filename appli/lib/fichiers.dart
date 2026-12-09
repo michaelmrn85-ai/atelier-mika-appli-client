@@ -279,11 +279,11 @@ class ProdImpression extends Prod {
       ? Tarifs.traceur(format: formats[c['format']].toLowerCase(), affiche: type == 'affiches', pages: pages, qte: c['qte'])
       : Tarifs.document(
           format: formats[c['format']].toLowerCase(), couleur: c['couleur'] == 0, pages: pages, qte: c['qte'], rv: c['impression'] == 1, papier: _pap[c['papier'] ?? 0],
-          plast: c['finition'] == 1, relie: c['finition'] == 2, couverture: c['reliureType'] != 1);
+          plast: c['finition'] == 1, relie: c['finition'] == 2, couverture: c['reliureType'] != 1, pagesCouleur: c['couleur'] == 2 ? (c['couleursDetectees'] as List).length : null);
   @override
   String resume(Map<String, dynamic> c, int pages) => grand
       ? '${pl(pages, 'page')} · ${formats[c['format']]} · ${type == 'affiches' ? '180 g' : '90 g'} · × ${c['qte']}'
-      : '${pl(pages, 'page')} · ${formats[c['format']]} · ${c['couleur'] == 0 ? 'couleur' : 'N&B'} · ${c['impression'] == 0 ? 'recto' : 'recto-verso'}${(c['papier'] ?? 0) == 0 ? '' : ' · ${_papLib(_pap[c['papier']])}'}${_fin(c).isEmpty ? '' : ' · ${_fin(c)}'} · × ${c['qte']}';
+      : '${pl(pages, 'page')} · ${formats[c['format']]} · ${c['couleur'] == 0 ? 'couleur' : c['couleur'] == 2 ? 'mixte' : 'N&B'} · ${c['impression'] == 0 ? 'recto' : 'recto-verso'}${(c['papier'] ?? 0) == 0 ? '' : ' · ${_papLib(_pap[c['papier']])}'}${_fin(c).isEmpty ? '' : ' · ${_fin(c)}'} · × ${c['qte']}';
   @override
   (String, String)? note(Map<String, dynamic> c) => grand
       ? ('Aucun bord blanc.', 'Prolongez votre image de 3 à 5 mm au-delà du bord et gardez textes et logos à l’intérieur.')
@@ -312,7 +312,7 @@ class ProdImpression extends Prod {
           ),
           deuxMenus(
             MenuC('Impression', const ['Recto', 'Recto-verso'], c['impression'], (i) { c['impression'] = i; maj(); }),
-            MenuC('Couleur', const ['Couleur', 'N&B'], c['couleur'], (i) { c['couleur'] = i; maj(); }),
+            MenuC('Couleur', ['Couleur', 'N&B', if (c['couleursDetectees'] is List) 'Mixte'], c['couleur'], (i) { c['couleur'] = i; maj(); }),
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: 11),
@@ -337,7 +337,7 @@ class ProdImpression extends Prod {
           {
             'format': formats[c['format']].toLowerCase(), 'papier': grand ? (type == 'affiches' ? '180g' : '90g') : _pap[c['papier'] ?? 0], 'bord': grand ? 'sans_bord' : 'avec_bord', 'quantite': c['qte'],
             'plastification': !grand && c['finition'] == 1, 'reliure': !grand && c['finition'] == 2, 'reliureType': c['reliureType'] == 1 ? 'transparentes' : 'classique', 'finitions': !grand && c['finition'] == 2 && c['reliureType'] != 1 ? ['couverture'] : [],
-            'recto': !grand && c['impression'] == 1 ? 'recto_verso' : 'recto', 'couleur': grand || c['couleur'] == 0 ? 'couleur' : 'nb', 'pages': pages,
+            'recto': !grand && c['impression'] == 1 ? 'recto_verso' : 'recto', 'couleur': grand || c['couleur'] == 0 ? 'couleur' : c['couleur'] == 2 ? 'mixte' : 'nb', 'pages': pages, 'pagesCouleur': !grand && c['couleur'] == 2 ? c['couleursDetectees'] : [],
           }
         ],
       };
@@ -348,7 +348,7 @@ class ProdImpression extends Prod {
     final meta = [
       {
         'format': fmt, 'papier': grand ? (type == 'affiches' ? '180g' : '90g') : _pap[c['papier'] ?? 0], 'bord': grand ? 'sans_bord' : 'avec_bord', 'categorie': fmt, 'quantite': c['qte'],
-        'recto': !grand && c['impression'] == 1 ? 'recto_verso' : 'recto', 'couleur': grand || c['couleur'] == 0 ? 'couleur' : 'nb', 'pagesCouleur': [],
+        'recto': !grand && c['impression'] == 1 ? 'recto_verso' : 'recto', 'couleur': grand || c['couleur'] == 0 ? 'couleur' : c['couleur'] == 2 ? 'mixte' : 'nb', 'pagesCouleur': !grand && c['couleur'] == 2 ? c['couleursDetectees'] : [],
         'orientation': 'auto', 'taille': 'adaptee', 'pages': f.pages, 'plage': '', 'plastification': !grand && c['finition'] == 1,
         'reliure': !grand && c['finition'] == 2, 'reliureType': c['reliureType'] == 1 ? 'transparentes' : 'classique', 'finitions': !grand && c['finition'] == 2 && c['reliureType'] != 1 ? ['couverture'] : [],
       }
@@ -503,7 +503,7 @@ class ProdSupport extends Prod {
   }
 
   @override
-  Ligne ligne(Fic f, int net, String id) => Ligne(flyers ? 'Flyers' : 'Cartes de visite', '${resume(f.c, f.pages)} · ${f.nom}', image, net, id: id, qte: qte(f.c), delaiProduction: delai);
+  Ligne ligne(Fic f, int net, String id) => Ligne(flyers ? 'Flyers' : 'Cartes de visite', '${resume(f.c, f.pages)} · ${f.nom}', image, net, id: id, qte: qte(f.c), delaiProduction: sup(f.c).delai);
 }
 
 // ---------------------------------------------------------------- livret (A5), brochure ou catalogue (A4)
