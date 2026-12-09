@@ -45,7 +45,7 @@ abstract class Prod {
   /// Taille et fond perdu du produit pour l'éditeur « Ajuster mon fichier » (null : pas d'éditeur)
   Zone? zone(Map<String, dynamic> c) => null;
   Future<Rep> envoyer(Fic f);
-  Ligne ligne(Fic f, int net, String id);
+  Ligne ligne(Fic f, int net, String id, {String? delaiServeur});
 }
 
 // ---------------------------------------------------------------- éléments communs
@@ -356,7 +356,7 @@ class ProdImpression extends Prod {
     return Api.envoyer('/api/upload', {'meta': jsonEncode(meta), 'panierId': await Api.panierId(), 'parcours': 'impression', 'intention': 'precommande'}, f.chemin, f.nom);
   }
   @override
-  Ligne ligne(Fic f, int net, String id) => Ligne(grand ? (type == 'affiches' ? 'Affiches' : 'Plans') : 'Impression de documents', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: f.c['qte'], delaiProduction: delai);
+  Ligne ligne(Fic f, int net, String id, {String? delaiServeur}) => Ligne(grand ? (type == 'affiches' ? 'Affiches' : 'Plans') : 'Impression de documents', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: f.c['qte'], delaiProduction: delaiServeur ?? delai);
 }
 
 // ---------------------------------------------------------------- flyers et cartes de visite
@@ -508,7 +508,7 @@ class ProdSupport extends Prod {
   }
 
   @override
-  Ligne ligne(Fic f, int net, String id) => Ligne(flyers ? 'Flyers' : 'Cartes de visite', '${resume(f.c, f.pages)} · ${f.nom}', image, net, id: id, qte: qte(f.c), delaiProduction: sup(f.c).delai);
+  Ligne ligne(Fic f, int net, String id, {String? delaiServeur}) => Ligne(flyers ? 'Flyers' : 'Cartes de visite', '${resume(f.c, f.pages)} · ${f.nom}', image, net, id: id, qte: qte(f.c), delaiProduction: delaiServeur ?? sup(f.c).delai);
 }
 
 // ---------------------------------------------------------------- livret (A5), brochure ou catalogue (A4)
@@ -588,7 +588,7 @@ class ProdLivret extends Prod {
   }
 
   @override
-  Ligne ligne(Fic f, int net, String id) => Ligne(brochure ? 'Brochure' : 'Livret', '${f.nom} · ${resume(f.c, f.pages)} · bords blancs 2–3 mm', image, net, id: id, qte: f.c['qte'], delaiProduction: delai);
+  Ligne ligne(Fic f, int net, String id, {String? delaiServeur}) => Ligne(brochure ? 'Brochure' : 'Livret', '${f.nom} · ${resume(f.c, f.pages)} · bords blancs 2–3 mm', image, net, id: id, qte: f.c['qte'], delaiProduction: delaiServeur ?? delai);
 }
 
 // ---------------------------------------------------------------- dépliant (feuille pliée en deux)
@@ -653,7 +653,7 @@ class ProdDepliant extends Prod {
   }
 
   @override
-  Ligne ligne(Fic f, int net, String id) => Ligne('Dépliant', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: f.c['qte'], delaiProduction: delai);
+  Ligne ligne(Fic f, int net, String id, {String? delaiServeur}) => Ligne('Dépliant', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: f.c['qte'], delaiProduction: delaiServeur ?? delai);
 }
 
 
@@ -710,7 +710,7 @@ class ProdPhoto extends Prod {
     }, f.chemin, f.nom);
   }
   @override
-  Ligne ligne(Fic f, int net, String id) => Ligne('Impression photos', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: f.c['qte'], delaiProduction: delai);
+  Ligne ligne(Fic f, int net, String id, {String? delaiServeur}) => Ligne('Impression photos', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: f.c['qte'], delaiProduction: delaiServeur ?? delai);
 }
 
 // ---------------------------------------------------------------- produit créé dans la Gestion (Support com'), sans écran écrit dans l'appli
@@ -776,7 +776,7 @@ class ProdGestion extends Prod {
     }, f.chemin, f.nom);
   }
   @override
-  Ligne ligne(Fic f, int net, String id) => Ligne(libelle, '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: 1, delaiProduction: delai);
+  Ligne ligne(Fic f, int net, String id, {String? delaiServeur}) => Ligne(libelle, '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: 1, delaiProduction: delaiServeur ?? delai);
 }
 
 // ---------------------------------------------------------------- bâche (vendue au m²)
@@ -825,7 +825,7 @@ class ProdBache extends Prod {
     }, f.chemin, f.nom);
   }
   @override
-  Ligne ligne(Fic f, int net, String id) => Ligne('Bâche', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: 1, delaiProduction: delai);
+  Ligne ligne(Fic f, int net, String id, {String? delaiServeur}) => Ligne('Bâche', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: 1, delaiProduction: delaiServeur ?? delai);
 }
 
 // ---------------------------------------------------------------- l'écran
@@ -1031,7 +1031,9 @@ class _MesFichiersState extends State<MesFichiers> {
         ));
         if (!mounted) return;
       }
-      etat.ajouter(p.ligne(f, net, r.m['id'].toString()));
+      final d = r.m['delaiFabrication'];
+      final delaiServeur = d is num && d >= 0 ? '${d.ceil()} jours ouvrés' : null;
+      etat.ajouter(p.ligne(f, net, r.m['id'].toString(), delaiServeur: delaiServeur));
       fics.remove(f); // déjà au panier : on ne le renvoie pas si un autre fichier échoue
     }
     if (!mounted) return;
