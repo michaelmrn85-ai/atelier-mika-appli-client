@@ -765,12 +765,14 @@ class ProdGestion extends Prod {
     ];
   }
   @override
+  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {'lignes': [{'ref': choisi(c)?['ref'], 'qte': 1}]};
+  @override
   Future<Rep> envoyer(Fic f) async {
     final v = choisi(f.c);
     if (v == null) return Rep(400, {'erreur': 'Ce produit n’est plus disponible.'}, const []);
     return Api.envoyer('/api/commande-v2/creer', {
       'lignes': jsonEncode([{'ref': v['ref'], 'qte': 1}]),
-      'panierId': await Api.panierId(),
+      'panierId': await Api.panierId(), 'canal': 'appli',
     }, f.chemin, f.nom);
   }
   @override
@@ -813,11 +815,13 @@ class ProdBache extends Prod {
         QteC(c['qte'], (n) { c['qte'] = n; maj(); }, max: 100),
       ];
   @override
+  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {'lignes': [{'nature': 'bache', 'largeur': c['l'], 'hauteur': c['h'], 'qte': c['qte']}]};
+  @override
   Future<Rep> envoyer(Fic f) async {
     final c = f.c;
     return Api.envoyer('/api/commande-v2/creer', {
       'lignes': jsonEncode([{'nature': 'bache', 'largeur': c['l'], 'hauteur': c['h'], 'qte': c['qte']}]),
-      'panierId': await Api.panierId(),
+      'panierId': await Api.panierId(), 'canal': 'appli',
     }, f.chemin, f.nom);
   }
   @override
@@ -851,7 +855,7 @@ class _MesFichiersState extends State<MesFichiers> {
     final k = jsonEncode(corps);
     final v = _srv[k];
     if (v == null && _enCours.add(k)) {
-      Api.post('/api/tarifs/estimer', corps).then((r) {
+      Api.post(corps.containsKey('lignes') ? '/api/commande-v2/estimer-appli' : '/api/tarifs/estimer', corps).then((r) {
         _enCours.remove(k);
         if (r.ok && r.m['net'] != null) {
           _srv[k] = centimes(r.m['net']);
@@ -1016,12 +1020,13 @@ class _MesFichiersState extends State<MesFichiers> {
         return;
       }
       final est = (r.m['estimation'] is Map) ? r.m['estimation'] as Map : {};
-      final net = est['net'] != null ? centimes(est['net']) : p.prix(f.c, f.pages);
-      if (est['net'] == null || net != _px(f)) {
+      final montant = est['net'] ?? r.m['total'];
+      final net = montant != null ? centimes(montant) : p.prix(f.c, f.pages);
+      if (montant == null || net != _px(f)) {
         if (!mounted) return;
         await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
           title: const Text('Tarif après analyse'),
-          content: Text(est['net'] == null ? 'Le tarif définitif reste à confirmer par l’atelier. Vérifiez votre panier avant de poursuivre.' : 'Le montant recalculé est de ${euros(net)}. Vérifiez votre panier avant de poursuivre.'),
+          content: Text(montant == null ? 'Le tarif définitif reste à confirmer par l’atelier. Vérifiez votre panier avant de poursuivre.' : 'Le montant recalculé est de ${euros(net)}. Vérifiez votre panier avant de poursuivre.'),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Compris'))],
         ));
         if (!mounted) return;
