@@ -331,7 +331,7 @@ class ProdImpression extends Prod {
         QteC(c['qte'], (n) { c['qte'] = n; maj(); }),
       ];
   @override
-  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => !grand && (c['couleur'] == 2 || c['finition'] != 0) ? null : {
+  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {
         'parcours': 'impression',
         'meta': [
           {
@@ -559,8 +559,7 @@ class ProdLivret extends Prod {
       ];
 
   @override
-  Future<Rep> envoyer(Fic f) async {
-    final c = f.c;
+  Map<String, dynamic> _support(Map<String, dynamic> c) {
     final nm = (bool nb) => nb ? 'N&B' : 'couleur';
     final sp = {
       'support': 'brochure_atelier', 'type': 'Brochure à l’atelier', if (!brochure) 'livret': 'Livret', 'formatAtelier': brochure ? 'a4' : 'a5',
@@ -569,6 +568,16 @@ class ProdLivret extends Prod {
       'papier': 'Couverture ${_g(c['couv'])} ${nm(c['couvNb'])}', 'grammage': 'Intérieur ${_g(c['inter'])} ${nm(c['intNb'])}',
       'detail': '${c['pages']} pages · agrafée · bords blancs 2–3 mm acceptés',
     };
+    return sp;
+  }
+
+  @override
+  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {'parcours': 'support', 'support': _support(c)};
+
+  @override
+  Future<Rep> envoyer(Fic f) async {
+    final c = f.c;
+    final sp = _support(c);
     return Api.envoyer('/api/upload', {
       'meta': jsonEncode([{'quantite': c['qte'], 'recto': 'recto_verso', 'face': 'recto_verso', 'fichiers': 'un'}]),
       'support': jsonEncode(sp),
@@ -618,13 +627,22 @@ class ProdDepliant extends Prod {
       ];
 
   @override
-  Future<Rep> envoyer(Fic f) async {
-    final c = f.c;
+  Map<String, dynamic> _support(Map<String, dynamic> c) {
     final sp = {
       'support': 'depliant_atelier', 'type': 'Dépliant à l’atelier', 'formatAtelier': c['a3'] ? 'a4' : 'a5',
       'format': c['a3'] ? 'A4 (feuille A3 pliée)' : 'A5 (feuille A4 pliée)', 'papier': (c['papier'] as String).replaceAll('g', ' g'), 'couleur': c['nb'] ? 'nb' : 'couleur',
       'quantite': c['qte'], 'recto': 'recto_verso', 'grammage': '', 'detail': 'Plié en deux · ${c['nb'] ? 'noir et blanc' : 'couleur'} · bords blancs 2–3 mm acceptés',
     };
+    return sp;
+  }
+
+  @override
+  Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => {'parcours': 'support', 'support': _support(c)};
+
+  @override
+  Future<Rep> envoyer(Fic f) async {
+    final c = f.c;
+    final sp = _support(c);
     return Api.envoyer('/api/upload', {
       'meta': jsonEncode([{'quantite': c['qte'], 'recto': 'recto_verso', 'face': 'recto_verso', 'fichiers': 'un'}]),
       'support': jsonEncode(sp),
