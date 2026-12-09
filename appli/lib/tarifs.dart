@@ -72,10 +72,10 @@ class Tarifs {
   static double _tarifReliure(int pages) => _reliure.firstWhere((x) => pages <= x.$1).$2;
 
   /// Total indicatif en centimes : impression + supplément papier par feuille + plastification par feuille + reliure par exemplaire (pas de reliure en A3)
-  static int document({required String format, required bool couleur, required int pages, required int qte, required bool rv, required String papier, required bool plast, required bool relie, required bool couverture}) {
+  static int document({required String format, required bool couleur, required int pages, required int qte, required bool rv, required String papier, required bool plast, required bool relie, required bool couverture, int? pagesCouleur}) {
     final a3 = format == 'a3';
     final feuilles = qte * (rv ? (pages / 2).ceil() : pages);
-    var t = impression(format: format, couleur: couleur, pages: pages, qte: qte);
+    var t = pagesCouleur == null ? impression(format: format, couleur: couleur, pages: pages, qte: qte) : (pagesCouleur > 0 ? impression(format: format, couleur: true, pages: pagesCouleur, qte: qte) : 0) + (pages > pagesCouleur ? impression(format: format, couleur: false, pages: pages - pagesCouleur, qte: qte) : 0);
     t += _c(_sp(papier, a3) * feuilles);
     if (plast) t += _c(_plast(a3) * feuilles);
     if (relie && !a3) {
