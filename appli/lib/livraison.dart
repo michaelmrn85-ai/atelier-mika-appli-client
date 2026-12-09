@@ -30,11 +30,61 @@ class _LivraisonState extends State<Livraison> {
     if (etat.mode != 'atelier' && adresse.text.trim().length >= 8) _calculer();
   }
 
+  // Estimation locale : jours ouvrés en France métropolitaine.
+  DateTime _jour(DateTime d) => DateTime(d.year, d.month, d.day);
+  DateTime _paques(int y) {
+    final a = y % 19, b = y ~/ 100, c = y % 100;
+    final d = b ~/ 4, e = b % 4, f = (b + 8) ~/ 25;
+    final g = (b - f + 1) ~/ 3;
+    final h = (19 * a + b - d - g + 15) % 30;
+    final l = (32 + 2 * e + 2 * (c ~/ 4) - h - c % 4) % 7;
+    final m = (a + 11 * h + 22 * l) ~/ 451;
+    final n = h + l - 7 * m + 114;
+    return DateTime(y, n ~/ 31, n % 31 + 1);
+  }
+  bool _ouvre(DateTime d) {
+    if (d.weekday >= DateTime.saturday) return false;
+    final fixes = [101, 501, 508, 714, 815, 1101, 1111, 1225];
+    if (fixes.contains(d.month * 100 + d.day)) return false;
+    final p = _paques(d.year);
+    return ![1, 39, 50].any((n) => _jour(d) == DateTime(p.year, p.month, p.day + n));
+  }
+  DateTime _ajouterJours(DateTime d, int n) {
+    while (n > 0) {
+      d = DateTime(d.year, d.month, d.day + 1, d.hour, d.minute);
+      if (_ouvre(d)) n--;
+    }
+    return d;
+  }
+  DateTime? get _pret {
+    final maintenant = DateTime.now();
+    var max = maintenant;
+    for (final l in etat.lignes) {
+      final t = l.delaiProduction.toLowerCase();
+      final n = int.tryParse(RegExp(r'(\d+)\s*jours?').firstMatch(t)?.group(1) ?? '');
+      if (n == null && !t.contains('24 h')) return null;
+      final d = n == null ? maintenant.add(const Duration(hours: 24)) : _ajouterJours(maintenant, n);
+      if (d.isAfter(max)) max = d;
+    }
+    return max;
+  }
+  String _dateTexte(DateTime d) => '${_sem[d.weekday - 1]} ${d.day} ${_mois[d.month - 1]}';
+  String get _retraitEstime => _pret == null ? 'Date de disponibilité à confirmer par l’atelier' : 'Disponible à partir du ${_dateTexte(_pret!)} (estimation)';
+  String get _atelierEstime => _pret == null ? 'Date de livraison à confirmer' : 'Livraison estimée au plus tard le ${_dateTexte(_pret!.add(const Duration(hours: 24)))}';
+  String get _mondialEstime {
+    final p = _pret;
+    if (p == null) return 'Date de livraison à confirmer';
+    final t = ((etat.mondialMode == 'Domicile' ? modeDomicile : modeRelais)?['delai'] ?? '').toString();
+    final ns = RegExp(r'\d+').allMatches(t).map((m) => int.parse(m.group(0)!)).toList();
+    if (!t.contains('jour') || ns.isEmpty || ns.length > 2 || ns.any((n) => n > 60)) return 'Expédition estimée à partir du ${_dateTexte(p)} ; transport en supplément';
+    return 'Livraison estimée : ${_dateTexte(_ajouterJours(p, ns.first))} – ${_dateTexte(_ajouterJours(p, ns.last))}';
+  }
+
   Future<void> _lireCreneaux() async {
     final r = await Api.get('/api/creneaux');
     if (!mounted) return;
     setState(() {
-      dates = [for (final d in (r.m['dates'] as List? ?? [])) Map<String, dynamic>.from(d as Map)].take(4).toList();
+      dates = [for (final d in (r.m['dates'] as List? ?? [])) Map<String, dynamic>.from(d as Map)].where((d) => _pret != null && !_jour(_d(d)).isBefore(_jour(_pret!))).take(4).toList();
       creneauxOk = true;
       if (etat.jour >= dates.length) etat.jour = 0;
       _horaires();
@@ -72,7 +122,7 @@ class _LivraisonState extends State<Livraison> {
 
   Widget _creneaux() {
     if (!creneauxOk) return Padding(padding: const EdgeInsets.all(12), child: Text('Chargement des créneaux…', style: texte(13, c: kG)));
-    if (dates.isEmpty) return Padding(padding: const EdgeInsets.all(12), child: Text('Aucun créneau disponible pour le moment. Réessayez plus tard.', style: texte(13, c: kG)));
+    if (dates.isEmpty) return Padding(padding: const EdgeInsets.all(12), child: Text('Aucun créneau compatible avec la production pour le moment. Contactez l’atelier.', style: texte(13, c: kG)));
     final cr = heures;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('CHOISIR MON CRÉNEAU', style: texte(13, c: kG, w: FontWeight.w700)),
@@ -282,17 +332,17 @@ class _LivraisonState extends State<Livraison> {
             const Etape(1, 'Retrait ou livraison'),
             espace(14),
             Option(etat.mode == 'atelier', Icons.place_outlined, 'Retrait à l’atelier',
-                '3 rue de la Fragonnette, Chauché\n${Horaires.i.texteAtelier}', () => setState(() => etat.mode = 'atelier'),
+                '3 rue de la Fragonnette, Chauché\n${Horaires.i.texteAtelier}\n$_retraitEstime', () => setState(() => etat.mode = 'atelier'),
                 droite: 'Gratuit', plus: _creneaux()),
             espace(12),
             Option(etat.mode == 'livraison', Icons.local_shipping_outlined, 'Livraison par l’atelier',
-                'Gratuite à moins de 15 km de Chauché · sous 24 h après la préparation', () {
+                'Gratuite à moins de 15 km de Chauché · sous 24 h après la préparation\n$_atelierEstime', () {
               setState(() => etat.mode = 'livraison');
               if (adresse.text.trim().length >= 8) _calculer();
             }, plus: etat.mode == 'livraison' ? _adresse() : null),
             espace(12),
             Option(etat.mode == 'mondial', Icons.local_shipping_outlined, 'Mondial Relay',
-                'Point relais, Locker ou domicile · offerte dès 30 € en point relais ou Locker', () {
+                'Point relais, Locker ou domicile · offerte dès 30 € en point relais ou Locker\n$_mondialEstime', () {
               setState(() => etat.mode = 'mondial');
               if (adresse.text.trim().length >= 8) _calculer();
             }, plus: _mondial()),
