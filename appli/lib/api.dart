@@ -105,9 +105,21 @@ class Api {
   }
 
   static Future<void> oublier() async {
-    _cookie = '';
     final p = await SharedPreferences.getInstance();
+    final token = p.getString('fcm_token');
+    if (token != null) {
+      try {
+        await post('/api/push/fcm/desabonnement', {'token': token});
+      } catch (_) {}
+    }
+    _cookie = '';
     await p.remove('cookie');
+    await p.remove('fcm_ok');
+    await p.remove('fcm_token');
+    await p.remove('notif_etat');
+    await p.remove('notif_chat_n');
+    await p.remove('chat_id');
+    await p.remove('chat_jeton');
   }
 }
 
