@@ -148,16 +148,6 @@ class _DecoHaut extends CustomPainter {
   void paint(Canvas c, Size s) {
     if (s.width == 0) return;
     final sol = s.height - 4;
-    final lueur = Rect.fromCenter(
-      center: Offset(s.width * .78, sol),
-      width: 200,
-      height: 110,
-    );
-    c.drawRect(lueur, Paint()
-      ..shader = const RadialGradient(
-        colors: [Color(0xFF203522), Color(0x00203522)],
-      ).createShader(lueur));
-
     _sapin(c, Offset(s.width - 30, sol), 24, const Color(0xFF375940));
     _sapin(c, Offset(s.width - 10, sol), 19, const Color(0xFF284232));
     _sapin(c, Offset(s.width - 51, sol), 14, const Color(0xFF526D4E));
@@ -215,42 +205,91 @@ class _Bonnet extends CustomPainter {
 
 /// Bandeau noir du haut (logo ou titre, flèche retour, panier)
 class Haut extends StatelessWidget implements PreferredSizeWidget {
-  final String? titreTxt;
+  final String? titreTxt, sousTitre;
   final bool retour, panier;
-  const Haut({super.key, this.titreTxt, this.retour = false, this.panier = true});
+  final VoidCallback? onRetour;
+  const Haut({
+    super.key,
+    this.titreTxt,
+    this.sousTitre,
+    this.retour = false,
+    this.panier = true,
+    this.onRetour,
+  });
+
   @override
   Size get preferredSize => Size.fromHeight(noel() ? 68 : 60);
+
   @override
   Widget build(BuildContext context) {
-    final fete = noel(), haut = MediaQuery.of(context).padding.top;
-    final h = (fete ? 68.0 : 60.0) + haut;
-    final barre = Container(
-      color: fete ? null : kN,
-      height: h,
-      padding: EdgeInsets.fromLTRB(retour ? 6 : 16, haut + (fete ? 8 : 0), 16, 0),
+    final fete = noel();
+    final haut = MediaQuery.paddingOf(context).top;
+    final h = preferredSize.height + haut;
+    final avecRetour = retour || onRetour != null;
+    final gauche = avecRetour ? 6.0 : 16.0;
+    final barre = Padding(
+      padding: EdgeInsets.fromLTRB(gauche, haut + (fete ? 8 : 0), 16, 0),
       child: Row(children: [
-        if (retour) IconButton(onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.arrow_back, color: Colors.white)),
-        Expanded(child: titreTxt != null ? Text(titreTxt!, style: titre(16, c: Colors.white), maxLines: 2, overflow: TextOverflow.ellipsis) : const _Logo()),
+        if (avecRetour)
+          BackButton(color: Colors.white, onPressed: onRetour),
+        if (titreTxt == null)
+          const Expanded(child: _Logo())
+        else ...[
+          SizedBox(
+            width: 84,
+            child: _svg('assets/logo/logo-complet-blanc-vert.svg'),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(titreTxt!, style: titre(16, c: Colors.white), maxLines: 2, overflow: TextOverflow.ellipsis),
+                if (sousTitre case final sous?)
+                  Text(sous, style: texte(11.5, c: const Color(0xFFC9D2C4)), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ],
+            ),
+          ),
+        ],
         if (panier)
-          GestureDetector(
-              onTap: () {
-                etat.aller(2);
-                Navigator.of(context).popUntil((r) => r.isFirst);
-              },
-              child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.shopping_cart_outlined, color: Colors.white, size: 24))),
+          IconButton(
+            tooltip: 'Voir le panier',
+            onPressed: () {
+              etat.aller(2);
+              Navigator.of(context).popUntil((r) => r.isFirst);
+            },
+            icon: const Icon(Icons.shopping_cart_outlined, color: Colors.white),
+          ),
       ]),
     );
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: !fete ? barre : SizedBox(
-      height: h,
-      child: Stack(children: [
-        const Positioned.fill(child: ColoredBox(color: kN)),
-        Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _DecoHaut(haut)))),
-        barre,
-        if (titreTxt == null && !retour)
-          Positioned(left: 17, top: haut, child: IgnorePointer(child: Transform.rotate(angle: -0.17, child: CustomPaint(size: const Size(40, 32), painter: _Bonnet())))),
-      ]),
+      child: SizedBox(
+        height: h,
+        child: ClipRect(
+          child: Stack(fit: StackFit.expand, children: [
+            const ColoredBox(color: kN),
+            if (fete)
+              IgnorePointer(child: CustomPaint(painter: _DecoHaut(haut))),
+            barre,
+            if (fete)
+              Positioned(
+                left: gauche + (avecRetour ? 48 : 0),
+                top: haut + (titreTxt == null ? 0 : 8),
+                child: IgnorePointer(
+                  child: Transform.rotate(
+                    angle: -.17,
+                    child: Transform.scale(
+                      scale: titreTxt == null ? 1 : .58,
+                      alignment: Alignment.topLeft,
+                      child: CustomPaint(size: const Size(40, 32), painter: _Bonnet()),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
       ),
     );
   }

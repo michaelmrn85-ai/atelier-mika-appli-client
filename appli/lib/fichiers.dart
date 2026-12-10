@@ -1016,8 +1016,19 @@ class _MesFichiersState extends State<MesFichiers> {
       },
       child: Scaffold(
       backgroundColor: const Color(0xFFF4F6F2),
+      appBar: Haut(
+        titreTxt: p is ProdImpression
+            ? switch ((p as ProdImpression).type) {
+                'plans' => 'Impression de plans',
+                'affiches' => 'Impression d’affiches',
+                _ => 'Impression de documents',
+              }
+            : p.libelle,
+        sousTitre: 'Imprimer',
+        onRetour: _retour,
+        panier: false,
+      ),
       body: Column(children: [
-        EnteteM(p is ProdImpression ? ((p as ProdImpression).type == 'plans' ? 'Impression de plans' : (p as ProdImpression).type == 'affiches' ? 'Impression d’affiches' : 'Impression de documents') : p.libelle, 'Imprimer', retour: _retour),
         Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), children: [
         if (p.intro != null) ...[
           Text(p.libelle, style: titre(22)),

@@ -154,28 +154,10 @@ class _MesDocumentsState extends State<MesDocuments> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: const Color(0xFFF4F6F2),
+        appBar: const Haut(titreTxt: 'Mes documents', sousTitre: 'Devis et factures', retour: true, panier: false),
         body: ListenableBuilder(
           listenable: etat,
           builder: (_, __) => Column(children: [
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.fromLTRB(18, 16 + MediaQuery.of(context).padding.top, 18, 16),
-              decoration: const BoxDecoration(color: kN, border: Border(bottom: BorderSide(color: kV, width: 5))),
-              child: Row(children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), border: Border.all(color: Colors.white, width: 2)),
-                  child: Text.rich(TextSpan(children: [TextSpan(text: 'M', style: titre(20, c: Colors.white)), TextSpan(text: '.', style: titre(20, c: kV))])),
-                ),
-                const SizedBox(width: 12),
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Mes documents', style: titre(18, c: Colors.white)),
-                  Text('Devis et factures', style: texte(12, c: const Color(0xFFC9D2C4), w: FontWeight.w500)),
-                ]),
-              ]),
-            ),
             Expanded(
               child: RefreshIndicator(
                 onRefresh: etat.charger,

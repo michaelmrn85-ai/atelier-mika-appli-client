@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:flutter/services.dart';
 import 'theme.dart';
 
 /// Carte noire en bas : lignes de total + bouton
@@ -211,30 +209,6 @@ String jolieDate(String s) {
   return s.replaceRange(m.start, m.end, '${int.parse(m[3]!)} ${mois[mo - 1]}$h');
 }
 
-
-/// En-tête des maquettes 2027 : « M. », titre et sous-titre, trait vert dessous
-class EnteteM extends StatelessWidget {
-  final String titreTxt, sous;
-  final VoidCallback? retour;
-  const EnteteM(this.titreTxt, this.sous, {super.key, this.retour});
-  @override
-  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: Container(
-        width: double.infinity,
-        padding: EdgeInsets.fromLTRB(retour == null ? 18 : 4, 12 + MediaQuery.of(context).padding.top, 16, 12),
-        decoration: const BoxDecoration(color: kN, border: Border(bottom: BorderSide(color: kV, width: 5))),
-        child: Row(children: [
-          if (retour != null) BackButton(color: Colors.white, onPressed: retour),
-          SizedBox(width: retour == null ? 96 : 78, child: SvgPicture.asset('assets/logo/logo-complet-blanc-vert.svg', fit: BoxFit.contain)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(titreTxt, style: titre(16, c: Colors.white)),
-              Text(sous, style: texte(12, c: const Color(0xFFC9D2C4), w: FontWeight.w500)),
-            ]),
-          ),
-        ]),
-      ));
-}
 
 /// Carte du prix des maquettes 2027 : total TTC à gauche, bouton noir à droite
 class CartePrix extends StatelessWidget {

@@ -169,25 +169,6 @@ class _ChatState extends State<Chat> {
   Widget build(BuildContext context) => ColoredBox(
         color: const Color(0xFFF4F6F2),
         child: Column(children: [
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.fromLTRB(18, 16 + MediaQuery.of(context).padding.top, 18, 16),
-            decoration: const BoxDecoration(color: kN, border: Border(bottom: BorderSide(color: kV, width: 5))),
-            child: Row(children: [
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), border: Border.all(color: Colors.white, width: 2)),
-                child: Text.rich(TextSpan(children: [TextSpan(text: 'M', style: titre(20, c: Colors.white)), TextSpan(text: '.', style: titre(20, c: kV))])),
-              ),
-              const SizedBox(width: 12),
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Messages', style: titre(18, c: Colors.white)),
-                Text('Atelier Mika', style: texte(12, c: const Color(0xFFC9D2C4), w: FontWeight.w500)),
-              ]),
-            ]),
-          ),
           Expanded(
             child: ListView(padding: const EdgeInsets.all(16), children: [
               Container(

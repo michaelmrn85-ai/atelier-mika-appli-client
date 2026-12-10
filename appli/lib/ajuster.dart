@@ -177,11 +177,7 @@ class _AjusterState extends State<AjusterFichier> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: kN,
-        foregroundColor: Colors.white,
-        title: Text('Ajuster · ${z.titre}', style: titre(16, c: Colors.white)),
-      ),
+      appBar: Haut(titreTxt: 'Ajuster · ${z.titre}', retour: true, panier: false),
       body: img == null
           ? Center(child: erreur != null ? Padding(padding: const EdgeInsets.all(24), child: Text(erreur!, style: texte(14, c: kG))) : const CircularProgressIndicator(color: kN))
           : SafeArea(

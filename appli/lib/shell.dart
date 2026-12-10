@@ -115,7 +115,16 @@ class _CoquilleState extends State<Coquille> {
             barre = _suivi('Commande ${c.numero}', 'Commande reçue', '${euros(c.total)} · étape 1 sur 5', 1, 5);
           }
           return Scaffold(
-            appBar: (i == 3 || (i == 4 && etat.profil != null)) ? null : i == 0 ? const Haut() : Haut(titreTxt: i == 2 ? 'Mon panier' : i == 3 ? 'Chat avec l’atelier' : i == 4 ? 'Mon compte' : 'Imprimer', panier: i != 2),
+            appBar: Haut(
+              titreTxt: switch (i) {
+                0 => null,
+                2 => 'Mon panier',
+                3 => 'Messages',
+                4 => 'Mon compte',
+                _ => 'Imprimer',
+              },
+              panier: i != 2,
+            ),
             body: _page(i),
             bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
               if (barre != null && (i == 0 || i == 1 || i == 4)) barre,
