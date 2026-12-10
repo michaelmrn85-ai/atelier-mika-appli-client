@@ -8,6 +8,7 @@ import 'etat.dart';
 import 'api.dart';
 import 'commun.dart';
 import 'ajuster.dart';
+import 'panier.dart';
 
 /// Écran « Mes fichiers » commun à tous les produits (maquettes I2 à I5) :
 /// le client dépose un ou plusieurs fichiers ; chaque fichier est une carte en menu déroulant avec ses options,
@@ -1039,22 +1040,19 @@ class _MesFichiersState extends State<MesFichiers> {
             ),
           ),
         for (final f in fics) _carte(f),
-        if (n > 0)
-          GestureDetector(
-            onTap: envoi ? null : _choisir,
-            child: Container(
-              height: 44,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(14)),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [const Icon(Icons.upload_file_outlined, size: 18), const SizedBox(width: 8), Text('Ajouter un autre fichier', style: titre(14))]),
-            ),
-          ),
       ])),
       ]),
       bottomNavigationBar: CartePrix(
         nOk > 0 && prixConfirmes ? euros(total) : null,
         labelBouton,
         actionBouton,
+        ajouterFichier: envoi || n == 0 ? null : _choisir,
+        voirPanier: envoi || n == 0 ? null : () {
+          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Scaffold(
+            appBar: Haut(titreTxt: 'Panier', retour: true, panier: false),
+            body: PanierEcran(apercu: true),
+          )));
+        },
       ),
       ),
     );

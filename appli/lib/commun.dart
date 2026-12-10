@@ -241,13 +241,27 @@ class CartePrix extends StatelessWidget {
   final String? total;
   final String label;
   final VoidCallback? onTap;
-  const CartePrix(this.total, this.label, this.onTap, {super.key});
+  final VoidCallback? ajouterFichier, voirPanier;
+  const CartePrix(this.total, this.label, this.onTap, {super.key, this.ajouterFichier, this.voirPanier});
   @override
   Widget build(BuildContext context) => Container(
         margin: EdgeInsets.fromLTRB(16, 8, 16, 12 + MediaQuery.of(context).padding.bottom),
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          if (ajouterFichier != null && voirPanier != null)
+            PopupMenuButton<VoidCallback>(
+              tooltip: 'Actions sur la commande',
+              onSelected: (action) => action(),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: ajouterFichier, child: const ListTile(
+                  leading: Icon(Icons.upload_file_outlined), title: Text('Ajouter un fichier'),
+                )),
+                PopupMenuItem(value: voirPanier, child: const ListTile(
+                  leading: Icon(Icons.shopping_cart_outlined), title: Text('Voir le panier'),
+                )),
+              ],
+            ),
           Flexible(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text('Fichiers validés', style: texte(12, c: kG)),

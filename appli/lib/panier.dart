@@ -5,11 +5,19 @@ import 'commun.dart';
 import 'livraison.dart';
 
 class PanierEcran extends StatelessWidget {
-  const PanierEcran({super.key});
+  final bool apercu;
+  const PanierEcran({super.key, this.apercu = false});
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: etat,
         builder: (_, __) {
+          void reprendre() {
+            if (apercu) {
+              Navigator.of(context).pop();
+            } else {
+              etat.aller(1);
+            }
+          }
           if (etat.lignes.isEmpty) {
             return Center(
                 child: Padding(
@@ -19,7 +27,7 @@ class PanierEcran extends StatelessWidget {
                 espace(12),
                 Text('Votre panier est vide', style: titre(18)),
                 espace(16),
-                SizedBox(width: 240, child: BoutonVert('Voir le catalogue', () => etat.aller(1))),
+                SizedBox(width: 240, child: BoutonVert(apercu ? 'Reprendre la configuration' : 'Voir le catalogue', reprendre)),
               ]),
             ));
           }
@@ -48,14 +56,17 @@ class PanierEcran extends StatelessWidget {
                     ]),
                   ),
                 espace(14),
-                GestureDetector(
-                    onTap: () => etat.aller(1), child: Text('← Ajouter un autre produit', style: texte(14.5, w: FontWeight.w700))),
+                if (!apercu)
+                  GestureDetector(
+                    onTap: reprendre, child: Text('← Ajouter un autre produit', style: texte(14.5, w: FontWeight.w700))),
                 espace(14),
                 Note(const Text('Les travaux d’impression faits à partir de vos fichiers ne sont pas repris ni remboursés (article L.221-28 du Code de la consommation).')),
               ]),
             ),
             BarreTotal([('Total HT', euros(htDe(etat.sousTotal))), ('TVA 20 %', euros(tvaDe(etat.sousTotal)))], euros(etat.sousTotal),
-                BoutonVert('Passer commande', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Livraison())))),
+                apercu
+                  ? BoutonVert('Reprendre la configuration', reprendre)
+                  : BoutonVert('Passer commande', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Livraison())))),
           ]);
         },
       );
