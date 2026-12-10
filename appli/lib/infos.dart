@@ -70,16 +70,10 @@ class AProposEcran extends StatelessWidget {
         appBar: const Haut(titreTxt: 'À propos de l’appli', retour: true, panier: false),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           const SizedBox(height: 12),
-          Center(
-              child: Container(
-                  width: 64,
-                  height: 64,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(18)),
-                  child: Text('M', style: titre(30, c: kV)))),
+          Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16), decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(18)), child: const LogoBlanc(h: 30))),
           const SizedBox(height: 10),
           Center(child: Text('Atelier Mika', style: titre(19))),
-          Center(child: Text('Version 2.0.0', style: texte(13, c: kG))),
+          Center(child: Text('Version 3.0.0', style: texte(13, c: kG))),
           const SizedBox(height: 12),
           _l('Éditeur', 'EI Michaël Moreno'),
           _l('Atelier', '3 rue de la Fragonnette, 85140 Chauché'),
@@ -131,4 +125,77 @@ class BlocInfos extends StatelessWidget {
         _titre('L’appli'),
         _l(context, Icons.info_outline, 'À propos de l’appli', () => const AProposEcran()),
       ]);
+}
+
+/// Menu ☰ de la barre du bas (version 3) : l'atelier et les pages légales, sortis du Compte
+Future<void> ouvrirMenu(BuildContext context) => showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => const MenuInfos(),
+    );
+
+class MenuInfos extends StatelessWidget {
+  const MenuInfos({super.key});
+
+  Widget _l(BuildContext c, IconData i, String t, Widget Function() ecran, {bool bas = true}) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          Navigator.pop(c);
+          Navigator.of(c).push(MaterialPageRoute(builder: (_) => ecran()));
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 15),
+          decoration: BoxDecoration(border: bas ? const Border(bottom: BorderSide(color: kT)) : null),
+          child: Row(children: [
+            Icon(i, size: 20, color: kN),
+            const SizedBox(width: 14),
+            Expanded(child: Text(t, style: texte(15, w: FontWeight.w500))),
+            const Icon(Icons.chevron_right, color: kG),
+          ]),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: kT, borderRadius: BorderRadius.circular(2)))),
+            const SizedBox(height: 12),
+            Row(children: [const Expanded(child: TitreSection('Infos & pages légales', s: 21)), IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close))]),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(14)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('L’atelier', style: titre(16)),
+                const SizedBox(height: 4),
+                Text('3 rue de la Fragonnette, 85140 Chauché', style: texte(13.5)),
+                Wrap(children: [
+                  GestureDetector(onTap: () => launchUrl(Uri.parse('tel:0259154275')), child: Text('02 59 15 42 75', style: texte(13.5))),
+                  Text(' · ', style: texte(13.5)),
+                  GestureDetector(onTap: () => launchUrl(Uri.parse('mailto:contact@atelier-mika.fr')), child: Text('contact@atelier-mika.fr', style: texte(13.5))),
+                ]),
+                const SizedBox(height: 4),
+                GestureDetector(
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PageWeb('Horaires d’ouverture', '$_site/horaires.html')));
+                  },
+                  child: Text('Horaires d’ouverture', style: texte(13.5, c: const Color(0xFF2F7A06), w: FontWeight.w700).copyWith(decoration: TextDecoration.underline)),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 6),
+            _l(context, Icons.sell_outlined, 'Tarifs d’impression', () => const TarifsEcran()),
+            _l(context, Icons.description_outlined, 'Mentions légales', () => const LegalEcran('mentions-legales', 'Mentions légales')),
+            _l(context, Icons.description_outlined, 'CGV', () => const LegalEcran('cgv', 'Conditions générales de vente')),
+            _l(context, Icons.shield_outlined, 'Confidentialité et données', () => const LegalEcran('confidentialite', 'Confidentialité et données')),
+            _l(context, Icons.cookie_outlined, 'Cookies et stockage', () => const LegalEcran('cookies', 'Cookies et stockage')),
+            _l(context, Icons.info_outline, 'À propos de l’appli', () => const AProposEcran(), bas: false),
+          ]),
+        ),
+      );
 }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'theme.dart';
 import 'accueil.dart';
-import 'catalogue.dart';
+import 'familles.dart';
+import 'infos.dart';
+import 'documents.dart';
 import 'panier.dart';
 import 'chat.dart';
 import 'compte.dart';
@@ -11,7 +13,7 @@ import 'avent.dart';
 import 'evenement.dart';
 import 'devis_valider.dart';
 
-/// Barre du bas : Accueil, Catalogue, Panier, Chat, Compte
+/// Version 3 : barre du bas Accueil, Imprimer, Compte, Menu ☰ (icônes au-dessus du nom) ; bouton rond de chat ; le panier s'ouvre par l'icône du haut
 class Coquille extends StatefulWidget {
   const Coquille({super.key});
   @override
@@ -28,25 +30,18 @@ class _CoquilleState extends State<Coquille> {
         await montrerEvenement(context);
         if (!mounted) return;
         await montrerAvent(context);
-        if (mounted) montrerDevisAValider(context);
+        if (mounted) await montrerDevisAValider(context);
+        Compteurs.i.charger();
       }();
     });
   }
-
-  static const items = [
-    (Icons.home_outlined, 'Accueil'),
-    (Icons.grid_view_outlined, 'Catalogue'),
-    (Icons.shopping_cart_outlined, 'Panier'),
-    (Icons.chat_bubble_outline, 'Chat'),
-    (Icons.person_outline, 'Compte'),
-  ];
 
   Widget _page(int i) {
     switch (i) {
       case 0:
         return const Accueil();
       case 1:
-        return const Catalogue();
+        return const Imprimer();
       case 2:
         return const PanierEcran();
       case 3:
@@ -114,25 +109,52 @@ class _CoquilleState extends State<Coquille> {
           } else if (c != null) {
             barre = _suivi('Commande ${c.numero}', 'Commande reçue', '${euros(c.total)} · étape 1 sur 5', 1, 5);
           }
+          final appBar = (i == 3 || (i == 4 && etat.profil != null) || (i == 1 && etat.famille != null))
+              ? null
+              : i == 0
+                  ? const Haut()
+                  : Haut(titreTxt: i == 2 ? 'Mon panier' : i == 4 ? 'Mon compte' : 'Imprimer', panier: i != 2);
           return Scaffold(
-            appBar: (i == 3 || (i == 4 && etat.profil != null)) ? null : i == 0 ? const Haut() : Haut(titreTxt: i == 2 ? 'Mon panier' : i == 3 ? 'Chat avec l’atelier' : i == 4 ? 'Mon compte' : 'Imprimer', panier: i != 2),
+            appBar: appBar,
             body: _page(i),
+            floatingActionButton: (i == 0 || i == 1 || i == 4)
+                ? FloatingActionButton(
+                    onPressed: () => etat.aller(3),
+                    backgroundColor: kV,
+                    foregroundColor: kN,
+                    elevation: 4,
+                    shape: const CircleBorder(),
+                    tooltip: 'Chat avec l’atelier',
+                    child: const Icon(Icons.chat_bubble_outline, size: 26),
+                  )
+                : null,
             bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
               if (barre != null && (i == 0 || i == 1 || i == 4)) barre,
               Container(
                 decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: kT, width: 1.5))),
                 child: Row(children: [
-                  // maquette 2027 : quatre onglets en texte seul (le panier s'ouvre par l'icône en haut et après « Ajouter au panier »)
-                  for (final t in const [('Accueil', 0), ('Imprimer', 1), ('Messages', 3), ('Compte', 4)])
+                  // maquette validée le 10/12/2026 : icône au-dessus du nom ; « Menu » ouvre l'atelier et les pages légales
+                  for (final t in const [(Icons.home_outlined, 'Accueil', 0), (Icons.grid_view_outlined, 'Imprimer', 1), (Icons.person_outline, 'Compte', 4), (Icons.menu, 'Menu', -1)])
                     Expanded(
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: () => etat.aller(t.$2),
+                        onTap: () {
+                          if (t.$3 < 0) {
+                            ouvrirMenu(context);
+                            return;
+                          }
+                          if (t.$3 == 1) etat.famille = null;
+                          etat.aller(t.$3);
+                        },
                         child: Container(
                           alignment: Alignment.center,
-                          padding: EdgeInsets.fromLTRB(0, 10, 0, 14 + MediaQuery.of(context).padding.bottom),
-                          decoration: BoxDecoration(border: Border(top: BorderSide(color: t.$2 == i ? kV : Colors.transparent, width: 3))),
-                          child: Text(t.$1, style: texte(12, c: t.$2 == i ? kN : kG, w: t.$2 == i ? FontWeight.w800 : FontWeight.w500)),
+                          padding: EdgeInsets.fromLTRB(0, 8, 0, 10 + MediaQuery.of(context).padding.bottom),
+                          decoration: BoxDecoration(border: Border(top: BorderSide(color: t.$3 == i ? kV : Colors.transparent, width: 3))),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(t.$1, size: 24, color: t.$3 == i ? kN : kG),
+                            const SizedBox(height: 2),
+                            Text(t.$2, style: texte(12, c: t.$3 == i ? kN : kG, w: t.$3 == i ? FontWeight.w800 : FontWeight.w500)),
+                          ]),
                         ),
                       ),
                     ),

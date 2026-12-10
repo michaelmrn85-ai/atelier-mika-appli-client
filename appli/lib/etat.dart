@@ -46,6 +46,7 @@ class Etat extends ChangeNotifier {
   bool charge = false;
   Commande? commande;
   int onglet = 0;
+  String? famille; // onglet Imprimer : famille ouverte (null = les 4 familles)
 
   int get sousTotal => lignes.fold(0, (a, l) => a + l.prix);
   // Livraison réelle (calculée par le serveur selon l'adresse et le poids)

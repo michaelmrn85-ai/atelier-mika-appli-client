@@ -1,0 +1,515 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'api.dart';
+import 'theme.dart';
+import 'etat.dart';
+import 'deposer.dart';
+import 'support.dart';
+import 'fichiers.dart';
+import 'tarifs.dart';
+import 'documents.dart' show eurosDe;
+
+/// Version 3 (maquettes validées le 10/12/2026) : onglet Imprimer = les 4 familles, puis la page de chaque famille.
+/// Tout se règle dans la Gestion (Vitrine → écrans « Imprimer », « Impression à l'atelier », « Supports com' », « Création atelier », « Saison ») :
+/// l'appli lit la version PUBLIÉE (GET /api/vitrine → appli.ecrans). Sans réponse du serveur, ce sont les écrans d'origine (les mêmes que le serveur).
+
+class Tuile {
+  final String nom, sub, go, lien, ref, photo, img, icone;
+  const Tuile(this.nom, this.sub, this.lien, {this.go = '', this.ref = '', this.photo = '', this.img = '', this.icone = ''});
+  factory Tuile.de(Map t) => Tuile('${t['nom'] ?? ''}'.trim(), '${t['sub'] ?? ''}'.trim(), '${t['lien'] ?? ''}'.trim(),
+      go: '${t['go'] ?? ''}'.trim(), ref: '${t['ref'] ?? ''}'.trim(), photo: '${t['photo'] ?? ''}'.trim(), img: '${t['img'] ?? ''}'.trim(), icone: '${t['icone'] ?? ''}'.trim());
+}
+
+class Ecran {
+  final String titre, sub;
+  final List<Tuile> tuiles;
+  const Ecran(this.titre, this.sub, this.tuiles);
+}
+
+const familles = ['impression', 'supports', 'creation', 'saison'];
+
+final Map<String, Ecran> ecransOrigine = {
+  'imprimer': const Ecran('Nos familles', '', [
+    Tuile('Impression à l’atelier', 'Documents, photos, affiches, plans, livrets… imprimés chez nous', 'famille.html?f=impression', img: 'documents.jpg', icone: 'print'),
+    Tuile('Supports com’', 'Flyers, cartes de visite, bâches… pour faire connaître votre activité', 'famille.html?f=supports', img: 'flyers.jpg', icone: 'mega'),
+    Tuile('Création atelier', 'Bons cadeaux, stickers, étiquettes, faire-part… découpés à l’atelier', 'famille.html?f=creation', icone: 'pen'),
+    Tuile('Saison', 'Les produits de la saison', 'famille.html?f=saison', icone: 'snow'),
+  ]),
+  'impression': const Ecran('Impression à l’atelier', 'Imprimé chez nous, à Chauché', [
+    Tuile('Impression de documents', 'A5, A4, A3 en volume · sous 24 h', 'imprimer.html?t=doc', img: 'documents.jpg'),
+    Tuile('Impression photos', '10×15, 13×18, A4 · sous 24 h', 'imprimer.html?t=photo', img: 'photos.jpg'),
+    Tuile('Affiches', 'A3, A2, A1 · sous 24 h', 'imprimer.html?t=affiche', img: 'affiches.jpg'),
+    Tuile('Plans', 'A3, A2, A1 · sous 24 h', 'imprimer.html?t=plan', img: 'plans.jpg'),
+    Tuile('Livret', 'A5 pour messe, baptême… · sous 24 h', 'replie.html?t=livret', img: 'brochures.jpg'),
+    Tuile('Brochure', 'A4 pour catalogues, programmes… · sous 24 h', 'replie.html?t=catalogue', img: 'brochures.jpg'),
+    Tuile('Dépliant', 'A5 ou A4 plié en deux · sous 24 h', 'replie.html?t=depliant', img: 'depliants.jpg'),
+  ]),
+  'supports': const Ecran('Supports com’', 'Pour faire connaître votre activité', [
+    Tuile('Flyers', 'A6, A5, DL, A4 · délai 5 jours', 'commander.html?p=flyer', img: 'flyers.jpg'),
+    Tuile('Cartes de visite', 'Coins droits, arrondis, carrées · 3 jours', 'commander.html?p=cv', img: 'cartes.jpg'),
+    Tuile('Set de table', 'A3 · prix selon la quantité', 'commander.html?p=set', img: 'sets.jpg'),
+    Tuile('Bâche', 'PVC 510 g, au m² · sur mesure', 'bache.html', img: 'baches.jpg'),
+  ]),
+  'creation': const Ecran('Création atelier', 'Imprimé et découpé à l’atelier', []),
+  'saison': const Ecran('Noël', 'Produit de saison', []),
+};
+
+/// Écrans publiés et produits de la Gestion (familles « creation » et « ephemere »)
+class Familles extends ChangeNotifier {
+  static final Familles i = Familles._();
+  Familles._();
+  Map<String, Ecran> ecrans = Map.of(ecransOrigine);
+  List<Map> produits = [];
+  bool _lu = false;
+
+  Future<void> charger({bool force = false}) async {
+    if (_lu && !force) return;
+    final r = await Api.get('/api/vitrine');
+    if (r.ok && r.m['appli'] is Map && (r.m['appli'] as Map)['ecrans'] is Map) {
+      final e = (r.m['appli'] as Map)['ecrans'] as Map;
+      final n = Map.of(ecransOrigine);
+      for (final k in ecransOrigine.keys) {
+        final z = e[k];
+        if (z is! Map) continue;
+        final t = [for (final x in (z['tuiles'] is List ? z['tuiles'] as List : const [])) if (x is Map) Tuile.de(x)].where((t) => t.nom.isNotEmpty || t.ref.isNotEmpty).toList();
+        final ti = '${z['titre'] ?? ''}'.trim();
+        n[k] = Ecran(ti.isEmpty ? ecransOrigine[k]!.titre : ti, '${z['sub'] ?? ''}'.trim(), k == 'imprimer' && t.isEmpty ? ecransOrigine[k]!.tuiles : t);
+      }
+      ecrans = n;
+    }
+    final p = await Api.get('/api/produits-v2');
+    if (p.ok && p.m['produits'] is List) {
+      produits = [for (final x in p.m['produits'] as List) if (x is Map && x['actifAppli'] != false) x];
+    }
+    _lu = true;
+    notifyListeners();
+  }
+
+  Map? produit(String ref) => produits.where((p) => p['ref'] == ref).firstOrNull;
+
+  /// Les produits d'une famille ; Création et Saison se remplissent seules avec les produits de la Gestion tant que la liste est vide
+  List<Tuile> tuiles(String k) {
+    var t = ecrans[k]?.tuiles ?? const <Tuile>[];
+    if (t.isEmpty && (k == 'creation' || k == 'saison')) {
+      t = [for (final p in produits.where((p) => p['famille'] == (k == 'saison' ? 'ephemere' : 'creation') && p['ttc'] is num)) Tuile('${p['nom']}', '${p['description'] ?? ''}', '', ref: '${p['ref']}')];
+    }
+    // un produit de la Gestion supprimé ou désactivé disparaît
+    return t.where((x) => x.ref.isEmpty || x.lien.isNotEmpty || produit(x.ref) != null).toList();
+  }
+
+  String nomFamille(String k) => k == 'saison' ? (ecrans['saison']?.titre ?? 'Saison') : (ecrans[k]?.titre ?? '');
+}
+
+const _assets = {'affiches.jpg', 'brochures.jpg', 'cartes.jpg', 'documents.jpg', 'flyers.jpg', 'photos.jpg', 'plans.jpg'};
+
+IconData iconeDe(String nom, String icone) {
+  switch (icone) {
+    case 'print':
+      return Icons.print_outlined;
+    case 'mega':
+      return Icons.campaign_outlined;
+    case 'pen':
+      return Icons.edit_outlined;
+    case 'snow':
+      return Icons.ac_unit;
+  }
+  final n = nom.toLowerCase();
+  if (n.contains('calendrier') || n.contains('set')) return Icons.calendar_today_outlined;
+  if (n.contains('vœux') || n.contains('voeux') || n.contains('invitation') || n.contains('faire-part')) return Icons.mail_outline;
+  if (n.contains('étiquette') || n.contains('etiquette')) return Icons.sell_outlined;
+  if (n.contains('cadeau') || n.contains('kit')) return Icons.card_giftcard_outlined;
+  if (n.contains('sticker') || n.contains('autocollant')) return Icons.sticky_note_2_outlined;
+  if (n.contains('tee') || n.contains('flocage') || n.contains('textile')) return Icons.checkroom_outlined;
+  if (n.contains('coloriage') || n.contains('cahier')) return Icons.menu_book_outlined;
+  return Icons.inventory_2_outlined;
+}
+
+/// Visuel d'une tuile : photo envoyée dans la Gestion, image de l'appli, photo du produit, sinon pictogramme sur fond vert pâle
+Widget visuelTuile(Tuile t, double l, double h, {double r = 14, Color fond = kD}) {
+  final p = t.ref.isNotEmpty ? Familles.i.produit(t.ref) : null;
+  final img = t.img == 'baches.jpg' ? 'affiches.jpg' : t.img == 'depliants.jpg' ? 'brochures.jpg' : t.img;
+  Widget picto() => Container(width: l, height: h, color: fond, child: Icon(iconeDe(t.nom, t.icone), size: h * 0.4, color: fond == kN ? kV : kN));
+  Widget w;
+  if (t.photo.isNotEmpty) {
+    w = Image.network('${Api.base}/accueil-photo/${t.photo}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
+  } else if (_assets.contains(img)) {
+    w = Image.asset('assets/img/$img', width: l, height: h, fit: BoxFit.cover);
+  } else if (p != null && '${p['photoUrl'] ?? ''}'.startsWith('/')) {
+    w = Image.network('${Api.base}${p['photoUrl']}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
+  } else {
+    w = picto();
+  }
+  return ClipRRect(borderRadius: BorderRadius.circular(r), child: w);
+}
+
+/// Ce qu'ouvre une tuile (mêmes liens que le site)
+Widget? ecranDe(Tuile t) {
+  final l = t.lien;
+  if (l.startsWith('imprimer.html')) {
+    if (l.contains('t=photo')) return MesFichiers(ProdPhoto());
+    if (l.contains('t=plan')) return const Deposer(type: 'plans');
+    if (l.contains('t=affiche')) return const Deposer(type: 'affiches');
+    return const Deposer();
+  }
+  if (l.startsWith('commander.html')) {
+    if (l.contains('p=cv')) return const Support(type: 'cartes');
+    if (l.contains('p=flyer')) return const Support(type: 'flyers');
+    final g = Tarifs.supportsGestion.where((g) => '${g['produit']}'.toLowerCase().contains('set')).firstOrNull;
+    return g != null ? MesFichiers(ProdGestion(g)) : null;
+  }
+  if (l.startsWith('bache.html')) return MesFichiers(ProdBache());
+  if (l.startsWith('replie.html')) {
+    if (l.contains('t=livret')) return MesFichiers(ProdLivret(false));
+    if (l.contains('t=depliant')) return MesFichiers(ProdDepliant());
+    return MesFichiers(ProdLivret(true));
+  }
+  if (t.ref.isNotEmpty) {
+    final p = Familles.i.produit(t.ref);
+    if (p != null && (p['famille'] == 'ephemere' || p['famille'] == 'creation')) return FicheProduit(p);
+  }
+  return null;
+}
+
+void ouvrirTuile(BuildContext context, Tuile t) {
+  final m = RegExp(r'^famille\.html\?f=([a-z]+)').firstMatch(t.lien);
+  if (m != null && familles.contains(m[1])) {
+    etat.famille = m[1];
+    etat.maj();
+    return;
+  }
+  final e = ecranDe(t);
+  if (e != null) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => e));
+  } else {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ce produit arrive bientôt dans l’appli. Écrivez-nous par le chat.')));
+  }
+}
+
+// ---------------------------------------------------------------- onglet Imprimer
+
+class Imprimer extends StatefulWidget {
+  const Imprimer({super.key});
+  @override
+  State<Imprimer> createState() => _ImprimerState();
+}
+
+class _ImprimerState extends State<Imprimer> {
+  final q = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    Familles.i.charger();
+    Tarifs.chargerBache();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([Familles.i, etat]),
+        builder: (_, __) {
+          final f = etat.famille;
+          if (f != null) return PageFamille(f);
+          final F = Familles.i;
+          final cherche = q.text.trim().toLowerCase();
+          return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
+            Container(
+              height: 52,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              decoration: BoxDecoration(border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(26)),
+              child: Row(children: [
+                const Icon(Icons.search, color: Color(0xFF7A8576), size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: q,
+                    onChanged: (_) => setState(() {}),
+                    style: texte(15),
+                    decoration: InputDecoration(border: InputBorder.none, hintText: 'Chercher un produit', hintStyle: texte(15, c: const Color(0xFF7A8576))),
+                  ),
+                ),
+                if (cherche.isNotEmpty) GestureDetector(onTap: () => setState(q.clear), child: const Icon(Icons.close, size: 18, color: kG)),
+              ]),
+            ),
+            const SizedBox(height: 18),
+            if (cherche.isNotEmpty) ...[
+              for (final k in familles)
+                for (final t in F.tuiles(k).where((t) => '${t.nom} ${t.sub}'.toLowerCase().contains(cherche))) LigneProduit(t),
+              if (familles.every((k) => !F.tuiles(k).any((t) => '${t.nom} ${t.sub}'.toLowerCase().contains(cherche))))
+                Padding(padding: const EdgeInsets.only(top: 12), child: Text('Aucun produit trouvé. Écrivez-nous par le chat : nous imprimons presque tout.', style: texte(14, c: kG))),
+            ] else ...[
+              TitreSection(F.ecrans['imprimer']?.titre ?? 'Nos familles', s: 22),
+              const SizedBox(height: 14),
+              for (final t in F.ecrans['imprimer']?.tuiles ?? const <Tuile>[]) CarteFamille(t),
+            ],
+          ]);
+        },
+      );
+}
+
+/// Grande carte d'une famille : image à gauche, nom, texte, nombre de produits
+class CarteFamille extends StatelessWidget {
+  final Tuile t;
+  const CarteFamille(this.t, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final k = RegExp(r'f=([a-z]+)').firstMatch(t.lien)?[1] ?? '';
+    final saison = k == 'saison', F = Familles.i;
+    final n = familles.contains(k) ? F.tuiles(k).length : 0;
+    final nom = saison ? F.nomFamille('saison') : t.nom;
+    final bas = t.go.isNotEmpty ? t.go : n > 0 ? '$n produit${n > 1 ? 's' : ''}' : 'Voir';
+    return GestureDetector(
+      onTap: () => ouvrirTuile(context, t),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        height: 132,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: kT, width: 1.5)),
+        child: Row(children: [
+          SizedBox(
+            width: 128,
+            child: Stack(fit: StackFit.expand, children: [
+              saison ? Container(color: kN, child: Icon(iconeDe(nom, t.icone.isEmpty ? 'snow' : t.icone), color: kV, size: 40)) : visuelTuile(t, 128, 132, r: 0),
+              if (saison)
+                Positioned(
+                  left: 10,
+                  top: 10,
+                  child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3), decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(99)), child: Text('De saison', style: titre(12))),
+                ),
+            ]),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(nom, style: titre(18), maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 4),
+                Text(t.sub, style: texte(13, c: kG), maxLines: 3, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 6),
+                Row(children: [Text(bas, style: texte(13.5, w: FontWeight.w700)), const Icon(Icons.chevron_right, size: 18)]),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Ligne d'un produit (image, nom, détail, chevron)
+class LigneProduit extends StatelessWidget {
+  final Tuile t;
+  const LigneProduit(this.t, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final p = t.ref.isNotEmpty ? Familles.i.produit(t.ref) : null;
+    final nom = t.nom.isNotEmpty ? t.nom : '${p?['nom'] ?? ''}';
+    final sub = t.sub.isNotEmpty ? t.sub : (p != null && p['ttc'] is num ? eurosDe(p['ttc']) : '');
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => ouvrirTuile(context, t),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: kT))),
+        child: Row(children: [
+          visuelTuile(Tuile(nom, sub, t.lien, ref: t.ref, photo: t.photo, img: t.img, icone: t.icone), 72, 72),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(nom, style: titre(16)),
+              if (sub.isNotEmpty) ...[const SizedBox(height: 3), Text(sub, style: texte(13.5, c: kG), maxLines: 2, overflow: TextOverflow.ellipsis)],
+            ]),
+          ),
+          const Icon(Icons.chevron_right, color: kG, size: 20),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Filtres (puces) de chaque famille, gardés seulement s'ils trouvent au moins un produit
+const _filtres = {
+  'impression': [('Documents', ['document']), ('Photos', ['photo']), ('Grand format', ['affiche', 'plan']), ('Livrets', ['livret', 'brochure', 'dépliant'])],
+  'supports': [('Flyers', ['flyer']), ('Cartes', ['carte']), ('Grand format', ['bâche', 'set', 'affiche', 'kakémono', 'roll'])],
+  'creation': [('Cadeaux', ['cadeau']), ('Stickers', ['sticker', 'étiquette', 'autocollant']), ('Fêtes', ['faire-part', 'invitation', 'mariage', 'baptême'])],
+  'saison': [('Calendriers', ['calendrier']), ('Cartes', ['carte', 'vœux']), ('Étiquettes', ['étiquette'])],
+};
+
+class PageFamille extends StatefulWidget {
+  final String k;
+  const PageFamille(this.k, {super.key});
+  @override
+  State<PageFamille> createState() => _PageFamilleState();
+}
+
+class _PageFamilleState extends State<PageFamille> {
+  String filtre = 'Tout';
+
+  void _retour() {
+    etat.famille = null;
+    etat.maj();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final F = Familles.i, k = widget.k;
+    final tout = F.tuiles(k);
+    bool va(Tuile t, List<String> mots) => mots.any((m) => t.nom.toLowerCase().contains(m));
+    final puces = [for (final f in _filtres[k] ?? const <(String, List<String>)>[]) if (tout.any((t) => va(t, f.$2))) f];
+    final mots = puces.where((f) => f.$1 == filtre).firstOrNull?.$2;
+    final liste = mots == null ? tout : tout.where((t) => va(t, mots)).toList();
+    final e = F.ecrans[k];
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (fait, _) {
+        if (!fait) _retour();
+      },
+      child: Column(children: [
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.fromLTRB(4, 8 + MediaQuery.of(context).padding.top, 8, 10),
+          decoration: const BoxDecoration(color: kN, border: Border(bottom: BorderSide(color: kV, width: 5))),
+          child: Row(children: [
+            IconButton(onPressed: _retour, icon: const Icon(Icons.chevron_left, color: Colors.white, size: 28)),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(F.nomFamille(k), style: titre(19, c: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
+                if ((e?.sub ?? '').isNotEmpty) Text(e!.sub, style: texte(12.5, c: const Color(0xFFC9D2C4)), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ]),
+            ),
+            IconButton(
+              onPressed: () {
+                etat.famille = null;
+                etat.aller(2);
+              },
+              icon: const Icon(Icons.shopping_cart_outlined, color: Colors.white),
+            ),
+          ]),
+        ),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 90), children: [
+            if (puces.isNotEmpty)
+              SizedBox(
+                height: 40,
+                child: ListView(scrollDirection: Axis.horizontal, children: [
+                  for (final f in ['Tout', ...puces.map((p) => p.$1)])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: GestureDetector(
+                        onTap: () => setState(() => filtre = f),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: f == filtre ? kN : null, border: f == filtre ? null : Border.all(color: kT, width: 1.5), borderRadius: BorderRadius.circular(20)),
+                          child: Text(f, style: texte(14, c: f == filtre ? kV : kN, w: FontWeight.w700)),
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+            if (puces.isNotEmpty) const SizedBox(height: 6),
+            if (liste.isEmpty)
+              Padding(padding: const EdgeInsets.only(top: 16), child: Text('Les produits de cette famille arrivent bientôt. Une idée ? Écrivez-nous par le chat.', style: texte(14, c: kG))),
+            for (final t in liste) LigneProduit(t),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- fiche d'un produit de la Gestion (Création atelier, Saison)
+
+class FicheProduit extends StatefulWidget {
+  final Map p;
+  const FicheProduit(this.p, {super.key});
+  @override
+  State<FicheProduit> createState() => _FicheProduitState();
+}
+
+class _FicheProduitState extends State<FicheProduit> {
+  int qte = 1;
+  bool occupe = false;
+  String? erreur;
+  Map get p => widget.p;
+
+  int get unite {
+    final t = (p['ttc'] as num).toDouble();
+    final pr = p['promo'] is Map && (p['promo'] as Map)['ttc'] is num ? ((p['promo'] as Map)['ttc'] as num).toDouble() : t;
+    return ((pr < t ? pr : t) * 100).round();
+  }
+
+  Map? get creation => p['creation'] is Map ? p['creation'] as Map : null;
+
+  Future<void> _ajouter() async {
+    setState(() { occupe = true; erreur = null; });
+    final r = await Api.envoyer('/api/commande-v2/creer', {
+      'lignes': jsonEncode([{'ref': p['ref'], 'qte': qte}]),
+      'panierId': await Api.panierId(),
+      'canal': 'appli',
+    }, null, null);
+    if (!mounted) return;
+    setState(() => occupe = false);
+    if (!r.ok) {
+      setState(() => erreur = r.erreur);
+      return;
+    }
+    final c = creation;
+    etat.ajouter(Ligne('${p['nom']}', c != null ? '$qte lot(s) de ${c['quantite']} pièces' : 'Quantité : $qte', 'assets/img/documents.jpg', centimes(r.m['total']), id: '${r.m['id']}', qte: qte));
+    etat.famille = null;
+    etat.aller(2);
+    Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = creation;
+    final desc = c != null ? 'Lot de ${c['quantite']} pièces · ${c['largeur']} × ${c['hauteur']} mm' : '${p['description'] ?? ''}';
+    final t = Tuile('${p['nom']}', '', '', ref: '${p['ref']}');
+    return Scaffold(
+      appBar: Haut(titreTxt: '${p['nom']}', retour: true),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        visuelTuile(t, double.infinity, 190, r: 18),
+        const SizedBox(height: 14),
+        TitreSection('${p['nom']}', s: 22),
+        if (desc.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(desc, style: texte(14.5, c: kG))),
+        if (p['delai'] is num)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(children: [const Icon(Icons.schedule, size: 16), const SizedBox(width: 6), Text('Délai : ${p['delai']} jour${(p['delai'] as num) > 1 ? 's' : ''}', style: texte(13.5, w: FontWeight.w700))]),
+          ),
+        const SizedBox(height: 18),
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
+          child: Row(children: [
+            Expanded(child: Text(c != null ? 'Nombre de lots' : 'Quantité', style: texte(14.5, w: FontWeight.w600))),
+            IconButton(onPressed: qte > 1 ? () => setState(() => qte--) : null, icon: const Icon(Icons.remove_circle_outline)),
+            Text('$qte', style: titre(18)),
+            IconButton(onPressed: qte < 99 ? () => setState(() => qte++) : null, icon: const Icon(Icons.add_circle_outline)),
+          ]),
+        ),
+        if (erreur != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(erreur!, style: texte(13, c: const Color(0xFFC62828), w: FontWeight.w700))),
+      ]),
+      bottomNavigationBar: Container(
+        margin: EdgeInsets.fromLTRB(16, 8, 16, 12 + MediaQuery.of(context).padding.bottom),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Expanded(child: Text.rich(TextSpan(children: [TextSpan(text: eurosDe(unite * qte / 100), style: titre(20)), TextSpan(text: ' TTC', style: texte(12, c: kG))]))),
+          GestureDetector(
+            onTap: occupe ? null : _ajouter,
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(12)),
+              child: occupe
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : Text('Ajouter au panier', style: texte(14, c: Colors.white, w: FontWeight.w800)),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}

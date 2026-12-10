@@ -10,7 +10,7 @@ const kT = Color(0xFFE3E8DF);
 const kD = Color(0xFFF1FFE5);
 
 TextStyle titre(double s, {Color c = kN}) =>
-    GoogleFonts.montserrat(fontSize: s, fontWeight: FontWeight.w800, color: c, height: 1.15);
+    GoogleFonts.outfit(fontSize: s, fontWeight: FontWeight.w700, color: c, height: 1.15);
 TextStyle texte(double s, {Color c = kN, FontWeight w = FontWeight.w400}) =>
     GoogleFonts.inter(fontSize: s, fontWeight: w, color: c, height: 1.35);
 
@@ -235,3 +235,24 @@ class _Logo extends StatelessWidget {
 }
 
 Widget _svg(String a, {double? h}) => SvgPicture.asset(a, height: h, fit: BoxFit.contain);
+
+/// Logo complet « Atelier Mika » (blanc et vert) pour les bandeaux noirs : jamais le « M. » seul (réservé à l'icône de l'appli)
+class LogoBlanc extends StatelessWidget {
+  final double h;
+  const LogoBlanc({super.key, this.h = 24});
+  @override
+  Widget build(BuildContext context) => SizedBox(height: h, child: _svg('assets/logo/logo-complet-blanc-vert.svg'));
+}
+
+/// Titre de section de la charte 2027 : petit trait vert penché devant
+class TitreSection extends StatelessWidget {
+  final String t;
+  final double s;
+  const TitreSection(this.t, {super.key, this.s = 20});
+  @override
+  Widget build(BuildContext context) => Row(children: [
+        Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 6, height: s + 2, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
+        const SizedBox(width: 10),
+        Expanded(child: Text(t, style: titre(s))),
+      ]);
+}

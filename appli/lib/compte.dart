@@ -4,10 +4,9 @@ import 'api.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'commun.dart';
-import 'factures.dart';
+import 'documents.dart';
 import 'compte_ecrans.dart';
 import 'connexion.dart';
-import 'infos.dart';
 
 class Compte extends StatefulWidget {
   const Compte({super.key});
@@ -20,41 +19,47 @@ class _CompteState extends State<Compte> {
   void initState() {
     super.initState();
     etat.charger();
+    Compteurs.i.charger();
   }
-
-  Widget _rond(bool plein) => Container(
-      width: 30,
-      height: 30,
-      decoration: BoxDecoration(color: plein ? kV : null, shape: BoxShape.circle, border: Border.all(color: plein ? kV : const Color(0xFF4A514A), width: 2)));
-
-  Widget _ligne(String t, String s, VoidCallback? onTap) => Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-            decoration: BoxDecoration(border: Border.all(color: kT, width: 1.5), borderRadius: BorderRadius.circular(18)),
-            child: Row(children: [
-              Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t, style: titre(16)),
-                const SizedBox(height: 3),
-                Text(s, style: texte(13, c: kG)),
-              ])),
-              if (onTap != null) const Icon(Icons.chevron_right, color: kG, size: 20),
-            ]),
-          ),
-        ),
-      );
 
   Widget _rangee(String t, VoidCallback onTap, {bool bas = false}) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(border: bas ? const Border(bottom: BorderSide(color: Color(0xFFDFE4DB))) : null),
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(t, style: texte(14, w: FontWeight.w600)), Text('›', style: texte(14, w: FontWeight.w600))]),
+          padding: const EdgeInsets.fromLTRB(16, 17, 14, 17),
+          decoration: BoxDecoration(border: bas ? const Border(bottom: BorderSide(color: kT, width: 1.5)) : null),
+          child: Row(children: [Expanded(child: Text(t, style: texte(15.5, w: FontWeight.w500))), const Icon(Icons.chevron_right, color: kN)]),
         ),
+      );
+
+  Widget _doc(IconData i, String t, String s, int n, VoidCallback onTap) => GestureDetector(
+        onTap: onTap,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Container(
+            height: 112,
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(12, 14, 8, 12),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(i, size: 26, color: kN),
+              const Spacer(),
+              Text(t, style: titre(16)),
+              Text(s, style: texte(12.5, c: kG), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+          if (n > 0)
+            Positioned(
+              right: -6,
+              top: -8,
+              child: Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(color: kV, shape: BoxShape.circle),
+                child: Text('$n', style: titre(13)),
+              ),
+            ),
+        ]),
       );
 
   Future<void> _deconnexion() async {
@@ -118,92 +123,97 @@ class _CompteState extends State<Compte> {
                   espace(12),
                   SizedBox(width: 240, child: BoutonContour('Donner mon avis', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EnqueteEcran())), noir: true)),
                 ],
-                espace(12),
-                const BlocInfos(),
               ]),
             ));
           }
           final cli = p['numero'] is num ? 'CLI-${(p['numero'] as num).toInt().toString().padLeft(4, '0')}' : '';
           final achats = etat.achats;
-          final barre = (achats / 200).clamp(0.0, 1.0).toDouble();
-          return Column(children: [
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.fromLTRB(18, 16 + MediaQuery.of(context).padding.top, 18, 16),
-              decoration: const BoxDecoration(color: kN, border: Border(bottom: BorderSide(color: kV, width: 5))),
-              child: Row(children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), border: Border.all(color: Colors.white, width: 2)),
-                  child: Text.rich(TextSpan(children: [TextSpan(text: 'M', style: titre(20, c: Colors.white)), TextSpan(text: '.', style: titre(20, c: kV))])),
-                ),
-                const SizedBox(width: 12),
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Mon compte', style: titre(18, c: Colors.white)),
-                  if (cli.isNotEmpty) Text('Numéro client $cli', style: texte(12, c: const Color(0xFFC9D2C4), w: FontWeight.w500)),
+          final prenom = '${p['prenom'] ?? ''}'.trim().isNotEmpty ? '${p['prenom']}'.trim() : '${p['nom'] ?? ''}'.trim().split(' ').first;
+          const paliers = [(50.0, 2), (100.0, 5), (200.0, 10)];
+          final prochain = paliers.where((x) => achats < x.$1).firstOrNull;
+          return ListenableBuilder(
+            listenable: Compteurs.i,
+            builder: (_, __) => ListView(padding: EdgeInsets.fromLTRB(18, 20 + MediaQuery.of(context).padding.top, 18, 100), children: [
+              TitreSection(prenom.isEmpty ? 'Bonjour' : 'Bonjour $prenom', s: 28),
+              espace(16),
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(18)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    Text('Carte de fidélité', style: titre(18, c: kV)),
+                    Text(cli, style: texte(12, c: const Color(0xFFC9D2C4), w: FontWeight.w600)),
+                  ]),
+                  const SizedBox(height: 8),
+                  Text.rich(TextSpan(children: [
+                    TextSpan(text: euros((achats * 100).round()), style: titre(30, c: Colors.white)),
+                    TextSpan(text: '  d’achats sur 200 €', style: texte(13, c: const Color(0xFFC9D2C4))),
+                  ])),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    for (final (k, x) in paliers.indexed) ...[
+                      if (k > 0) const SizedBox(width: 6),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(99),
+                            child: LinearProgressIndicator(
+                                value: ((achats - (k == 0 ? 0 : paliers[k - 1].$1)) / (x.$1 - (k == 0 ? 0 : paliers[k - 1].$1))).clamp(0.0, 1.0).toDouble(),
+                                minHeight: 6,
+                                backgroundColor: const Color(0xFF3A403A),
+                                valueColor: const AlwaysStoppedAnimation(kV)),
+                          ),
+                          const SizedBox(height: 6),
+                          Text('${x.$1.toInt()} € → ${x.$2} €',
+                              style: texte(12, c: achats >= x.$1 ? kV : (prochain == x ? Colors.white : const Color(0xFF9AA396)), w: FontWeight.w700)),
+                        ]),
+                      ),
+                    ],
+                  ]),
+                  if (prochain != null) ...[
+                    const SizedBox(height: 10),
+                    Text.rich(TextSpan(style: texte(13.5, c: Colors.white), children: [
+                      const TextSpan(text: 'Plus que '),
+                      TextSpan(text: euros(((prochain.$1 - achats) * 100).round()), style: texte(13.5, c: kV, w: FontWeight.w800)),
+                      TextSpan(text: ' pour gagner ${prochain.$2} €'),
+                    ])),
+                  ],
                 ]),
-              ]),
-            ),
-            Expanded(
-              child: ListView(padding: const EdgeInsets.all(16), children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-              decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(18)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                  Text('Carte de fidélité', style: titre(17, c: kV)),
-                  Text(cli, style: texte(12, c: const Color(0xFFC9D2C4), w: FontWeight.w600)),
+              ),
+              espace(14),
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
+                child: Row(children: [
+                  Expanded(child: Text('MA CAGNOTTE D’IMPRESSION', style: texte(12.5, w: FontWeight.w800).copyWith(letterSpacing: 1.2))),
+                  Text(euros(etat.credit), style: titre(20, c: const Color(0xFF2F7A06))),
                 ]),
-                const SizedBox(height: 6),
-                Text.rich(TextSpan(children: [
-                  TextSpan(text: euros((achats * 100).round()), style: titre(26, c: Colors.white)),
-                  TextSpan(text: ' d’achats', style: texte(13, c: const Color(0xFFC9D2C4), w: FontWeight.w600)),
-                ])),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: LinearProgressIndicator(value: barre, minHeight: 10, backgroundColor: const Color(0xFF2A3027), valueColor: const AlwaysStoppedAnimation(kV)),
-                ),
-                const SizedBox(height: 8),
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  for (final t in const ['50 € → 2 €', '100 € → 5 €', '200 € → 10 €']) Text(t, style: texte(11.5, c: const Color(0xFFC9D2C4), w: FontWeight.w600)),
+              ),
+              espace(24),
+              const TitreSection('Mes documents', s: 22),
+              espace(14),
+              Row(children: [
+                Expanded(child: _doc(Icons.description_outlined, 'Devis', Compteurs.i.devis > 0 ? '${Compteurs.i.devis} à valider' : 'Historique', Compteurs.i.devis, () => ouvrirMesDevis(context))),
+                const SizedBox(width: 10),
+                Expanded(child: _doc(Icons.image_outlined, 'BAT', Compteurs.i.bats > 0 ? '${Compteurs.i.bats} à valider' : 'Historique', Compteurs.i.bats, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesBat())).then((_) => Compteurs.i.charger()))),
+                const SizedBox(width: 10),
+                Expanded(child: _doc(Icons.receipt_long_outlined, 'Factures', 'PDF', 0, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesFactures())))),
+              ]),
+              espace(18),
+              Container(
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
+                child: Column(children: [
+                  _rangee('Mes commandes', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommandesEcran())), bas: true),
+                  _rangee('Mes informations', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfosEcran())).then((_) => setState(() {})), bas: enqueteOuverte()),
+                  if (enqueteOuverte()) _rangee('Donner mon avis', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EnqueteEcran()))),
                 ]),
-              ]),
-            ),
-            espace(12),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kN, width: 2)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('MA CAGNOTTE D’IMPRESSION', style: texte(12, c: kG, w: FontWeight.w700).copyWith(letterSpacing: 1.2)),
-                const SizedBox(height: 4),
-                Text(euros(etat.credit), style: titre(26)),
-                const SizedBox(height: 2),
-                Text('Déduit automatiquement de votre prochaine commande.', style: texte(12.5, c: kG)),
-              ]),
-            ),
-            espace(12),
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kN, width: 2)),
-              child: Column(children: [
-                _rangee('Mes devis', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesDocuments())), bas: true),
-                _rangee('Mes factures', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesDocuments())), bas: true),
-                _rangee('Mes commandes', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommandesEcran()))),
-              ]),
-            ),
-            _ligne('Mes informations', '${p['email'] ?? ''} · modifier', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfosEcran())).then((_) => setState(() {}))),
-            if (enqueteOuverte()) _ligne('Donner mon avis', 'Enquête de satisfaction pour les testeurs', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EnqueteEcran()))),
-            const BlocInfos(),
-            espace(8),
-            _ligne('Me déconnecter', 'Revenir à l’écran de connexion', _deconnexion),
-            _ligne('Supprimer mon compte', 'Efface votre compte et vos données (définitif)', _supprimerCompte),
-              ]),
-            ),
-          ]);
+              ),
+              espace(26),
+              GestureDetector(onTap: _deconnexion, child: Text('Me déconnecter', style: titre(17))),
+              espace(22),
+              GestureDetector(onTap: _supprimerCompte, child: Text('Supprimer mon compte', style: texte(15, c: const Color(0xFFC62828), w: FontWeight.w600))),
+            ]),
+          );
         },
       );
 }

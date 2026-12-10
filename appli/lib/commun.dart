@@ -210,28 +210,24 @@ String jolieDate(String s) {
 }
 
 
-/// En-tête des maquettes 2027 : « M. », titre et sous-titre, trait vert dessous
+/// En-tête des maquettes 2027 : flèche retour, logo complet « Atelier Mika », séparateur gris, titre et sous-titre, trait vert dessous
 class EnteteM extends StatelessWidget {
   final String titreTxt, sous;
-  const EnteteM(this.titreTxt, this.sous, {super.key});
+  final bool retour;
+  const EnteteM(this.titreTxt, this.sous, {super.key, this.retour = true});
   @override
   Widget build(BuildContext context) => Container(
         width: double.infinity,
-        padding: EdgeInsets.fromLTRB(18, 16 + MediaQuery.of(context).padding.top, 18, 16),
+        padding: EdgeInsets.fromLTRB(retour ? 4 : 18, 10 + MediaQuery.of(context).padding.top, 18, 12),
         decoration: const BoxDecoration(color: kN, border: Border(bottom: BorderSide(color: kV, width: 5))),
         child: Row(children: [
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), border: Border.all(color: Colors.white, width: 2)),
-            child: Text.rich(TextSpan(children: [TextSpan(text: 'M', style: titre(20, c: Colors.white)), TextSpan(text: '.', style: titre(20, c: kV))])),
-          ),
-          const SizedBox(width: 12),
+          if (retour && Navigator.of(context).canPop()) IconButton(onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.arrow_back, color: Colors.white)),
+          const LogoBlanc(h: 24),
+          Container(width: 1, height: 30, margin: const EdgeInsets.symmetric(horizontal: 12), color: const Color(0xFF4A514A)),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(titreTxt, style: titre(18, c: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
-              Text(sous, style: texte(12, c: const Color(0xFFC9D2C4), w: FontWeight.w500)),
+              if (sous.isNotEmpty) Text(sous, style: texte(12, c: const Color(0xFFC9D2C4), w: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
             ]),
           ),
         ]),
