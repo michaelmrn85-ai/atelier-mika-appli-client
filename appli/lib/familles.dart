@@ -77,6 +77,7 @@ class Familles extends ChangeNotifier {
       }
       ecrans = n;
     }
+    await Tarifs.chargerBache();
     final p = await Api.get('/api/produits-v2');
     if (p.ok && p.m['produits'] is List) {
       produits = [for (final x in p.m['produits'] as List) if (x is Map && x['actifAppli'] != false) x];
@@ -93,8 +94,25 @@ class Familles extends ChangeNotifier {
     if (t.isEmpty && (k == 'creation' || k == 'saison')) {
       t = [for (final p in produits.where((p) => p['famille'] == (k == 'saison' ? 'ephemere' : 'creation') && p['ttc'] is num)) Tuile('${p['nom']}', '${p['description'] ?? ''}', '', ref: '${p['ref']}')];
     }
-    // un produit de la Gestion supprimé ou désactivé disparaît
-    return t.where((x) => x.ref.isEmpty || x.lien.isNotEmpty || produit(x.ref) != null).toList();
+    // un produit qui n'est pas (ou plus) dans la Gestion, ou désactivé pour l'appli, n'apparaît pas
+    return t.where((x) => x.ref.isNotEmpty && x.lien.isEmpty ? produit(x.ref) != null : dansGestion(x.lien)).toList();
+  }
+
+  /// Le produit d'un lien existe-t-il dans la Gestion (actif pour l'appli) ? Sans réponse du serveur, on ne cache rien.
+  bool dansGestion(String l) {
+    if (produits.isEmpty || l.isEmpty || l.startsWith('famille.html')) return true;
+    bool fam(String f) => produits.any((p) => p['famille'] == f);
+    bool sup(String mot) => Tarifs.supportsGestion.any((g) => '${g['produit']}'.toLowerCase().contains(mot));
+    if (l.startsWith('imprimer.html')) {
+      if (l.contains('t=photo')) return fam('photo');
+      if (l.contains('t=plan') || l.contains('t=affiche')) return fam('traceur');
+      return fam('impression');
+    }
+    if (l.startsWith('replie.html')) return fam(l.contains('t=livret') ? 'livret' : l.contains('t=depliant') ? 'depliant' : 'catalogue');
+    if (l.startsWith('commander.html')) return sup(l.contains('p=cv') ? 'carte' : l.contains('p=set') ? 'set' : 'flyer');
+    if (l.startsWith('bache.html')) return fam('bache');
+    if (l.startsWith('livre-photo.html')) return fam('livre');
+    return true;
   }
 
   String nomFamille(String k) => k == 'saison' ? (ecrans['saison']?.titre ?? 'Saison') : (ecrans[k]?.titre ?? '');
