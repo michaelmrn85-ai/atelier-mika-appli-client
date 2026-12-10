@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'commun.dart';
@@ -58,6 +57,7 @@ class _PaiementState extends State<Paiement> {
       );
 
   Future<void> _commander() async {
+    if (occupe) return;
     final mail = email.text.trim();
     if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(mail)) return setState(() => erreur = 'Votre e-mail est obligatoire : vous y recevez la confirmation et le BAT.');
     if (tel.text.replaceAll(RegExp(r'\D'), '').length < 9) return setState(() => erreur = 'Votre numéro de téléphone est obligatoire.');
@@ -81,6 +81,42 @@ class _PaiementState extends State<Paiement> {
       return;
     }
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const Confirmation()));
+  }
+
+  Widget _boutonCommande() {
+    final carte = etat.moyen == 'en_ligne' && etat.total > 0;
+    final acompte = carte && !etat.paiementTotal ? etat.acompteEst?.acompte : null;
+    final libelle = switch ((occupe, carte, acompte)) {
+      (true, _, _) => 'Validation de la commande…',
+      (false, true, final montant?) => 'Payer l’acompte de ${euros(montant)}',
+      (false, true, null) => 'Payer ${euros(etat.total)} par carte',
+      _ => 'Confirmer ma commande',
+    };
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          onPressed: occupe ? null : _commander,
+          style: FilledButton.styleFrom(
+            backgroundColor: kV,
+            foregroundColor: kN,
+            minimumSize: const Size(0, 52),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          icon: occupe
+              ? const SizedBox(
+                  width: 18, height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: kG),
+                )
+              : Icon(carte ? Icons.lock_outline : Icons.check),
+          label: Text(libelle, textAlign: TextAlign.center, style: titre(15, c: occupe ? kG : kN)),
+        ),
+      ),
+      if (carte && !occupe) ...[
+        const SizedBox(height: 4),
+        Text('Paiement sécurisé par Monetico', style: texte(11.5, c: kG)),
+      ],
+    ]);
   }
 
   @override
@@ -213,7 +249,7 @@ class _PaiementState extends State<Paiement> {
             ],
             if (erreur != null) ...[espace(12), Text(erreur!, style: texte(13.5, c: const Color(0xFFB3261E), w: FontWeight.w700))],
           ]),
-          bottomNavigationBar: BarreBouton(occupe ? const SizedBox(height: 54, child: Center(child: CircularProgressIndicator(color: kN))) : BoutonVert(etat.moyen == 'en_ligne' ? 'Commander et payer · ${euros(etat.acompteEst != null && !etat.paiementTotal ? etat.acompteEst!.acompte : etat.total)}' : 'Valider ma commande · ${euros(etat.total)}', _commander)),
+          bottomNavigationBar: BarreBouton(_boutonCommande()),
         ),
       );
 }

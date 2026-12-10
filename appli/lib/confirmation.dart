@@ -223,6 +223,46 @@ class Confirmation extends StatelessWidget {
         ]),
       );
 
+  Widget _montant(String label, int centimes, {bool principal = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(children: [
+        Expanded(child: Text(label, style: texte(14, c: const Color(0xFFD8E1D2)))),
+        Flexible(child: Text(euros(centimes), textAlign: TextAlign.right,
+          style: titre(principal ? 25 : 16, c: principal ? kV : Colors.white))),
+      ]),
+    );
+  }
+
+  Widget _resume(Commande c) {
+    final attente = etat.attentePaiement;
+    final regle = attente && etat.paye ? c.payerEnLigne.clamp(0, c.total) : 0;
+    final reste = c.total - regle;
+    final (mode, icone) = switch (c.mode) {
+      'atelier' => ('Retrait à l’atelier', Icons.storefront_outlined),
+      'livraison' => ('Livraison locale', Icons.local_shipping_outlined),
+      _ => ('Mondial Relay', Icons.inventory_2_outlined),
+    };
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(20)),
+      child: Column(children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icone, color: kV, size: 23),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(mode, style: titre(15, c: Colors.white)),
+            if (c.creneau.isNotEmpty) Text(c.creneau, style: texte(13, c: const Color(0xFFD8E1D2))),
+          ])),
+        ]),
+        const Divider(color: Color(0xFF2A2F2A), height: 22),
+        _montant('Total TTC', c.total, principal: true),
+        if (regle > 0) _montant(reste == 0 ? 'Payé en ligne' : 'Acompte payé en ligne', regle),
+        if (reste > 0 && (!attente || etat.paye)) _montant('Reste à régler', reste),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = etat.commande!;
@@ -249,28 +289,20 @@ class Confirmation extends StatelessWidget {
                   style: texte(14.5, c: kG)),
             ]),
             espace(18),
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(20)),
-              child: Column(children: [
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  Text(c.mode == 'atelier' ? 'Retrait à l’atelier' : c.mode == 'livraison' ? 'Livraison' : 'Mondial Relay', style: texte(14, c: const Color(0xFFAAB3A6))),
-                  Flexible(child: Text(c.creneau, textAlign: TextAlign.right, style: texte(14, c: Colors.white))),
-                ]),
-                const Divider(color: Color(0xFF2A2F2A)),
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                  Text(c.aPayer ? 'Total TTC à payer' : 'Total TTC', style: texte(14, c: const Color(0xFFAAB3A6))),
-                  Text(euros(c.total), style: titre(26, c: kV)),
-                ]),
-              ]),
+            ListenableBuilder(
+              listenable: etat,
+              builder: (_, __) => _resume(c),
             ),
-            const PaiementEnAttente(),
+            if (etat.attentePaiement && !etat.paye) const PaiementEnAttente(),
             espace(18),
             const Titre('Et maintenant ?'),
             espace(14),
             _etape('Commande reçue', 'Nous avons bien reçu votre commande et votre fichier.', true),
             _etape('Fichier vérifié, puis BAT à valider', 'Vous vérifiez le texte, les couleurs et le format avant l’impression.', false),
-            _etape('Prête à retirer', 'Vous recevez un e-mail avec votre code de retrait.', false),
+            if (c.mode == 'atelier')
+              _etape('Prête à retirer', 'Vous recevez un e-mail avec votre code de retrait.', false)
+            else
+              _etape('Livraison', 'Vous serez informé lorsque votre commande sera prête pour la livraison.', false),
           ]);
         },
       ),
