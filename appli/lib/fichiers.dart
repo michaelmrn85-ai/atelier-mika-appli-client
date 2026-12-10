@@ -8,10 +8,11 @@ import 'etat.dart';
 import 'api.dart';
 import 'commun.dart';
 import 'ajuster.dart';
+import 'apercu_fichier.dart';
 import 'panier.dart';
 
 /// Écran « Mes fichiers » commun à tous les produits (maquettes I2 à I5) :
-/// le client dépose un ou plusieurs fichiers ; chaque fichier est une carte en menu déroulant avec ses options,
+/// le client dépose un ou plusieurs fichiers, puis ouvre leurs options et leur aperçu,
 /// que le client valide un par un. Quand tout est validé, chaque fichier devient une ligne du panier.
 class Fic {
   String chemin, nom;
@@ -747,6 +748,7 @@ class _MesFichiersState extends State<MesFichiers> {
       fics.addAll(nouveaux);
       nouveaux.first.ouvert = true;
     });
+    _revenirAuxOptions();
     for (final fic in nouveaux.where((f) => f.analyseCouleurEnCours)) {
       if (!mounted) return;
       if (!fics.contains(fic)) continue;
@@ -782,19 +784,81 @@ class _MesFichiersState extends State<MesFichiers> {
     return r ?? false;
   }
 
-  void _ouvrir(Fic f) => setState(() {
-        final v = !f.ouvert;
-        for (final x in fics) {
-          x.ouvert = false;
-        }
-        f.ouvert = v;
-      });
+  final _options = ScrollController();
+
+  @override
+  void dispose() {
+    _options.dispose();
+    super.dispose();
+  }
+
+  void _revenirAuxOptions() {
+    if (_options.hasClients) _options.jumpTo(0);
+  }
+
+  void _ouvrir(Fic f) {
+    setState(() {
+      for (final x in fics) {
+        x.ouvert = identical(x, f);
+      }
+    });
+    _revenirAuxOptions();
+  }
+
+  void _retirer(Fic f) {
+    setState(() => fics.remove(f));
+    if (fics.isNotEmpty) _ouvrir(_fichierCourant!);
+  }
+
+  Fic? get _fichierCourant =>
+      fics.where((f) => f.ouvert).firstOrNull ??
+      fics.where((f) => !f.ok).firstOrNull ??
+      fics.firstOrNull;
+
+  Future<void> _choisirFichierActif() async {
+    final choisi = await showModalBottomSheet<Fic>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => FractionallySizedBox(
+        heightFactor: .65,
+        child: Column(children: [
+          Text('Fichiers à configurer', style: titre(17)),
+          const SizedBox(height: 8),
+          Expanded(
+            child: ListView.builder(
+              itemCount: fics.length,
+              itemBuilder: (context, index) {
+                final f = fics[index];
+                return ListTile(
+                  leading: Icon(f.ok ? Icons.check_circle_outline : Icons.description_outlined),
+                  title: Text(f.nom, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  trailing: _pastille(f),
+                  selected: identical(f, _fichierCourant),
+                  onTap: () => Navigator.pop(context, f),
+                );
+              },
+            ),
+          ),
+        ]),
+      ),
+    );
+    if (mounted && choisi != null && fics.contains(choisi)) _ouvrir(choisi);
+  }
+
+  void _erreurValidation(Fic f, String message) {
+    setState(() => f.erreur = message);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
 
   Future<void> _valider(Fic f) async {
     if (!_prixConfirme(f)) {
       final erreur = _srv[_cle(f)]?.erreur;
       _demanderPrix(f, actualiser: true);
-      setState(() => f.erreur = erreur ?? 'Calcul du tarif en cours.');
+      _erreurValidation(f, erreur ?? 'Calcul du tarif en cours.');
       return;
     }
     final produit = p;
@@ -807,35 +871,35 @@ class _MesFichiersState extends State<MesFichiers> {
         try {
           if (await compterPages(verso.path!) != 1) throw StateError('Verso multipage');
         } catch (_) {
-          if (mounted) setState(() => f.erreur = 'Choisissez un verso lisible d’une seule page.');
+          if (mounted) _erreurValidation(f, 'Choisissez un verso lisible d’une seule page.');
           return;
         }
         if (!mounted) return;
         f.c['verso'] = verso.path;
         f.c['nomVerso'] = verso.name;
       } else if (f.pages > (rv ? 2 : 1)) {
-        setState(() => f.erreur = rv ? 'Choisissez un fichier d’une ou deux pages.' : 'Le recto doit contenir une seule page.');
+        _erreurValidation(f, rv ? 'Choisissez un fichier d’une ou deux pages.' : 'Le recto doit contenir une seule page.');
         return;
       }
     }
     if (_peutAjuster(f) && !f.ajuste) {
-      setState(() => f.erreur = 'Ajustez votre fichier avant de le valider.');
+      _erreurValidation(f, 'Ajustez votre fichier avant de le valider.');
       return;
     }
     _validerOk(f);
   }
 
-  void _validerOk(Fic f) => setState(() {
-        f.ok = true;
-        f.ouvert = false;
-        f.erreur = null;
-        for (final x in fics) {
-          if (!x.ok) {
-            x.ouvert = true;
-            break;
-          }
-        }
-      });
+  void _validerOk(Fic f) {
+    setState(() {
+      f.ok = true;
+      f.erreur = null;
+      final suivant = fics.where((x) => !x.ok).firstOrNull;
+      for (final x in fics) {
+        x.ouvert = identical(x, suivant ?? f);
+      }
+    });
+    _revenirAuxOptions();
+  }
 
   Future<void> _ajouter() async {
     if (fics.any((f) => !_prixConfirme(f))) {
@@ -920,6 +984,16 @@ class _MesFichiersState extends State<MesFichiers> {
         ),
       );
 
+  Widget _boutonApercu(String chemin, String nom, String libelle) =>
+      TextButton.icon(
+        style: TextButton.styleFrom(foregroundColor: kN),
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => ApercuFichier(chemin: chemin, nom: nom),
+        )),
+        icon: const Icon(Icons.visibility_outlined, size: 19),
+        label: Text(libelle),
+      );
+
   Widget _carte(Fic f) {
     void maj() {
       setState(() {
@@ -933,38 +1007,32 @@ class _MesFichiersState extends State<MesFichiers> {
         });
       _demanderPrix(f);
     }
-    final lesNotes = f.ouvert ? p.notes(f.c) : const <(String, String)>[];
+    final lesNotes = p.notes(f.c);
     final carte = Container(
-      margin: EdgeInsets.only(bottom: lesNotes.isEmpty ? 12 : 12),
-      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: f.ouvert ? kN : kT, width: f.ouvert ? 2 : 1.5), borderRadius: BorderRadius.circular(18)),
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(18)),
       child: Column(children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => _ouvrir(f),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(14, f.ouvert ? 12 : 11, 14, f.ouvert ? 6 : 11),
-            child: Row(children: [
-              Container(width: 40, height: 40, decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(12)), child: Icon(f.ok ? Icons.check : Icons.description_outlined, size: 22)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (f.ouvert) Text('Options du fichier', style: titre(15)),
-                  if (!f.ouvert) Text(f.nom, style: titre(14.5), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  if (f.ouvert) Text('${f.nom} · ${pl(f.pages, 'page')}', style: texte(12.5, c: kG), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  if (!f.ouvert) Text(f.ok ? '${p.resume(f.c, f.pages)} · ${_prixTexte(f)}' : '${pl(f.pages, 'page')} · à configurer', style: texte(12.5, c: kG), maxLines: 1, overflow: TextOverflow.ellipsis),
-                ]),
-              ),
-              const SizedBox(width: 8),
-              _pastille(f),
-              Icon(f.ouvert ? Icons.expand_less : Icons.expand_more, size: 22),
-            ]),
-          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+          child: Row(children: [
+            const Icon(Icons.description_outlined, size: 22),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Options du fichier', style: titre(15)),
+              Text('${f.nom} · ${pl(f.pages, 'page')}', style: texte(12.5, c: kG), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ])),
+            const SizedBox(width: 8),
+            _pastille(f),
+          ]),
         ),
-        if (f.ouvert)
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (f.c['nomVerso'] != null) Text('Verso : ${f.c['nomVerso']}', style: texte(13, c: kG)),
+              Wrap(spacing: 8, children: [
+                _boutonApercu(f.chemin, f.nom, 'Aperçu'),
+                if (f.c['verso'] case final String verso)
+                  _boutonApercu(verso, f.c['nomVerso']?.toString() ?? 'Verso', 'Aperçu du verso'),
+              ]),
               if (p is ProdImpression && !(p as ProdImpression).grand && f.origine.toLowerCase().endsWith('.pdf')) ...[
                 Text(f.c['couleursDetectees'] is List
                     ? 'Analyse indicative : ${(f.c['couleursDetectees'] as List).length} page(s) couleur · ${f.pages - (f.c['couleursDetectees'] as List).length} page(s) N&B'
@@ -977,19 +1045,9 @@ class _MesFichiersState extends State<MesFichiers> {
               const SizedBox(height: 11),
               if (_peutAjuster(f)) ...[_boutonAjuster(f), const SizedBox(height: 11)],
               if (f.erreur != null) ...[Text(f.erreur!, style: texte(13, c: const Color(0xFFB3261E), w: FontWeight.w700)), const SizedBox(height: 11)],
-              GestureDetector(
-                onTap: () => _valider(f),
-                child: Container(
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(12)),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [const Icon(Icons.check, size: 18), const SizedBox(width: 8), Text('Valider ce fichier', style: titre(14.5))]),
-                ),
-              ),
-              const SizedBox(height: 10),
               Center(
                 child: GestureDetector(
-                  onTap: () => setState(() => fics.remove(f)),
+                  onTap: () => _retirer(f),
                   child: Text('Retirer ce fichier', style: texte(13, w: FontWeight.w700).copyWith(decoration: TextDecoration.underline)),
                 ),
               ),
@@ -1032,9 +1090,23 @@ class _MesFichiersState extends State<MesFichiers> {
     final nOk = valides.length;
     final prixConfirmes = valides.every(_prixConfirme);
     final total = valides.fold<int>(0, (a, f) => a + (_prix(f) ?? 0));
-    final premier = fics.where((x) => !x.ok).isEmpty ? null : fics.firstWhere((x) => !x.ok);
-    final String labelBouton = envoi ? 'Envoi…' : n == 0 ? 'Choisir mes fichiers' : nOk == n ? 'Ajouter au panier' : 'Valider le fichier';
-    final VoidCallback? actionBouton = envoi ? null : n == 0 ? _choisir : nOk == n ? _ajouter : (premier == null ? null : () => _valider(premier));
+    final courant = _fichierCourant;
+    final String labelBouton = envoi
+        ? 'Envoi…'
+        : courant == null
+            ? 'Choisir mes fichiers'
+            : nOk == n
+                ? 'Ajouter au panier'
+                : courant.ok ? 'Fichier suivant' : 'Valider ce fichier';
+    final VoidCallback? actionBouton = envoi
+        ? null
+        : courant == null
+            ? _choisir
+            : nOk == n
+                ? _ajouter
+                : courant.ok
+                    ? () => _ouvrir(fics.firstWhere((f) => !f.ok))
+                    : () => _valider(courant);
     return PopScope(
       canPop: !envoi && fics.isEmpty,
       onPopInvokedWithResult: (didPop, _) {
@@ -1054,8 +1126,39 @@ class _MesFichiersState extends State<MesFichiers> {
         onRetour: _retour,
         panier: false,
       ),
-      body: Column(children: [
-        Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), children: [
+      body: AbsorbPointer(
+        absorbing: envoi,
+        child: Column(children: [
+          if (n > 1)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: OutlinedButton.icon(
+                onPressed: _choisirFichierActif,
+                icon: const Icon(Icons.folder_open_outlined, size: 20),
+                label: Text('$n fichiers · ${n - nOk} à configurer'),
+              ),
+            ),
+          Expanded(child: ListView(controller: _options, padding: const EdgeInsets.fromLTRB(16, 10, 16, 16), children: [
+        if (n > 0) ...[
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            FilledButton.tonalIcon(
+              onPressed: _choisir,
+              style: FilledButton.styleFrom(backgroundColor: kD, foregroundColor: kN),
+              icon: const Icon(Icons.upload_file_outlined, size: 18),
+              label: const Text('Ajouter un fichier'),
+            ),
+            TextButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Scaffold(
+                appBar: Haut(titreTxt: 'Panier', retour: true, panier: false),
+                body: PanierEcran(apercu: true),
+              ))),
+              style: TextButton.styleFrom(foregroundColor: kN),
+              icon: const Icon(Icons.shopping_cart_outlined, size: 18),
+              label: const Text('Voir le panier'),
+            ),
+          ]),
+          const SizedBox(height: 6),
+        ],
         if (p.intro != null) ...[
           Text(p.libelle, style: titre(22)),
           const SizedBox(height: 6),
@@ -1081,20 +1184,15 @@ class _MesFichiersState extends State<MesFichiers> {
               ]),
             ),
           ),
-        for (final f in fics) _carte(f),
+        if (courant != null) _carte(courant),
       ])),
       ]),
-      bottomNavigationBar: CartePrix(
+      ),
+      bottomNavigationBar: courant == null ? null : CartePrix(
         nOk > 0 && prixConfirmes ? euros(total) : null,
         labelBouton,
         actionBouton,
-        ajouterFichier: envoi || n == 0 ? null : _choisir,
-        voirPanier: envoi || n == 0 ? null : () {
-          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Scaffold(
-            appBar: Haut(titreTxt: 'Panier', retour: true, panier: false),
-            body: PanierEcran(apercu: true),
-          )));
-        },
+        statut: '$nOk/$n validés',
       ),
       ),
     );

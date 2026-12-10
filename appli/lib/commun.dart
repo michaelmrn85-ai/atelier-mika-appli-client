@@ -210,63 +210,45 @@ String jolieDate(String s) {
 }
 
 
-/// Carte du prix des maquettes 2027 : total TTC à gauche, bouton noir à droite
+/// Action principale de la configuration, toujours visible en bas.
 class CartePrix extends StatelessWidget {
   final String? total;
-  final String label;
+  final String label, statut;
   final VoidCallback? onTap;
-  final VoidCallback? ajouterFichier, voirPanier;
-  const CartePrix(this.total, this.label, this.onTap, {super.key, this.ajouterFichier, this.voirPanier});
+  const CartePrix(this.total, this.label, this.onTap, {super.key, required this.statut});
+
   @override
-  Widget build(BuildContext context) => Container(
-        margin: EdgeInsets.fromLTRB(16, 8, 16, 12 + MediaQuery.of(context).padding.bottom),
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (ajouterFichier != null || voirPanier != null) ...[
-            Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 4, children: [
-              if (ajouterFichier != null)
-                FilledButton.tonalIcon(
-                  onPressed: ajouterFichier,
-                  style: FilledButton.styleFrom(backgroundColor: kD, foregroundColor: kN),
-                  icon: const Icon(Icons.upload_file_outlined, size: 19),
-                  label: const Text('Ajouter un fichier'),
-                ),
-              if (voirPanier != null)
-                TextButton.icon(
-                  onPressed: voirPanier,
-                  style: TextButton.styleFrom(foregroundColor: kN),
-                  icon: const Icon(Icons.shopping_cart_outlined, size: 19),
-                  label: const Text('Voir le panier'),
-                ),
-            ]),
-            const Divider(height: 12, color: kT),
-          ],
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Flexible(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('Fichiers validés', style: texte(12, c: kG)),
-              if (total != null) Text.rich(TextSpan(children: [
-                TextSpan(text: total, style: titre(20)),
-                TextSpan(text: ' TTC', style: texte(12, c: kG)),
-              ])),
-            ]),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: FilledButton(
-              onPressed: onTap,
-              style: FilledButton.styleFrom(
-                backgroundColor: kN,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(0, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  Widget build(BuildContext context) => Material(
+        color: Colors.white,
+        child: SafeArea(
+          top: false,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            decoration: const BoxDecoration(border: Border(top: BorderSide(color: kT))),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(statut, style: texte(12, c: kG)),
+                  if (total != null) Text('$total TTC', style: titre(16)),
+                ]),
               ),
-              child: Text(label, textAlign: TextAlign.center, style: titre(14, c: onTap == null ? kG : Colors.white)),
-            ),
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 2,
+                child: FilledButton(
+                  onPressed: onTap,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: kV,
+                    foregroundColor: kN,
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: Text(label, textAlign: TextAlign.center, style: titre(14, c: onTap == null ? kG : kN)),
+                ),
+              ),
+            ]),
           ),
-        ]),
-        ]),
+        ),
       );
 }
