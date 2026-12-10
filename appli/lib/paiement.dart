@@ -9,7 +9,8 @@ import 'confirmation.dart';
 /// Étape 2 : avant le paiement. La commande est créée sur le serveur (elle arrive dans la Gestion) puis le paiement en ligne sécurisé du site s'ouvre.
 class Paiement extends StatefulWidget {
   final String libelle;
-  const Paiement({super.key, required this.libelle});
+  final String? estimation;
+  const Paiement({super.key, required this.libelle, this.estimation});
   @override
   State<Paiement> createState() => _PaiementState();
 }
@@ -113,6 +114,14 @@ class _PaiementState extends State<Paiement> {
             Bloc(etat.mode == 'atelier' ? 'Retrait à l’atelier' : etat.mode == 'livraison' ? 'Livraison par l’atelier' : 'Mondial Relay',
                 Text(etat.mode == 'atelier' ? '${widget.libelle}\n3 rue de la Fragonnette, Chauché' : widget.libelle),
                 modifier: () => Navigator.of(context).pop()),
+            if (widget.estimation case final estimation?) ...[
+              espace(10),
+              Note(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.local_shipping_outlined, size: 20),
+                const SizedBox(width: 10),
+                Expanded(child: Text(estimation, style: texte(13.5))),
+              ])),
+            ],
             espace(10),
             // Client connecté : ses coordonnées viennent de son compte (il les change dans « Mon compte »), on ne les redemande pas
             if (!_coordonneesDuCompte) ...[

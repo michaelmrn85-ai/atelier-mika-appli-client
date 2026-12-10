@@ -248,20 +248,27 @@ class CartePrix extends StatelessWidget {
         margin: EdgeInsets.fromLTRB(16, 8, 16, 12 + MediaQuery.of(context).padding.bottom),
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          if (ajouterFichier != null && voirPanier != null)
-            PopupMenuButton<VoidCallback>(
-              tooltip: 'Actions sur la commande',
-              onSelected: (action) => action(),
-              itemBuilder: (_) => [
-                PopupMenuItem(value: ajouterFichier, child: const ListTile(
-                  leading: Icon(Icons.upload_file_outlined), title: Text('Ajouter un fichier'),
-                )),
-                PopupMenuItem(value: voirPanier, child: const ListTile(
-                  leading: Icon(Icons.shopping_cart_outlined), title: Text('Voir le panier'),
-                )),
-              ],
-            ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (ajouterFichier != null || voirPanier != null) ...[
+            Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 4, children: [
+              if (ajouterFichier != null)
+                FilledButton.tonalIcon(
+                  onPressed: ajouterFichier,
+                  style: FilledButton.styleFrom(backgroundColor: kD, foregroundColor: kN),
+                  icon: const Icon(Icons.upload_file_outlined, size: 19),
+                  label: const Text('Ajouter un fichier'),
+                ),
+              if (voirPanier != null)
+                TextButton.icon(
+                  onPressed: voirPanier,
+                  style: TextButton.styleFrom(foregroundColor: kN),
+                  icon: const Icon(Icons.shopping_cart_outlined, size: 19),
+                  label: const Text('Voir le panier'),
+                ),
+            ]),
+            const Divider(height: 12, color: kT),
+          ],
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Flexible(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Text('Fichiers validés', style: texte(12, c: kG)),
@@ -272,16 +279,20 @@ class CartePrix extends StatelessWidget {
             ]),
           ),
           const SizedBox(width: 8),
-          GestureDetector(
-            onTap: onTap,
-            child: Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: onTap == null ? const Color(0xFF2F342F) : kN, borderRadius: BorderRadius.circular(12)),
-              child: Text(label, style: titre(14, c: onTap == null ? const Color(0xFF8A9486) : Colors.white)),
+          Flexible(
+            child: FilledButton(
+              onPressed: onTap,
+              style: FilledButton.styleFrom(
+                backgroundColor: kN,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              child: Text(label, textAlign: TextAlign.center, style: titre(14, c: onTap == null ? kG : Colors.white)),
             ),
           ),
+        ]),
         ]),
       );
 }

@@ -5,6 +5,7 @@ import 'api.dart';
 import 'commun.dart';
 import 'paiement.dart';
 import 'horaires.dart';
+import 'delais_commande.dart';
 
 /// Étape 1 : retrait à l'atelier (créneaux réels du serveur), livraison par l'atelier ou Mondial Relay (adresse obligatoire)
 class Livraison extends StatefulWidget {
@@ -37,34 +38,11 @@ class _LivraisonState extends State<Livraison> {
   }
 
   Future<void> _lireDelais() async {
-    var fabrication = 0;
-    var fabricationMinutes = 0;
-    for (final ligne in etat.lignes) {
-      final texte = ligne.delaiProduction;
-      if (texte == 'sous 1 h à l’atelier') {
-        if (fabricationMinutes < 60) fabricationMinutes = 60;
-        continue;
-      }
-      final minutes = RegExp(r'^sous (\d+) min à l’atelier$').firstMatch(texte);
-      if (minutes != null) {
-        final duree = int.parse(minutes.group(1)!);
-        if (duree > fabricationMinutes) fabricationMinutes = duree;
-        continue;
-      }
-      final match = RegExp(r'^(\d+) jours ouvrés$').firstMatch(ligne.delaiProduction);
-      if (match == null) continue;
-      final jours = int.parse(match.group(1)!);
-      if (jours > fabrication) fabrication = jours;
-    }
-    if (etat.lignes.isEmpty) return;
-    final r = await Api.get('/api/appli/delais-livraison?fabrication=$fabrication&fabricationMinutes=$fabricationMinutes');
-    if (mounted && r.ok) setState(() => _delais = Map<String, dynamic>.from(r.m));
+    final delais = await chargerDelaisCommande(etat.lignes);
+    if (mounted) setState(() => _delais = delais);
   }
 
-  String _estimation(String mode, String defaut) {
-    final valeur = _delais[mode];
-    return valeur is Map && valeur['texte'] is String ? valeur['texte'] as String : defaut;
-  }
+  String _estimation(String mode, String defaut) => texteEstimation(_delais, mode) ?? defaut;
 
   String get _retraitEstime => _estimation('retrait', 'Date de disponibilité à confirmer par l’atelier');
   String get _atelierEstime => _estimation('atelier', 'Date de livraison à confirmer');
@@ -325,7 +303,11 @@ class _LivraisonState extends State<Livraison> {
       if (mobile.text.trim().isNotEmpty) etat.mobile = mobile.text.trim();
       lib = etat.mode == 'livraison' ? 'Livraison par l’atelier · ${adresse.text.trim()}' : 'Mondial Relay · ${etat.mondialMode} · ${adresse.text.trim()}';
     }
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => Paiement(libelle: lib)));
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => Paiement(libelle: lib, estimation: switch (etat.mode) {
+      'atelier' => null,
+      'livraison' => _atelierEstime,
+      _ => _mondialEstime,
+    })));
   }
 
   @override

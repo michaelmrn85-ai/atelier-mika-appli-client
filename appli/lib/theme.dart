@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'etat.dart';
@@ -89,10 +90,10 @@ class Champ extends StatelessWidget {
       ]);
 }
 
-/// Habillage de Noël : du 1er décembre au 6 janvier (disparaît tout seul ensuite)
-bool noel() {
-  final n = DateTime.now();
-  return n.month == 12 || (n.month == 1 && n.day <= 6);
+/// Habillage du 1er au 25 décembre inclus.
+bool noel([DateTime? date]) {
+  final jour = date ?? DateTime.now();
+  return jour.month == 12 && jour.day < 26;
 }
 
 const kRouge = Color(0xFFD8262C);
@@ -107,23 +108,37 @@ class _DecoHaut extends CustomPainter {
       ..color = const Color(0xFF4A4F4A)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.4;
-    final cols = [kRouge, kV, const Color(0xFFFFD23F)];
-    final y0 = haut + 2;
-    final chemin = Path()..moveTo(-28, y0);
-    var k = 0;
-    for (double x = -28; x < s.width + 64; x += 64) {
-      chemin.quadraticBezierTo(x + 32, y0 + 16, x + 64, y0);
-      final col = cols[k % 3];
-      c.drawCircle(Offset(x + 32, y0 + 8), 8, Paint()..color = col.withOpacity(0.22));
-      c.drawCircle(Offset(x + 32, y0 + 8), 4.2, Paint()..color = col);
-      k++;
+    if (s.width == 0) return;
+    final couleurs = [const Color(0xFFFF685D), kV, const Color(0xFFFFD488)];
+    final y0 = haut + 1;
+    final chemin = Path()..moveTo(-18, y0);
+    for (double x = -18; x < s.width; x += 74) {
+      chemin.quadraticBezierTo(x + 37, y0 + 19, x + 74, y0);
     }
     c.drawPath(chemin, fil);
-    final neige = Paint()..color = Colors.white;
-    for (var i = 0; i < 26; i++) {
-      final x = (i * 53 + 17) % s.width;
-      final y = haut + 22 + (i * 37) % (s.height - haut - 34).clamp(10, 200);
-      c.drawCircle(Offset(x, y), 1.1 + (i % 3) * 0.55, neige..color = Colors.white.withOpacity(0.55 + (i % 4) * 0.1));
+    for (var i = 0; i * 74 - 18 < s.width; i++) {
+      final centre = Offset(19.0 + i * 74, y0 + 10);
+      final couleur = couleurs[i % couleurs.length];
+      c.drawCircle(centre, 12, Paint()
+        ..shader = RadialGradient(colors: [couleur.withValues(alpha: 0.52), couleur.withValues(alpha: 0)])
+            .createShader(Rect.fromCircle(center: centre, radius: 12)));
+      c.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromCenter(center: centre.translate(0, 3), width: 7, height: 10), const Radius.circular(4)),
+        Paint()..color = couleur,
+      );
+      c.drawCircle(centre.translate(-1, 1), 1.2, Paint()..color = Colors.white);
+    }
+    final neige = Paint();
+    for (var i = 0; i < (s.width / 21).ceil(); i++) {
+      final x = (i * 43 + 17) % s.width;
+      final y = haut + 24 + i * 31 % (s.height - haut - 36).clamp(10, 200);
+      neige.color = Colors.white.withValues(alpha: i % 5 == 0 ? 0.46 : 0.24);
+      if (i % 5 == 0) {
+        c.drawLine(Offset(x - 3, y), Offset(x + 3, y), neige);
+        c.drawLine(Offset(x, y - 3), Offset(x, y + 3), neige);
+      } else {
+        c.drawCircle(Offset(x, y), 0.9 + (i % 3) * 0.35, neige);
+      }
     }
     final bord = Path()..moveTo(0, s.height);
     for (double x = 0; x <= s.width + 40; x += 40) {
@@ -180,7 +195,7 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
     final fete = noel(), haut = MediaQuery.of(context).padding.top;
     final h = (fete ? 68.0 : 60.0) + haut;
     final barre = Container(
-      color: kN,
+      color: fete ? null : kN,
       height: h,
       padding: EdgeInsets.fromLTRB(retour ? 6 : 16, haut + (fete ? 8 : 0), 16, 0),
       child: Row(children: [
@@ -195,15 +210,18 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
               child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.shopping_cart_outlined, color: Colors.white, size: 24))),
       ]),
     );
-    if (!fete) return barre;
-    return SizedBox(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: !fete ? barre : SizedBox(
       height: h,
       child: Stack(children: [
-        barre,
+        const Positioned.fill(child: ColoredBox(color: kN)),
         Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _DecoHaut(haut)))),
+        barre,
         if (titreTxt == null && !retour)
           Positioned(left: 17, top: haut, child: IgnorePointer(child: Transform.rotate(angle: -0.17, child: CustomPaint(size: const Size(40, 32), painter: _Bonnet())))),
       ]),
+      ),
     );
   }
 }

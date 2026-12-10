@@ -1002,7 +1002,7 @@ class _MesFichiersState extends State<MesFichiers> {
     final prixConfirmes = valides.every(_prixConfirme);
     final total = valides.fold<int>(0, (a, f) => a + (_prix(f) ?? 0));
     final premier = fics.where((x) => !x.ok).isEmpty ? null : fics.firstWhere((x) => !x.ok);
-    final String labelBouton = envoi ? 'Envoi…' : n == 0 ? 'Choisir mes fichiers' : nOk == n ? 'Ajouter au panier' : 'Valider';
+    final String labelBouton = envoi ? 'Envoi…' : n == 0 ? 'Choisir mes fichiers' : nOk == n ? 'Ajouter au panier' : 'Valider le fichier';
     final VoidCallback? actionBouton = envoi ? null : n == 0 ? _choisir : nOk == n ? _ajouter : (premier == null ? null : () => _valider(premier));
     return PopScope(
       canPop: !envoi && fics.isEmpty,
