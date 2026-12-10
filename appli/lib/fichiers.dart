@@ -65,13 +65,30 @@ class SegC extends StatelessWidget {
             for (var i = 0; i < choix.length; i++) ...[
               if (i > 0) const SizedBox(width: 6),
               Expanded(
-                child: GestureDetector(
-                  onTap: () => onChange(i),
-                  child: Container(
-                    height: 38,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: i == sel ? kN : null, border: i == sel ? null : Border.all(color: kT, width: 1.5), borderRadius: BorderRadius.circular(11)),
-                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(choix[i], style: texte(13, c: i == sel ? kV : kN, w: FontWeight.w700))),
+                child: Semantics(
+                  selected: i == sel,
+                  child: OutlinedButton(
+                    onPressed: () {
+                      if (i != sel) onChange(i);
+                    },
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: i == sel ? kN : Colors.white,
+                      foregroundColor: i == sel ? kV : kN,
+                      side: BorderSide(color: i == sel ? kN : kT, width: 1.5),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                      minimumSize: const Size(0, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (i == sel) ...[
+                          const Icon(Icons.check, size: 15),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(choix[i], style: texte(13, c: i == sel ? kV : kN, w: FontWeight.w700)),
+                      ]),
+                    ),
                   ),
                 ),
               ),
@@ -272,9 +289,18 @@ class ProdImpression extends Prod {
             }),
             MenuC('Papier', [for (final g in _pap) _papLib(g)], c['papier'] ?? 0, (i) { c['papier'] = i; maj(); }),
           ),
-          deuxMenus(
-            MenuC('Impression', const ['Recto', 'Recto-verso'], c['impression'], (i) { c['impression'] = i; maj(); }),
-            MenuC('Couleur', ['Couleur', 'N&B', if (c['couleursDetectees'] is List) 'Mixte'], c['couleur'], (i) { c['couleur'] = i; maj(); }),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 11),
+            child: ligneSeg([
+              SegC('Impression', const ['Recto', 'Recto-verso'], c['impression'], (i) {
+                c['impression'] = i;
+                maj();
+              }),
+              SegC('Couleur', ['Couleur', 'N&B', if (c['couleursDetectees'] is List) 'Mixte'], c['couleur'], (i) {
+                c['couleur'] = i;
+                maj();
+              }),
+            ]),
           ),
           Padding(
             padding: const EdgeInsets.only(bottom: 11),
