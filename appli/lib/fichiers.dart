@@ -969,6 +969,30 @@ class _MesFichiersState extends State<MesFichiers> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [carte, for (final n in lesNotes) Padding(padding: const EdgeInsets.only(bottom: 12), child: noteBord(n.$1, n.$2))]);
   }
 
+  bool _dialogueRetour = false;
+
+  Future<void> _retour() async {
+    if (envoi || _dialogueRetour) return;
+    if (fics.isEmpty) {
+      Navigator.of(context).maybePop();
+      return;
+    }
+    _dialogueRetour = true;
+    final quitter = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Quitter la configuration ?'),
+        content: const Text('Les fichiers encore sur cet écran et leurs réglages seront perdus. Les articles déjà au panier y restent.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Continuer')),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Quitter')),
+        ],
+      ),
+    );
+    _dialogueRetour = false;
+    if (quitter == true && mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final n = fics.length;
@@ -979,10 +1003,15 @@ class _MesFichiersState extends State<MesFichiers> {
     final premier = fics.where((x) => !x.ok).isEmpty ? null : fics.firstWhere((x) => !x.ok);
     final String labelBouton = envoi ? 'Envoi…' : n == 0 ? 'Choisir mes fichiers' : nOk == n ? 'Ajouter au panier' : 'Valider';
     final VoidCallback? actionBouton = envoi ? null : n == 0 ? _choisir : nOk == n ? _ajouter : (premier == null ? null : () => _valider(premier));
-    return Scaffold(
+    return PopScope(
+      canPop: !envoi && fics.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _retour();
+      },
+      child: Scaffold(
       backgroundColor: const Color(0xFFF4F6F2),
       body: Column(children: [
-        EnteteM(p is ProdImpression ? ((p as ProdImpression).type == 'plans' ? 'Impression de plans' : (p as ProdImpression).type == 'affiches' ? 'Impression d’affiches' : 'Impression de documents') : p.libelle, 'Imprimer'),
+        EnteteM(p is ProdImpression ? ((p as ProdImpression).type == 'plans' ? 'Impression de plans' : (p as ProdImpression).type == 'affiches' ? 'Impression d’affiches' : 'Impression de documents') : p.libelle, 'Imprimer', retour: _retour),
         Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 16), children: [
         if (p.intro != null) ...[
           Text(p.libelle, style: titre(22)),
@@ -1026,6 +1055,7 @@ class _MesFichiersState extends State<MesFichiers> {
         nOk > 0 && prixConfirmes ? euros(total) : null,
         labelBouton,
         actionBouton,
+      ),
       ),
     );
   }

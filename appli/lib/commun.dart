@@ -60,8 +60,8 @@ class Etape extends StatelessWidget {
             decoration: const BoxDecoration(color: kN, shape: BoxShape.circle),
             child: Text('$n', style: titre(14, c: kV))),
         const SizedBox(width: 10),
-        Text(t, style: titre(20)),
-        const Spacer(),
+        Expanded(child: Text(t, style: titre(18))),
+        const SizedBox(width: 8),
         Text('Étape $n sur 2', style: texte(13, c: kG, w: FontWeight.w500)),
       ]);
 }
@@ -215,14 +215,16 @@ String jolieDate(String s) {
 /// En-tête des maquettes 2027 : « M. », titre et sous-titre, trait vert dessous
 class EnteteM extends StatelessWidget {
   final String titreTxt, sous;
-  const EnteteM(this.titreTxt, this.sous, {super.key});
+  final VoidCallback? retour;
+  const EnteteM(this.titreTxt, this.sous, {super.key, this.retour});
   @override
   Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: Container(
         width: double.infinity,
-        padding: EdgeInsets.fromLTRB(18, 16 + MediaQuery.of(context).padding.top, 18, 16),
+        padding: EdgeInsets.fromLTRB(retour == null ? 18 : 4, 12 + MediaQuery.of(context).padding.top, 16, 12),
         decoration: const BoxDecoration(color: kN, border: Border(bottom: BorderSide(color: kV, width: 5))),
         child: Row(children: [
-          SizedBox(width: 96, child: SvgPicture.asset('assets/logo/logo-complet-blanc-vert.svg', fit: BoxFit.contain)),
+          if (retour != null) BackButton(color: Colors.white, onPressed: retour),
+          SizedBox(width: retour == null ? 96 : 78, child: SvgPicture.asset('assets/logo/logo-complet-blanc-vert.svg', fit: BoxFit.contain)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
