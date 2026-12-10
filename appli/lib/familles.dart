@@ -483,18 +483,33 @@ class _FicheProduitState extends State<FicheProduit> {
     final c = creation;
     final desc = c != null ? 'Lot de ${c['quantite']} pièces · ${c['largeur']} × ${c['hauteur']} mm' : '${p['description'] ?? ''}';
     final t = Tuile('${p['nom']}', '', '', ref: '${p['ref']}');
+    final eco = p['ecoParticipationTtc'] is num ? (p['ecoParticipationTtc'] as num).toDouble() : 0.0;
     return Scaffold(
       appBar: Haut(titreTxt: '${p['nom']}', retour: true),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        visuelTuile(t, double.infinity, 190, r: 18),
-        const SizedBox(height: 14),
-        TitreSection('${p['nom']}', s: 22),
-        if (desc.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(desc, style: texte(14.5, c: kG))),
-        if (p['delai'] is num)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Row(children: [const Icon(Icons.schedule, size: 16), const SizedBox(width: 6), Text('Délai : ${p['delai']} jour${(p['delai'] as num) > 1 ? 's' : ''}', style: texte(13.5, w: FontWeight.w700))]),
+        // Maquette validée (fiche produit de saison) : photo à gauche ; nom, prix, éco-participation et délai à droite ; puis la description
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          visuelTuile(t, 150, 150, r: 16),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${p['nom']}', style: titre(19)),
+              const SizedBox(height: 8),
+              Text.rich(TextSpan(children: [TextSpan(text: eurosDe(unite / 100), style: titre(24)), TextSpan(text: c != null ? ' TTC le lot' : ' TTC', style: texte(12, c: kG))])),
+              if (eco > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('dont éco-participation ${eurosDe(eco)}', style: texte(12, c: kG))),
+              if (p['delai'] is num)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Row(children: [const Icon(Icons.schedule, size: 16), const SizedBox(width: 6), Flexible(child: Text('Délai : ${p['delai']} jour${(p['delai'] as num) > 1 ? 's' : ''}', style: texte(13, w: FontWeight.w700)))]),
+                ),
+            ]),
           ),
+        ]),
+        if (desc.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          const TitreSection('Description', s: 17),
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text(desc, style: texte(14.5, c: kG))),
+        ],
         const SizedBox(height: 18),
         Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),

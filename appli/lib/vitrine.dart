@@ -9,18 +9,39 @@ class CarteVitrine {
 
 /// Accueil de l'appli : titre de la section et cartes « Les plus demandés », lus sur le serveur (version PUBLIÉE de la Vitrine).
 /// Tant que rien n'est publié (ou si le serveur ne répond pas), ce sont les quatre cartes d'origine qui s'affichent.
+/// Un visuel de la bannière (Vitrine) : image seule, texte facultatif sur un cadre plein, lien facultatif vers un produit
+class VisuelBan {
+  final String cle, titre, sous, bouton, pos, coul, ref;
+  const VisuelBan(this.cle, this.titre, this.sous, this.bouton, this.pos, this.coul, this.ref);
+}
+
 class Vitrine extends ChangeNotifier {
   static final Vitrine i = Vitrine._();
   Vitrine._();
 
   String titre = 'Les plus demandés', sousTitre = '';
   List<CarteVitrine>? cartes;   // null = cartes d'origine
+  List<VisuelBan> visuels = [];
+  int delai = 6;
 
   Future<void> charger() async {
     final r = await Api.get('/api/vitrine');
     if (!r.ok) return;
     final a = r.m['appli'];
     if (a is! Map) return;
+    final b = a['banniere'];
+    if (b is Map && b['images'] is List) {
+      final n = DateTime.now();
+      final auj = '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
+      String t(Map m, String k) => '${m[k] ?? ''}'.trim();
+      visuels = [
+        for (final im in b['images'] as List)
+          if (im is Map && t(im, 'cle').isNotEmpty && (t(im, 'du').isEmpty || t(im, 'du').compareTo(auj) <= 0) && (t(im, 'au').isEmpty || t(im, 'au').compareTo(auj) >= 0))
+            VisuelBan(t(im, 'cle'), t(im, 'texte'), t(im, 'sous'), t(im, 'bouton'), t(im, 'pos'), t(im, 'coul'), im['lien'] is Map && (im['lien'] as Map)['type'] == 'produit' ? '${(im['lien'] as Map)['ref'] ?? ''}' : '')
+      ];
+      delai = b['delai'] is num ? (b['delai'] as num).toInt() : 6;
+      notifyListeners();
+    }
     final s = a['sections'];
     if (s is! List || s.isEmpty || s.first is! Map) return;
     final z = s.first as Map;

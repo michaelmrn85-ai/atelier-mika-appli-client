@@ -9,6 +9,8 @@ import 'compte_ecrans.dart';
 import 'horaires.dart';
 import 'vitrine.dart';
 import 'api.dart';
+import 'dart:async';
+import 'familles.dart';
 
 class Accueil extends StatelessWidget {
   const Accueil({super.key});
@@ -77,6 +79,7 @@ class Accueil extends StatelessWidget {
             Text('On imprime quoi aujourd’hui ?', style: texte(15, c: const Color(0xFF7A8576))),
           ]),
         )),
+        ListenableBuilder(listenable: Vitrine.i, builder: (_, __) => Vitrine.i.visuels.isEmpty ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 14), child: BanniereVitrine(Vitrine.i.visuels, Vitrine.i.delai))),
         const SizedBox(height: 14),
         ListenableBuilder(
             listenable: Horaires.i,
@@ -168,4 +171,108 @@ class Accueil extends StatelessWidget {
           ),
         ],
       ]);
+}
+
+
+/// Bannière de l'accueil : visuels de la Vitrine qui défilent (image seule, aucun voile), points en bas
+class BanniereVitrine extends StatefulWidget {
+  final List<VisuelBan> v;
+  final int delai;
+  const BanniereVitrine(this.v, this.delai, {super.key});
+  @override
+  State<BanniereVitrine> createState() => _BanniereVitrineState();
+}
+
+class _BanniereVitrineState extends State<BanniereVitrine> {
+  final pc = PageController();
+  int k = 0;
+  Timer? t;
+
+  @override
+  void initState() {
+    super.initState();
+    _go();
+  }
+
+  void _go() {
+    t?.cancel();
+    if (widget.v.length < 2) return;
+    t = Timer.periodic(Duration(seconds: widget.delai), (_) {
+      if (!mounted || !pc.hasClients) return;
+      pc.animateToPage((k + 1) % widget.v.length, duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
+    });
+  }
+
+  @override
+  void dispose() {
+    t?.cancel();
+    pc.dispose();
+    super.dispose();
+  }
+
+  Widget _visuel(VisuelBan im) {
+    final fond = im.coul == 'noir' ? kN : im.coul == 'vert' ? kV : Colors.white;
+    final ecrit = im.coul == 'noir' ? Colors.white : kN;
+    final aTexte = im.titre.isNotEmpty || im.sous.isNotEmpty || im.bouton.isNotEmpty;
+    return GestureDetector(
+      onTap: () async {
+        if (im.ref.isEmpty) return;
+        if (Familles.i.produits.isEmpty) await Familles.i.charger();
+        if (!mounted) return;
+        final p = Familles.i.produit(im.ref);
+        if (p != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => FicheProduit(p)));
+      },
+      child: Stack(fit: StackFit.expand, children: [
+        Image.network('${Api.base}/accueil-photo/${im.cle}', fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFFEEF1EA))),
+        if (aTexte)
+          Align(
+            alignment: im.pos == 'd' ? Alignment.centerRight : im.pos == 'c' ? Alignment.center : Alignment.centerLeft,
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+              constraints: const BoxConstraints(maxWidth: 200),
+              decoration: BoxDecoration(color: fond, borderRadius: BorderRadius.circular(10)),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: im.pos == 'c' ? CrossAxisAlignment.center : CrossAxisAlignment.start, children: [
+                if (im.titre.isNotEmpty) Text(im.titre, style: titre(14, c: ecrit), maxLines: 2),
+                if (im.sous.isNotEmpty) Text(im.sous, style: texte(11, c: ecrit), maxLines: 2),
+                if (im.bouton.isNotEmpty)
+                  Container(
+                    margin: const EdgeInsets.only(top: 5),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(color: im.coul == 'vert' ? kN : kV, borderRadius: BorderRadius.circular(6)),
+                    child: Text(im.bouton, style: titre(11, c: im.coul == 'vert' ? Colors.white : kN)),
+                  ),
+              ]),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: SizedBox(
+          height: 110,
+          child: Stack(children: [
+            PageView(controller: pc, onPageChanged: (i) { setState(() => k = i); _go(); }, children: [for (final im in widget.v) _visuel(im)]),
+            if (widget.v.length > 1)
+              Positioned(
+                bottom: 7,
+                left: 0,
+                right: 0,
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  for (var i = 0; i < widget.v.length; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: i == k ? 20 : 7,
+                      height: 7,
+                      decoration: BoxDecoration(color: i == k ? kV : Colors.white, borderRadius: BorderRadius.circular(4), border: Border.all(color: kN, width: 1.2)),
+                    ),
+                ]),
+              ),
+          ]),
+        ),
+      );
 }
