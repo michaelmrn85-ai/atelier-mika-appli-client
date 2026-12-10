@@ -98,47 +98,77 @@ bool noel([DateTime? date]) {
 
 const kRouge = Color(0xFFD8262C);
 
-/// Guirlande lumineuse, neige qui tombe et bord enneigé sur le bandeau noir
+/// Petite scène enneigée en arrière-plan du bandeau.
 class _DecoHaut extends CustomPainter {
   final double haut;
   const _DecoHaut(this.haut);
+
+  void _sapin(Canvas c, Offset pied, double taille, Color couleur) {
+    final x = pied.dx, y = pied.dy;
+    final arbre = Path()
+      ..moveTo(x, y - taille)
+      ..lineTo(x + taille * .25, y - taille * .53)
+      ..lineTo(x + taille * .13, y - taille * .53)
+      ..lineTo(x + taille * .34, y - taille * .24)
+      ..lineTo(x + taille * .19, y - taille * .24)
+      ..lineTo(x + taille * .42, y)
+      ..lineTo(x - taille * .42, y)
+      ..lineTo(x - taille * .19, y - taille * .24)
+      ..lineTo(x - taille * .34, y - taille * .24)
+      ..lineTo(x - taille * .13, y - taille * .53)
+      ..lineTo(x - taille * .25, y - taille * .53)
+      ..close();
+    c.drawPath(arbre, Paint()..color = couleur);
+    c.drawLine(
+      Offset(x - taille * .09, y - taille * .78),
+      Offset(x + taille * .13, y - taille * .75),
+      Paint()
+        ..color = Colors.white.withValues(alpha: .64)
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  void _etoile(Canvas c, Offset centre, double rayon) {
+    final x = centre.dx, y = centre.dy, creux = rayon * .25;
+    final etoile = Path()
+      ..moveTo(x, y - rayon)
+      ..lineTo(x + creux, y - creux)
+      ..lineTo(x + rayon, y)
+      ..lineTo(x + creux, y + creux)
+      ..lineTo(x, y + rayon)
+      ..lineTo(x - creux, y + creux)
+      ..lineTo(x - rayon, y)
+      ..lineTo(x - creux, y - creux)
+      ..close();
+    c.drawPath(etoile, Paint()..color = const Color(0xFFFFD488));
+  }
+
   @override
   void paint(Canvas c, Size s) {
-    final fil = Paint()
-      ..color = const Color(0xFF4A4F4A)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
     if (s.width == 0) return;
-    final couleurs = [const Color(0xFFFF685D), kV, const Color(0xFFFFD488)];
-    final y0 = haut + 1;
-    final chemin = Path()..moveTo(-18, y0);
-    for (double x = -18; x < s.width; x += 74) {
-      chemin.quadraticBezierTo(x + 37, y0 + 19, x + 74, y0);
-    }
-    c.drawPath(chemin, fil);
-    for (var i = 0; i * 74 - 18 < s.width; i++) {
-      final centre = Offset(19.0 + i * 74, y0 + 10);
-      final couleur = couleurs[i % couleurs.length];
-      c.drawCircle(centre, 12, Paint()
-        ..shader = RadialGradient(colors: [couleur.withValues(alpha: 0.52), couleur.withValues(alpha: 0)])
-            .createShader(Rect.fromCircle(center: centre, radius: 12)));
-      c.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromCenter(center: centre.translate(0, 3), width: 7, height: 10), const Radius.circular(4)),
-        Paint()..color = couleur,
-      );
-      c.drawCircle(centre.translate(-1, 1), 1.2, Paint()..color = Colors.white);
-    }
-    final neige = Paint();
-    for (var i = 0; i < (s.width / 21).ceil(); i++) {
-      final x = (i * 43 + 17) % s.width;
-      final y = haut + 24 + i * 31 % (s.height - haut - 36).clamp(10, 200);
-      neige.color = Colors.white.withValues(alpha: i % 5 == 0 ? 0.46 : 0.24);
-      if (i % 5 == 0) {
-        c.drawLine(Offset(x - 3, y), Offset(x + 3, y), neige);
-        c.drawLine(Offset(x, y - 3), Offset(x, y + 3), neige);
-      } else {
-        c.drawCircle(Offset(x, y), 0.9 + (i % 3) * 0.35, neige);
-      }
+    final sol = s.height - 4;
+    final lueur = Rect.fromCenter(
+      center: Offset(s.width * .78, sol),
+      width: 200,
+      height: 110,
+    );
+    c.drawRect(lueur, Paint()
+      ..shader = const RadialGradient(
+        colors: [Color(0xFF203522), Color(0x00203522)],
+      ).createShader(lueur));
+
+    _sapin(c, Offset(s.width - 30, sol), 24, const Color(0xFF375940));
+    _sapin(c, Offset(s.width - 10, sol), 19, const Color(0xFF284232));
+    _sapin(c, Offset(s.width - 51, sol), 14, const Color(0xFF526D4E));
+    _etoile(c, Offset(s.width * .68, haut + 13), 5);
+    _etoile(c, Offset(s.width - 21, haut + 12), 3.5);
+
+    final neige = Paint()..color = Colors.white.withValues(alpha: .38);
+    for (var i = 0; i < (s.width / 22).ceil(); i++) {
+      final x = (i * 43 + 54) % s.width;
+      final y = haut + 7 + (i * 13) % 17;
+      c.drawCircle(Offset(x, y), i.isEven ? 1.2 : .8, neige);
     }
     final bord = Path()..moveTo(0, s.height);
     for (double x = 0; x <= s.width + 40; x += 40) {
