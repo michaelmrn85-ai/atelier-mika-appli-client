@@ -20,6 +20,7 @@ class Fic {
   bool ok = false, ouvert = false, ajuste = false;
   String? erreur;
   int? prixAttenduCentimes;
+  bool analyseCouleurEnCours = false;
   Fic(this.chemin, this.nom, this.pages, this.c) : origine = chemin, nomOrigine = nom;
 }
 
@@ -27,7 +28,7 @@ abstract class Prod {
   String get libelle; // barre du haut quand il n'y a pas de fichier
   String? get intro => null; // texte sous le titre (livret, brochure, dépliant)
   String get image;
-  String get delai => 'sous 24 h';
+  String get delai => 'à confirmer';
   List<String> get ext;
   bool get pdfSeul => false;
   Map<String, dynamic> defaut(int pages);
@@ -649,6 +650,23 @@ class _MesFichiersState extends State<MesFichiers> {
     return reponse?.ok == true && reponse?.m['net'] is num ? centimes(reponse!.m['net']) : null;
   }
 
+  String? _delaiMinutes(dynamic valeur) {
+    if (valeur is! int || valeur <= 0) return null;
+    return valeur == 60 ? 'sous 1 h à l’atelier' : 'sous $valeur min à l’atelier';
+  }
+
+  String _fabrication(Fic f) {
+    final reponse = _srv[_cle(f)]?.m;
+    final minutes = _delaiMinutes(reponse?['delaiFabricationMinutes']);
+    if (minutes != null) return minutes;
+    final lignes = reponse?['lignes'];
+    if (lignes is List && lignes.isNotEmpty && lignes.first is Map) {
+      final jours = (lignes.first as Map)['delai'];
+      if (jours is num && jours >= 0) return '${jours.ceil()} jour(s) ouvré(s)';
+    }
+    return p.delai;
+  }
+
   bool _prixConfirme(Fic f) => _prix(f) != null;
 
   String _prixTexte(Fic f) {
@@ -681,15 +699,13 @@ class _MesFichiersState extends State<MesFichiers> {
         await _fenetreFlyer('PDF illisible', 'Impossible de déterminer le nombre de pages de « ${f.name} ». Veuillez envoyer un PDF lisible, non protégé.', null, 'Choisir un autre fichier');
         continue;
       }
-      final c = p.defaut(n);
-      if (f.path!.toLowerCase().endsWith('.pdf') && p is ProdImpression) {
-        try {
-          c['couleursDetectees'] = await analyserCouleursPdf(f.path!);
-        } catch (_) {
-          c['couleursDetectees'] = null;
-        }
-      }
-      nouveaux.add(Fic(f.path!, f.name, n, c));
+      if (!mounted) return;
+      final fic = Fic(f.path!, f.name, n, p.defaut(n));
+      final produit = p;
+      fic.analyseCouleurEnCours = fic.origine.toLowerCase().endsWith('.pdf') &&
+          produit is ProdImpression && !produit.grand;
+      nouveaux.add(fic);
+      _demanderPrix(fic);
     }
     if (nouveaux.isEmpty || !mounted) return;
     setState(() {
@@ -699,6 +715,22 @@ class _MesFichiersState extends State<MesFichiers> {
       fics.addAll(nouveaux);
       nouveaux.first.ouvert = true;
     });
+    for (final fic in nouveaux.where((f) => f.analyseCouleurEnCours)) {
+      if (!mounted) return;
+      if (!fics.contains(fic)) continue;
+      List<int>? couleurs;
+      try {
+        couleurs = await analyserCouleursPdf(fic.origine);
+      } catch (_) {
+        couleurs = null;
+      }
+      if (!mounted) return;
+      if (!fics.contains(fic)) continue;
+      setState(() {
+        fic.analyseCouleurEnCours = false;
+        fic.c['couleursDetectees'] = couleurs;
+      });
+    }
   }
 
   Future<bool> _fenetreFlyer(String titreF, String corps, String? oui, String non) async {
@@ -809,7 +841,8 @@ class _MesFichiersState extends State<MesFichiers> {
         if (!mounted) return;
       }
       final d = r.m['delaiFabrication'];
-      final delaiServeur = d is num && d >= 0 ? '${d.ceil()} jours ouvrés' : 'à confirmer';
+      final delaiServeur = _delaiMinutes(r.m['delaiFabricationMinutes']) ??
+          (d is num && d >= 0 ? '${d.ceil()} jours ouvrés' : 'à confirmer');
       etat.ajouter(p.ligne(f, net, r.m['id'].toString(), delaiServeur: delaiServeur));
       fics.remove(f); // déjà au panier : on ne le renvoie pas si un autre fichier échoue
     }
@@ -856,7 +889,8 @@ class _MesFichiersState extends State<MesFichiers> {
       );
 
   Widget _carte(Fic f) {
-    void maj() => setState(() {
+    void maj() {
+      setState(() {
           f.ok = false;
           f.erreur = null;
           if (f.ajuste) {
@@ -865,6 +899,8 @@ class _MesFichiersState extends State<MesFichiers> {
             f.nom = f.nomOrigine;
           }
         });
+      _demanderPrix(f);
+    }
     final lesNotes = f.ouvert ? p.notes(f.c) : const <(String, String)>[];
     final carte = Container(
       margin: EdgeInsets.only(bottom: lesNotes.isEmpty ? 12 : 12),
@@ -897,13 +933,16 @@ class _MesFichiersState extends State<MesFichiers> {
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (f.c['nomVerso'] != null) Text('Verso : ${f.c['nomVerso']}', style: texte(13, c: kG)),
-              if (p is ProdImpression && f.origine.toLowerCase().endsWith('.pdf')) ...[
+              if (p is ProdImpression && !(p as ProdImpression).grand && f.origine.toLowerCase().endsWith('.pdf')) ...[
                 Text(f.c['couleursDetectees'] is List
                     ? 'Analyse indicative : ${(f.c['couleursDetectees'] as List).length} page(s) couleur · ${f.pages - (f.c['couleursDetectees'] as List).length} page(s) N&B'
-                    : 'Analyse couleur indisponible', style: texte(13, c: kG)),
+                    : f.analyseCouleurEnCours ? 'Analyse des couleurs en cours…' : 'Analyse couleur indisponible', style: texte(13, c: kG)),
                 const SizedBox(height: 10),
               ],
               for (final w in p.options(context, f.c, f.pages, maj)) ...[w, const SizedBox(height: 11)],
+              Text('Prix TTC : ${_prixTexte(f)}', style: titre(16)),
+              Text('Fabrication : ${_fabrication(f)}', style: texte(13, c: kG)),
+              const SizedBox(height: 11),
               if (_peutAjuster(f)) ...[_boutonAjuster(f), const SizedBox(height: 11)],
               if (f.erreur != null) ...[Text(f.erreur!, style: texte(13, c: const Color(0xFFB3261E), w: FontWeight.w700)), const SizedBox(height: 11)],
               GestureDetector(
@@ -934,9 +973,6 @@ class _MesFichiersState extends State<MesFichiers> {
   Widget build(BuildContext context) {
     final n = fics.length;
     final nOk = fics.where((f) => f.ok).length;
-    for (final f in fics) {
-      _demanderPrix(f);
-    }
     final total = fics.fold<int>(0, (a, f) => a + (_prix(f) ?? 0));
     final prixConfirmes = fics.every(_prixConfirme);
     final premier = fics.where((x) => !x.ok).isEmpty ? null : fics.firstWhere((x) => !x.ok);
@@ -953,14 +989,6 @@ class _MesFichiersState extends State<MesFichiers> {
           Text(p.intro!, style: texte(13.5, c: kG)),
           const SizedBox(height: 14),
         ],
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Row(children: [
-            const Icon(Icons.schedule, size: 18),
-            const SizedBox(width: 6),
-            Text('Délai : ${p.delai}', style: texte(13.5, w: FontWeight.w700)),
-          ]),
-        ),
         if (n == 0)
           GestureDetector(
             onTap: _choisir,
@@ -993,7 +1021,7 @@ class _MesFichiersState extends State<MesFichiers> {
           ),
       ])),
       ]),
-      bottomNavigationBar: CartePrix(n == 0 ? '—' : prixConfirmes ? euros(total) : 'Tarif à confirmer', labelBouton, actionBouton),
+      bottomNavigationBar: CartePrix(n == 0 ? '—' : prixConfirmes ? euros(total) : fics.any((f) => _enCours.contains(_cle(f))) ? 'Calcul du tarif…' : 'Tarif à confirmer', labelBouton, actionBouton),
     );
   }
 }

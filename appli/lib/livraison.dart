@@ -38,14 +38,26 @@ class _LivraisonState extends State<Livraison> {
 
   Future<void> _lireDelais() async {
     var fabrication = 0;
+    var fabricationMinutes = 0;
     for (final ligne in etat.lignes) {
+      final texte = ligne.delaiProduction;
+      if (texte == 'sous 1 h à l’atelier') {
+        if (fabricationMinutes < 60) fabricationMinutes = 60;
+        continue;
+      }
+      final minutes = RegExp(r'^sous (\d+) min à l’atelier$').firstMatch(texte);
+      if (minutes != null) {
+        final duree = int.parse(minutes.group(1)!);
+        if (duree > fabricationMinutes) fabricationMinutes = duree;
+        continue;
+      }
       final match = RegExp(r'^(\d+) jours ouvrés$').firstMatch(ligne.delaiProduction);
-      if (match == null) return;
+      if (match == null) continue;
       final jours = int.parse(match.group(1)!);
       if (jours > fabrication) fabrication = jours;
     }
     if (etat.lignes.isEmpty) return;
-    final r = await Api.get('/api/appli/delais-livraison?fabrication=$fabrication');
+    final r = await Api.get('/api/appli/delais-livraison?fabrication=$fabrication&fabricationMinutes=$fabricationMinutes');
     if (mounted && r.ok) setState(() => _delais = Map<String, dynamic>.from(r.m));
   }
 
@@ -63,14 +75,16 @@ class _LivraisonState extends State<Livraison> {
     if (!mounted) return;
     setState(() {
       final retrait = _delais['retrait'];
-      final pret = retrait is Map ? DateTime.tryParse(retrait['debut']?.toString() ?? '') : null;
+      final pret = retrait is Map
+          ? DateTime.tryParse("${retrait['debut']}T${retrait['heure'] ?? '00:00'}:00")
+          : null;
       dates = [];
-      if (pret != null) {
+      if (r.ok) {
         for (final raw in (r.m['dates'] as List? ?? [])) {
           final d = Map<String, dynamic>.from(raw as Map);
           final cr = (d['creneaux'] as List? ?? []).where((c) {
             final instant = DateTime.tryParse('${d['date']}T$c:00');
-            return instant != null && !instant.isBefore(pret);
+            return instant != null && (pret == null || !instant.isBefore(pret));
           }).toList();
           if (cr.isNotEmpty) dates.add({...d, 'creneaux': cr});
           if (dates.length == 4) break;
