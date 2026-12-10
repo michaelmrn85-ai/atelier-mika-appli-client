@@ -42,7 +42,7 @@ class _PaiementState extends State<Paiement> {
     if (_type == 'particulier') {
       if (atelier) r.add(('especes', 'Espèces à l’atelier', 'Au retrait de votre commande'));
     } else {
-      r.add(('virement', 'Virement', 'Les coordonnées bancaires figurent sur la facture'));
+      if (etat.mode != 'mondial') r.add(('virement', 'Virement', 'Les coordonnées bancaires figurent sur la facture'));
       if (atelier) r.add(('cheque', 'Chèque à l’atelier', 'Au retrait de votre commande'));
       if (etat.profil?['enCompte'] == true) r.add(('compte', 'Sur facture, en compte', 'Réglé selon vos conditions de paiement'));
     }
@@ -102,10 +102,14 @@ class _PaiementState extends State<Paiement> {
                         Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(l.titre, style: titre(14.5, c: kN)),
+                          if (l.references.isNotEmpty) Text('Réf. ${l.references.join(' · ')}', style: texte(12.5, c: kG)),
                           Text(l.detail, style: texte(12.5, c: kG)),
                           Text('Quantité ${l.qte} · ${euros((l.prix / l.qte).round())} TTC l’unité', style: texte(12.5, c: kG)),
                         ])),
-                        Text(euros(l.prix), style: texte(14.5, c: kN, w: FontWeight.w700)),
+                        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          Text('${euros(l.prix)} TTC', style: texte(14, w: FontWeight.w700)),
+                          Text('${euros(htDe(l.prix))} HT', style: texte(12, c: kG)),
+                        ]),
                       ]),
                     ),
                 ]),

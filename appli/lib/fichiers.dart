@@ -939,7 +939,18 @@ class _MesFichiersState extends State<MesFichiers> {
       final d = r.m['delaiFabrication'];
       final delaiServeur = _delaiMinutes(r.m['delaiFabricationMinutes']) ??
           (d is num && d >= 0 ? '${d.ceil()} jours ouvrés' : 'à confirmer');
-      etat.ajouter(p.ligne(f, net, r.m['id'].toString(), delaiServeur: delaiServeur));
+      final ligne = p.ligne(f, net, r.m['id'].toString(), delaiServeur: delaiServeur);
+      final sources = r.m['lignes'] ?? est['lignes'] ?? _srv[_cle(f)]?.m['lignes'];
+      final references = <String>{
+        for (final source in (sources is List ? sources : const []))
+          if (source is Map && source['ref'] is String)
+            for (final ref in (source['ref'] as String).split(' + '))
+              if (ref.trim().isNotEmpty) ref.trim(),
+      };
+      etat.ajouter(Ligne(ligne.titre, ligne.detail, ligne.image, ligne.prix,
+        id: ligne.id, qte: ligne.qte, delaiProduction: ligne.delaiProduction,
+        references: references.toList(),
+      ));
       fics.remove(f); // déjà au panier : on ne le renvoie pas si un autre fichier échoue
     }
     if (!mounted) return;

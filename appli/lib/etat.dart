@@ -21,7 +21,8 @@ class Ligne {
   final String titre, detail, image, id; // id = dossier créé sur le serveur (même base que le site et la Gestion)
   final int prix, qte;
   final String delaiProduction;
-  Ligne(this.titre, this.detail, this.image, this.prix, {this.id = '', this.qte = 1, this.delaiProduction = ''});
+  final List<String> references;
+  Ligne(this.titre, this.detail, this.image, this.prix, {this.id = '', this.qte = 1, this.delaiProduction = '', this.references = const []});
 }
 
 class Commande {
@@ -244,6 +245,7 @@ class Etat extends ChangeNotifier {
       if (liens.isNotEmpty) 'liens': liens,
       if (mode == 'atelier') ...{'dateRetrait': dateRetrait ?? '', 'heureRetrait': heureRetrait ?? ''} else ...{
         'adresse': adresse,
+        'serviceChoisi': mode == 'mondial' ? 'mondial' : 'local',
         if (relaisId.isNotEmpty) 'pointRelais': {'id': relaisId},
         if (cpRelais.isNotEmpty) 'cpRelais': cpRelais,
         if (modeLivId.isNotEmpty) 'modeLivraison': modeLivId,
