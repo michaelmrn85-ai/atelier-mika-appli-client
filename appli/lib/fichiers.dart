@@ -232,7 +232,7 @@ class ProdImpression extends Prod {
   @override
   String get libelle => type == 'plans' ? 'Mon plan' : type == 'affiches' ? 'Mon affiche' : 'Déposer mon fichier';
   @override
-  String get image => grand ? 'assets/img/$type.jpg' : 'assets/img/documents.jpg';
+  String get image => 'assets/img/accueil-$type.jpg';
   @override
   List<String> get ext => ['pdf', 'jpg', 'jpeg', 'png', 'tif', 'tiff', 'doc', 'docx', 'odt', 'ppt', 'pptx'];
   static const _pap = ['80g', '90g', '100g', '120g', '160g', '200g', '250g', '300g', 'gloss_135g'];
@@ -333,7 +333,7 @@ class ProdLivret extends Prod {
       ? 'Brochure A4 (feuilles A3 pliées) pour vos catalogues, programmes… Un seul PDF, couverture en première page.'
       : 'Livret A5 (feuilles A4 pliées) pour vos occasions : messe, baptême… Un seul PDF, couverture en première page.';
   @override
-  String get image => 'assets/img/brochures.jpg';
+  String get image => brochure ? 'assets/img/accueil-catalogue.jpg' : 'assets/img/accueil-livret.jpg';
   @override
   List<String> get ext => ['pdf'];
   @override
@@ -394,7 +394,7 @@ class ProdDepliant extends Prod {
   @override
   String? get intro => 'Une feuille pliée en deux, imprimée recto-verso à l’atelier. Un seul PDF de 2 pages : l’extérieur, puis l’intérieur.';
   @override
-  String get image => 'assets/img/brochures.jpg';
+  String get image => 'assets/img/accueil-depliant.jpg';
   @override
   List<String> get ext => ['pdf'];
   @override
@@ -454,7 +454,7 @@ class ProdPhoto extends Prod {
   @override
   String get libelle => 'Impression photos';
   @override
-  String get image => 'assets/img/photos.jpg';
+  String get image => 'assets/img/accueil-photos.jpg';
   @override
   List<String> get ext => ['jpg', 'jpeg', 'png', 'tif', 'tiff'];
   @override
@@ -518,11 +518,16 @@ class ProdGestion extends Prod {
   @override
   String get libelle => '${g['produit']}${(g['format'] ?? '').toString().isEmpty ? '' : ' ${g['format']}'}';
   @override
-  String get image => switch (categorie) {
-    'flyers' => 'assets/img/flyers.jpg',
-    'cartes' => 'assets/img/cartes.jpg',
-    _ => 'assets/img/documents.jpg',
-  };
+  String get image {
+    if (ephemere) return 'assets/img/accueil-ephemere.jpg';
+    final nom = (g['produit'] ?? '').toString().trim().toLowerCase();
+    final visuel = switch (categorie) {
+      'flyers' => 'flyers',
+      'cartes' => 'cartes',
+      _ => nom.startsWith('set de table') ? 'set-de-table' : 'support',
+    };
+    return 'assets/img/accueil-$visuel.jpg';
+  }
   String get categorie {
     final nom = (g['produit'] ?? '').toString().toLowerCase();
     if (nom.startsWith('flyer')) return 'flyers';
@@ -591,7 +596,7 @@ class ProdBache extends Prod {
   @override
   String? get intro => 'Bâche PVC 510 g, impression couleur recto, vendue au m². Un côté de 490 cm au maximum. Ourlet et œillets tous les 30 cm.';
   @override
-  String get image => 'assets/img/affiches.jpg';
+  String get image => 'assets/img/accueil-baches.jpg';
   @override
   String get delai => 'selon la commande';
   @override

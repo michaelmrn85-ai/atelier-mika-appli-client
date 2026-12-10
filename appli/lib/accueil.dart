@@ -31,9 +31,11 @@ class Accueil extends StatelessWidget {
       ressource = switch (ressource) {
         'assets/img/documents.jpg' => 'assets/img/accueil-documents.jpg',
         'assets/img/photos.jpg' => 'assets/img/accueil-photos.jpg',
-        'assets/img/livret.jpg' ||
-        'assets/img/brochures.jpg' =>
-          'assets/img/accueil-livret.jpg',
+        'assets/img/livret.jpg' => 'assets/img/accueil-livret.jpg',
+        'assets/img/brochures.jpg' => 'assets/img/accueil-catalogue.jpg',
+        'assets/img/affiches.jpg' => 'assets/img/accueil-affiches.jpg',
+        'assets/img/flyers.jpg' => 'assets/img/accueil-flyers.jpg',
+        'assets/img/cartes.jpg' => 'assets/img/accueil-cartes.jpg',
         'assets/img/plans.jpg' => 'assets/img/accueil-plans.jpg',
         _ => ressource,
       };
