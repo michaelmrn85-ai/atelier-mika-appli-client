@@ -1,3 +1,8 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+import 'package:http/http.dart' as http;
+import 'api.dart';
 import 'package:flutter/material.dart';
 import 'theme.dart';
 import 'accueil.dart';
@@ -18,10 +23,57 @@ class Coquille extends StatefulWidget {
   State<Coquille> createState() => _CoquilleState();
 }
 
-class _CoquilleState extends State<Coquille> {
+class _CoquilleState extends State<Coquille> with WidgetsBindingObserver {
+  final _visite = _identifiantVisite();
+  Timer? _presence;
+  bool _vueEnvoyee = false;
+
+  static String _identifiantVisite() {
+    final hasard = Random.secure();
+    return List.generate(20, (_) => hasard.nextInt(16).toRadixString(16))
+        .join();
+  }
+
+  Future<void> _signalerPresence() async {
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed)
+      return;
+    final evenement = _vueEnvoyee ? 'ping' : 'vue';
+    try {
+      final reponse = await http
+          .post(
+            Uri.parse('${Api.base}/api/stats'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(
+                {'sid': _visite, 'evt': evenement, 'canal': 'appli'}),
+          )
+          .timeout(const Duration(seconds: 5));
+      if (reponse.statusCode == 204) _vueEnvoyee = true;
+    } catch (_) {}
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _presence?.cancel();
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_signalerPresence());
+      _presence = Timer.periodic(
+          const Duration(seconds: 25), (_) => _signalerPresence());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _presence?.cancel();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final cycle = WidgetsBinding.instance.lifecycleState;
+    if (cycle != null) didChangeAppLifecycleState(cycle);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       () async {
         if (!mounted) return;

@@ -1,5 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'api.dart';
+import 'etat.dart';
 import 'theme.dart';
 import 'deposer.dart';
 import 'fichiers.dart';
@@ -78,10 +82,9 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
   ];
 
   Widget _ligne(
-      String nom, String sousTitre, String image, Widget Function() ouvrir) {
+      String nom, String sousTitre, String image, VoidCallback ouvrir) {
     return InkWell(
-      onTap: () => Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => ouvrir())),
+      onTap: ouvrir,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration:
@@ -106,6 +109,63 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
     );
   }
 
+  void _naviguer(Widget Function() page) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page()));
+  }
+
+  bool _ajoutEnCours = false;
+
+  Future<void> _ajouterEphemere(ProdGestion produit) async {
+    if (_ajoutEnCours) return;
+    final fiche = produit.vars.single;
+    final ref = fiche['ref'].toString();
+    final promo = fiche['promo'];
+    final prix = (promo is Map ? promo['ttc'] : null) ?? fiche['ttc'];
+    final centimes = ((prix as num) * 100).round();
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(produit.libelle),
+        content: Text(
+            '${(centimes / 100).toStringAsFixed(2).replaceAll('.', ',')} € TTC'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Annuler')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Ajouter au panier')),
+        ],
+      ),
+    );
+    if (!mounted || confirme != true || _ajoutEnCours) return;
+    _ajoutEnCours = true;
+    try {
+      final r = await Api.post('/api/commande-v2/creer', {
+        'lignes': jsonEncode([
+          {'ref': ref, 'qte': 1}
+        ]),
+        'panierId': await Api.panierId(),
+        'canal': 'appli',
+        'prixAttenduCentimes': centimes,
+      });
+      if (!mounted) return;
+      if (r.ok && r.m['id'] is String && r.m['total'] is num) {
+        etat.ajouter(Ligne(produit.libelle, ref, produit.image,
+            ((r.m['total'] as num) * 100).round(),
+            id: r.m['id'] as String, references: [ref]));
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Produit ajouté au panier.')));
+      } else {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(r.erreur)));
+        await _rafraichir();
+      }
+    } finally {
+      _ajoutEnCours = false;
+    }
+  }
+
   Widget _produit((String, String, String, String) p) {
     final prod = switch (p.$2) {
       'documents' || 'plans' || 'affiches' => ProdImpression(p.$2),
@@ -118,11 +178,11 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
         p.$3,
         p.$4,
         prod.image,
-        () => switch (p.$2) {
+        () => _naviguer(() => switch (p.$2) {
               'documents' => const Deposer(),
               'plans' || 'affiches' => Deposer(type: p.$2),
               _ => MesFichiers(prod),
-            });
+            }));
   }
 
   @override
@@ -146,10 +206,32 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
     bool cherche(String nom) => nom.toLowerCase().contains(recherche);
     final liste =
         produits.where((p) => disponible(p) && cherche('${p.$3} ${p.$4}'));
+    final livresPhoto = actifs.where((p) =>
+        p['famille'] == 'livre' &&
+        p['ref'] == 'LIV-0001' &&
+        cherche((p['nom'] ?? '').toString()));
     final impressions = filtre == 'Tout' || filtre == atelier
         ? [
             for (final p in liste)
-              if (p.$1 != 'bache') _produit(p)
+              if (p.$1 != 'bache') _produit(p),
+            for (final livre in livresPhoto)
+              _ligne(
+                livre['nom'].toString(),
+                'Créer mon livre photo',
+                ProdPhoto().image,
+                () async {
+                  final ouvert = await launchUrl(
+                    Uri.parse('${Api.base}/livre-photo.html?appli=1'),
+                    mode: LaunchMode.externalApplication,
+                  );
+                  if (!ouvert && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content:
+                          Text('Impossible d’ouvrir l’éditeur du livre photo.'),
+                    ));
+                  }
+                },
+              )
           ]
         : <Widget>[];
     final supports = filtre == atelier
@@ -164,8 +246,16 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
                   (filtre == 'Tout' ||
                       filtre == communication ||
                       Tarifs.categorieSupport(p.g) == filtre))
-                _ligne(p.libelle, 'Choisir les options', p.image,
-                    () => MesFichiers(p)),
+                _ligne(
+                    p.libelle,
+                    p.ephemere ? 'Produit de saison' : 'Choisir les options',
+                    p.image, () {
+                  if (p.ephemere) {
+                    _ajouterEphemere(p);
+                  } else {
+                    _naviguer(() => MesFichiers(p));
+                  }
+                }),
           ];
     return ListView(padding: const EdgeInsets.all(16), children: [
       Container(
