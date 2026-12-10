@@ -6,15 +6,76 @@ import 'theme.dart';
 /// chaque devis qui attend sa décision s'affiche en fenêtre.
 String _eur(dynamic v) => '${(centimes(v) / 100).toStringAsFixed(2).replaceAll('.', ',')} €';
 
+Future<List<Map<String, dynamic>>> devisAValider() async {
+  final reponses = await Future.wait([
+    Api.get('/api/compte/devis/a-valider'),
+    Api.get('/api/compte/v2/devis'),
+  ]);
+  if (reponses.every((r) => !r.ok)) {
+    throw StateError(reponses.first.erreur);
+  }
+  return [
+    for (var i = 0; i < reponses.length; i++)
+      if (reponses[i].ok && reponses[i].m['devis'] is List)
+        for (final d in (reponses[i].m['devis'] as List).whereType<Map>())
+          if (d['statut'] == 'attente') {...Map<String, dynamic>.from(d), 'v2': i == 1},
+  ];
+}
+
+Future<void> ouvrirDevis(BuildContext context, Map<String, dynamic> devis) async {
+  if (devis['v2'] != true) {
+    Api.post('/api/compte/devis/${Uri.encodeComponent(devis['id'].toString())}/vu', {});
+  }
+  await showDialog(context: context, builder: (_) => DevisFenetre(devis));
+}
+
 Future<void> montrerDevisAValider(BuildContext context) async {
   if (!Api.connecte) return;
-  final r = await Api.get('/api/compte/devis/a-valider');
-  if (!r.ok || r.m['devis'] is! List) return;
-  for (final d in List.from(r.m['devis'] as List)) {
-    if (!context.mounted) return;
-    Api.post('/api/compte/devis/${d['id']}/vu', {});
-    await showDialog(context: context, barrierDismissible: true, barrierColor: Colors.black54, builder: (_) => DevisFenetre(Map<String, dynamic>.from(d as Map)));
+  try {
+    for (final d in await devisAValider()) {
+      if (!context.mounted) return;
+      await ouvrirDevis(context, d);
+    }
+  } catch (_) {
+    // Mes devis permet de réessayer après une indisponibilité du serveur.
   }
+}
+
+class BlocDevisClient extends StatefulWidget {
+  const BlocDevisClient({super.key});
+  @override
+  State<BlocDevisClient> createState() => _BlocDevisClientState();
+}
+
+class _BlocDevisClientState extends State<BlocDevisClient> {
+  late Future<List<Map<String, dynamic>>> _devis = devisAValider();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _devis,
+    builder: (context, resultat) {
+      if (resultat.hasError) {
+        return BoutonContour('Réessayer de charger les devis', () {
+          setState(() => _devis = devisAValider());
+        }, noir: true);
+      }
+      if (!resultat.hasData) return const Center(child: CircularProgressIndicator());
+      final liste = resultat.data!;
+      if (liste.isEmpty) return Text('Aucun devis à valider.', style: texte(14, c: kG));
+      return Column(children: [
+        for (final d in liste)
+          ListTile(
+            title: Text('Devis ${d['ref']}'),
+            subtitle: const Text('À valider'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () async {
+              await ouvrirDevis(context, d);
+              if (mounted) setState(() => _devis = devisAValider());
+            },
+          )
+      ]);
+    },
+  );
 }
 
 class DevisFenetre extends StatefulWidget {
@@ -30,7 +91,9 @@ class _DevisFenetreState extends State<DevisFenetre> {
 
   Future<void> _decider(String dec) async {
     setState(() { occupe = true; erreur = null; });
-    final r = await Api.post('/api/compte/devis/${widget.d['id']}/decision', {'decision': dec, 'source': 'appli'});
+    final base = widget.d['v2'] == true ? '/api/compte/v2/devis' : '/api/compte/devis';
+    final id = Uri.encodeComponent(widget.d['id'].toString());
+    final r = await Api.post('$base/$id/decision', {'decision': dec, 'source': 'appli'});
     if (!mounted) return;
     if (r.ok) {
       setState(() { occupe = false; fini = true; resultat = dec; });

@@ -15,11 +15,23 @@ class Compte extends StatefulWidget {
   State<Compte> createState() => _CompteState();
 }
 
-class _CompteState extends State<Compte> {
+class _CompteState extends State<Compte> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     etat.charger();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) etat.charger();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Widget _rond(bool plein) => Container(
@@ -171,9 +183,10 @@ class _CompteState extends State<Compte> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kN, width: 2)),
               child: Column(children: [
-                _rangee('Mes devis', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesDocuments())), bas: true),
+                _rangee('Mes devis', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesDocuments(devisSeulement: true))), bas: true),
                 _rangee('Mes factures', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesDocuments())), bas: true),
-                _rangee('Mes commandes', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommandesEcran()))),
+                _rangee('Mes BAT', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommandesEcran(batSeulement: true))), bas: true),
+                _rangee('Suivi de commande', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommandesEcran()))),
               ]),
             ),
             _ligne('Mes informations', '${p['email'] ?? ''} · modifier', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfosEcran())).then((_) => setState(() {}))),

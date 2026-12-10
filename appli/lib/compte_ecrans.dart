@@ -19,7 +19,8 @@ String _dateFr(dynamic v) {
 // ---------------------------------------------------------------- Mes commandes : suivi
 
 class CommandesEcran extends StatefulWidget {
-  const CommandesEcran({super.key});
+  final bool batSeulement;
+  const CommandesEcran({super.key, this.batSeulement = false});
   @override
   State<CommandesEcran> createState() => _CommandesEcranState();
 }
@@ -33,14 +34,16 @@ class _CommandesEcranState extends State<CommandesEcran> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: const Haut(titreTxt: 'Mes commandes', retour: true, panier: false),
+        appBar: Haut(titreTxt: widget.batSeulement ? 'Mes BAT' : 'Suivi de commande', retour: true, panier: false),
         body: ListenableBuilder(
           listenable: etat,
           builder: (c, _) {
-            final l = etat.commandesWeb;
+            final l = widget.batSeulement
+                ? etat.commandesWeb.where((o) => o['bat'] is Map && (o['bat'] as Map)['statut'] == 'attente')
+                : etat.commandesWeb;
             if (!etat.charge) return const Center(child: CircularProgressIndicator(color: kN));
             if (l.isEmpty) {
-              return Center(child: Padding(padding: const EdgeInsets.all(32), child: Text('Aucune commande pour le moment.', textAlign: TextAlign.center, style: texte(14.5, c: kG))));
+              return Center(child: Padding(padding: const EdgeInsets.all(32), child: Text(widget.batSeulement ? 'Aucun BAT à valider.' : 'Aucune commande pour le moment.', textAlign: TextAlign.center, style: texte(14.5, c: kG))));
             }
             return RefreshIndicator(
               onRefresh: etat.charger,

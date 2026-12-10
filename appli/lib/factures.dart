@@ -82,7 +82,8 @@ class _FacturesState extends State<Factures> {
 
 /// Maquette A02 « Mes documents » : devis et factures sur une seule page, avec le PDF de chacun
 class MesDocuments extends StatefulWidget {
-  const MesDocuments({super.key});
+  final bool devisSeulement;
+  const MesDocuments({super.key, this.devisSeulement = false});
   @override
   State<MesDocuments> createState() => _MesDocumentsState();
 }
@@ -154,7 +155,7 @@ class _MesDocumentsState extends State<MesDocuments> {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: const Color(0xFFF4F6F2),
-        appBar: const Haut(titreTxt: 'Mes documents', sousTitre: 'Devis et factures', retour: true, panier: false),
+        appBar: Haut(titreTxt: widget.devisSeulement ? 'Mes devis' : 'Mes factures', retour: true, panier: false),
         body: ListenableBuilder(
           listenable: etat,
           builder: (_, __) => Column(children: [
@@ -162,16 +163,14 @@ class _MesDocumentsState extends State<MesDocuments> {
               child: RefreshIndicator(
                 onRefresh: etat.charger,
                 child: ListView(padding: const EdgeInsets.all(16), children: [
-                  _bloc('Devis', 'devis', etat.devis, 'Aucun devis pour le moment.'),
-                  espace(12),
-                  _bloc('Factures', 'facture', etat.factures, 'Aucune facture pour le moment.'),
-                  espace(12),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                    decoration: BoxDecoration(color: const Color(0xFFF1FAEA), borderRadius: BorderRadius.circular(18), border: Border.all(color: kN, width: 2)),
-                    child: Text('Vos devis et factures se retrouvent ici et sur le site, au même numéro client. Touchez PDF pour les voir ou les télécharger.', style: texte(13).copyWith(height: 1.5)),
-                  ),
+                  if (widget.devisSeulement) ...[
+                    const BlocDevisClient(),
+                    espace(12),
+                    _bloc('Historique des devis', 'devis', etat.devis, 'Aucun devis dans l’historique.'),
+                  ] else ...[
+                    const BlocFacturesAtelier(),
+                    _bloc('Historique des factures', 'facture', etat.factures, 'Aucune facture dans l’historique.'),
+                  ],
                 ]),
               ),
             ),

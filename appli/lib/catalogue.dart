@@ -1,5 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'api.dart';
+import 'etat.dart';
 import 'theme.dart';
 import 'deposer.dart';
 import 'fichiers.dart';
@@ -55,6 +59,16 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
 
   static const atelier = 'Impression Atelier';
   static const communication = 'Support de com’';
+  static const saison = 'Produits éphémères';
+  static const creationAtelier = 'Création à l’atelier';
+
+  static const saisons = <String, (String, Color)>{
+    'noel': ('Noël', Color(0xFFA32039)),
+    'paques': ('Pâques', Color(0xFF9B64B4)),
+    'ete': ('Été', Color(0xFFD59C14)),
+    'halloween': ('Halloween', Color(0xFFCE681B)),
+    'black-friday': ('Black Friday', Color(0xFF171717)),
+  };
 
   static const produits = [
     (
@@ -77,19 +91,27 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
     ('bache', 'baches', 'Bâche', 'PVC 510 g, au m² · sur mesure'),
   ];
 
-  Widget _ligne(
-      String nom, String sousTitre, String image, Widget Function() ouvrir) {
+  Widget _ligne(String nom, String sousTitre, String image, VoidCallback ouvrir,
+      {String? photoUrl, Color? accent}) {
     return InkWell(
-      onTap: () => Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => ouvrir())),
+      onTap: ouvrir,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration:
-            const BoxDecoration(border: Border(bottom: BorderSide(color: kT))),
+        decoration: BoxDecoration(
+            border: Border(
+                bottom: BorderSide(
+                    color: accent ?? kT, width: accent == null ? 1 : 2))),
         child: Row(children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
-            child: Image.asset(image, width: 76, height: 76, fit: BoxFit.cover),
+            child: photoUrl == null
+                ? Image.asset(image, width: 76, height: 76, fit: BoxFit.cover)
+                : Image.network('${Api.base}$photoUrl',
+                    width: 76,
+                    height: 76,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, erreur, trace) => Image.asset(image,
+                        width: 76, height: 76, fit: BoxFit.cover)),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -106,6 +128,81 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
     );
   }
 
+  void _naviguer(Widget Function() page) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => page()));
+  }
+
+  bool _ajoutEnCours = false;
+
+  Future<void> _ajouterProduit(ProdGestion produit) async {
+    if (_ajoutEnCours) return;
+    final fiche = produit.vars.single;
+    final ref = fiche['ref'].toString();
+    final creation = fiche['creation'];
+    final promo = fiche['promo'];
+    final prix = (promo is Map ? promo['ttc'] : null) ?? fiche['ttc'];
+    final centimes = ((prix as num) * 100).round();
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(produit.libelle),
+        content: SingleChildScrollView(
+            child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if ((fiche['description'] ?? '').toString().isNotEmpty) ...[
+              Text(fiche['description'].toString()),
+              const SizedBox(height: 8),
+            ],
+            Text(
+                '${(centimes / 100).toStringAsFixed(2).replaceAll('.', ',')} € TTC'),
+            if (creation is Map)
+              Text(
+                  'Lot de ${creation['quantite']} pièces · ${creation['largeur']} × ${creation['hauteur']} mm'),
+            if (fiche['ecoParticipationTtc'] is num)
+              Text(
+                  'Dont ${(fiche['ecoParticipationTtc'] as num).toStringAsFixed(2).replaceAll('.', ',')} € d’éco-participation TTC'),
+          ],
+        )),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Annuler')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Ajouter au panier')),
+        ],
+      ),
+    );
+    if (!mounted || confirme != true || _ajoutEnCours) return;
+    _ajoutEnCours = true;
+    try {
+      final r = await Api.post('/api/commande-v2/creer', {
+        'lignes': jsonEncode([
+          {'ref': ref, 'qte': 1}
+        ]),
+        'panierId': await Api.panierId(),
+        'canal': 'appli',
+        'prixAttenduCentimes': centimes,
+      });
+      if (!mounted) return;
+      if (r.ok && r.m['id'] is String && r.m['total'] is num) {
+        etat.ajouter(Ligne(produit.libelle, ref, produit.image,
+            ((r.m['total'] as num) * 100).round(),
+            id: r.m['id'] as String, references: [ref]));
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Produit ajouté au panier.')));
+      } else {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(r.erreur)));
+        await _rafraichir();
+      }
+    } finally {
+      _ajoutEnCours = false;
+    }
+  }
+
   Widget _produit((String, String, String, String) p) {
     final prod = switch (p.$2) {
       'documents' || 'plans' || 'affiches' => ProdImpression(p.$2),
@@ -118,11 +215,11 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
         p.$3,
         p.$4,
         prod.image,
-        () => switch (p.$2) {
+        () => _naviguer(() => switch (p.$2) {
               'documents' => const Deposer(),
               'plans' || 'affiches' => Deposer(type: p.$2),
               _ => MesFichiers(prod),
-            });
+            }));
   }
 
   @override
@@ -146,10 +243,32 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
     bool cherche(String nom) => nom.toLowerCase().contains(recherche);
     final liste =
         produits.where((p) => disponible(p) && cherche('${p.$3} ${p.$4}'));
+    final livresPhoto = actifs.where((p) =>
+        p['famille'] == 'livre' &&
+        p['ref'] == 'LIV-0001' &&
+        cherche((p['nom'] ?? '').toString()));
     final impressions = filtre == 'Tout' || filtre == atelier
         ? [
             for (final p in liste)
-              if (p.$1 != 'bache') _produit(p)
+              if (p.$1 != 'bache') _produit(p),
+            for (final livre in livresPhoto)
+              _ligne(
+                livre['nom'].toString(),
+                'Créer mon livre photo',
+                ProdPhoto().image,
+                () async {
+                  final ouvert = await launchUrl(
+                    Uri.parse('${Api.base}/livre-photo.html?appli=1'),
+                    mode: LaunchMode.externalApplication,
+                  );
+                  if (!ouvert && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content:
+                          Text('Impossible d’ouvrir l’éditeur du livre photo.'),
+                    ));
+                  }
+                },
+              )
           ]
         : <Widget>[];
     final supports = filtre == atelier
@@ -160,12 +279,45 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
                 if (p.$1 == 'bache') _produit(p),
             for (final p in extras)
               if (p.vars.isNotEmpty &&
+                  !p.ephemere &&
                   cherche(p.libelle) &&
                   (filtre == 'Tout' ||
                       filtre == communication ||
                       Tarifs.categorieSupport(p.g) == filtre))
                 _ligne(p.libelle, 'Choisir les options', p.image,
-                    () => MesFichiers(p)),
+                    () => _naviguer(() => MesFichiers(p))),
+          ];
+    final creations = filtre != 'Tout' && filtre != creationAtelier
+        ? <Widget>[]
+        : [
+            for (final p in actifs)
+              if (p['famille'] == 'creation' &&
+                  p['creation'] is Map &&
+                  p['ttc'] is num &&
+                  cherche(p['nom'].toString()))
+                _ligne(
+                    p['nom'].toString(),
+                    'Lot de ${p['creation']['quantite']} pièces',
+                    'assets/img/accueil-ephemere.jpg',
+                    () => _ajouterProduit(ProdGestion({
+                          'produit': p['nom'],
+                          'ephemere': true,
+                          'variantes': [p]
+                        })),
+                    photoUrl: p['photoUrl'] as String?),
+          ];
+    final saisonniers = filtre != 'Tout' && filtre != saison
+        ? <Widget>[]
+        : [
+            for (final p in extras)
+              if (p.ephemere && p.vars.isNotEmpty && cherche(p.libelle))
+                _ligne(
+                    p.libelle,
+                    saisons[p.vars.single['saison']]?.$1 ?? 'Voir le produit',
+                    p.image,
+                    () => _ajouterProduit(p),
+                    photoUrl: p.vars.single['photoUrl'] as String?,
+                    accent: saisons[p.vars.single['saison']]?.$2),
           ];
     return ListView(padding: const EdgeInsets.all(16), children: [
       Container(
@@ -196,6 +348,8 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
           'Tout',
           atelier,
           communication,
+          creationAtelier,
+          saison,
           if (widget.filtreInitial != 'Tout') widget.filtreInitial
         ])
           ChoiceChip(
@@ -211,7 +365,9 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
       ]),
       for (final (nom, lignes) in [
         (atelier, impressions),
-        (communication, supports)
+        (communication, supports),
+        (creationAtelier, creations),
+        (saison, saisonniers)
       ])
         if (lignes.isNotEmpty) ...[
           Padding(
@@ -220,7 +376,10 @@ class _CatalogueState extends State<Catalogue> with WidgetsBindingObserver {
           ),
           ...lignes,
         ],
-      if (impressions.isEmpty && supports.isEmpty)
+      if (impressions.isEmpty &&
+          supports.isEmpty &&
+          creations.isEmpty &&
+          saisonniers.isEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 16),
           child: Text(

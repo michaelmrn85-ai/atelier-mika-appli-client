@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'theme.dart';
@@ -48,7 +49,10 @@ class _PaiementWebState extends State<PaiementWeb> {
       if (location.origin !== 'https://p.monetico-services.com' ||
           window.__atelierTraitement || !window.AtelierPaiement) return;
       window.__atelierTraitement = true;
-      const signaler = () => window.AtelierPaiement.postMessage('validation');
+      const signaler = () => {
+        document.activeElement?.blur();
+        window.AtelierPaiement.postMessage('validation');
+      };
       document.addEventListener('submit', signaler, true);
       // Certains boutons Monetico lancent une requête sans soumettre le formulaire.
       document.addEventListener('click', (event) => {
@@ -133,6 +137,8 @@ class _PaiementWebState extends State<PaiementWeb> {
 
   void _signalerTraitement() {
     if (!mounted || ferme || traitement) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.hide'));
     setState(() => traitement = true);
     _attente?.cancel();
     _attente = Timer(const Duration(seconds: 12), () {
@@ -162,41 +168,44 @@ class _PaiementWebState extends State<PaiementWeb> {
           if (charge && !traitement)
             const Center(child: CircularProgressIndicator(color: kN)),
           if (traitement)
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 12,
-              child: SafeArea(
-                top: false,
-                child: IgnorePointer(
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Material(
-                      elevation: 5,
-                      borderRadius: BorderRadius.circular(14),
-                      color: Colors.white,
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Row(children: [
-                          const SizedBox(
-                            width: 23,
-                            height: 23,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 3, color: kV),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                              child: Column(
+            const Positioned.fill(
+              child: ModalBarrier(
+                color: Color(0x660D0F0D),
+                dismissible: false,
+              ),
+            ),
+          if (traitement)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Material(
+                    elevation: 8,
+                    borderRadius: BorderRadius.circular(18),
+                    color: Colors.white,
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const SizedBox(
+                          width: 23,
+                          height: 23,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 3, color: kV),
+                        ),
+                        const SizedBox(width: 14),
+                        Flexible(
+                          child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text('Paiement en cours…', style: titre(15)),
+                              Text('Paiement en cours…', style: titre(16)),
                               Text('La banque traite votre demande.',
                                   style: texte(13, c: kG)),
                             ],
-                          )),
-                        ]),
-                      ),
+                          ),
+                        ),
+                      ]),
                     ),
                   ),
                 ),
