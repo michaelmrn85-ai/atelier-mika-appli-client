@@ -972,9 +972,10 @@ class _MesFichiersState extends State<MesFichiers> {
   @override
   Widget build(BuildContext context) {
     final n = fics.length;
-    final nOk = fics.where((f) => f.ok).length;
-    final total = fics.fold<int>(0, (a, f) => a + (_prix(f) ?? 0));
-    final prixConfirmes = fics.every(_prixConfirme);
+    final valides = fics.where((f) => f.ok);
+    final nOk = valides.length;
+    final prixConfirmes = valides.every(_prixConfirme);
+    final total = valides.fold<int>(0, (a, f) => a + (_prix(f) ?? 0));
     final premier = fics.where((x) => !x.ok).isEmpty ? null : fics.firstWhere((x) => !x.ok);
     final String labelBouton = envoi ? 'Envoi…' : n == 0 ? 'Choisir mes fichiers' : nOk == n ? 'Ajouter au panier' : 'Valider';
     final VoidCallback? actionBouton = envoi ? null : n == 0 ? _choisir : nOk == n ? _ajouter : (premier == null ? null : () => _valider(premier));
@@ -1021,7 +1022,11 @@ class _MesFichiersState extends State<MesFichiers> {
           ),
       ])),
       ]),
-      bottomNavigationBar: CartePrix(n == 0 ? '—' : prixConfirmes ? euros(total) : fics.any((f) => _enCours.contains(_cle(f))) ? 'Calcul du tarif…' : 'Tarif à confirmer', labelBouton, actionBouton),
+      bottomNavigationBar: CartePrix(
+        nOk > 0 && prixConfirmes ? euros(total) : null,
+        labelBouton,
+        actionBouton,
+      ),
     );
   }
 }

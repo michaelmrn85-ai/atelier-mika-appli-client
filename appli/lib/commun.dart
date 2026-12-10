@@ -222,11 +222,11 @@ class EnteteM extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(18, 16 + MediaQuery.of(context).padding.top, 18, 16),
         decoration: const BoxDecoration(color: kN, border: Border(bottom: BorderSide(color: kV, width: 5))),
         child: Row(children: [
-          SizedBox(width: 108, child: SvgPicture.asset('assets/logo/logo-complet-blanc-vert.svg', fit: BoxFit.contain)),
+          SizedBox(width: 96, child: SvgPicture.asset('assets/logo/logo-complet-blanc-vert.svg', fit: BoxFit.contain)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(titreTxt, style: titre(18, c: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(titreTxt, style: titre(16, c: Colors.white)),
               Text(sous, style: texte(12, c: const Color(0xFFC9D2C4), w: FontWeight.w500)),
             ]),
           ),
@@ -236,7 +236,8 @@ class EnteteM extends StatelessWidget {
 
 /// Carte du prix des maquettes 2027 : total TTC à gauche, bouton noir à droite
 class CartePrix extends StatelessWidget {
-  final String total, label;
+  final String? total;
+  final String label;
   final VoidCallback? onTap;
   const CartePrix(this.total, this.label, this.onTap, {super.key});
   @override
@@ -245,7 +246,16 @@ class CartePrix extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text.rich(TextSpan(children: [TextSpan(text: total, style: titre(20)), TextSpan(text: ' TTC', style: texte(12, c: kG))])),
+          Flexible(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text('Fichiers validés', style: texte(12, c: kG)),
+              if (total != null) Text.rich(TextSpan(children: [
+                TextSpan(text: total, style: titre(20)),
+                TextSpan(text: ' TTC', style: texte(12, c: kG)),
+              ])),
+            ]),
+          ),
+          const SizedBox(width: 8),
           GestureDetector(
             onTap: onTap,
             child: Container(
@@ -253,7 +263,7 @@ class CartePrix extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 18),
               alignment: Alignment.center,
               decoration: BoxDecoration(color: onTap == null ? const Color(0xFF2F342F) : kN, borderRadius: BorderRadius.circular(12)),
-              child: Text(label, style: texte(14, c: onTap == null ? const Color(0xFF8A9486) : Colors.white, w: FontWeight.w800)),
+              child: Text(label, style: titre(14, c: onTap == null ? const Color(0xFF8A9486) : Colors.white)),
             ),
           ),
         ]),

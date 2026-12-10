@@ -10,7 +10,7 @@ const kT = Color(0xFFE3E8DF);
 const kD = Color(0xFFF1FFE5);
 
 TextStyle titre(double s, {Color c = kN}) =>
-    GoogleFonts.montserrat(fontSize: s, fontWeight: FontWeight.w800, color: c, height: 1.15);
+    GoogleFonts.outfit(fontSize: s, fontWeight: FontWeight.w800, color: c, height: 1.15);
 TextStyle texte(double s, {Color c = kN, FontWeight w = FontWeight.w400}) =>
     GoogleFonts.inter(fontSize: s, fontWeight: w, color: c, height: 1.35);
 
@@ -19,6 +19,7 @@ ThemeData theme() => ThemeData(
       scaffoldBackgroundColor: Colors.white,
       colorScheme: ColorScheme.fromSeed(seedColor: kV, primary: kN),
       textTheme: GoogleFonts.interTextTheme(),
+      appBarTheme: AppBarTheme(titleTextStyle: titre(16)),
     );
 
 /// Bouton vert principal (hauteur 54, comme sur la maquette)
@@ -52,7 +53,7 @@ class BoutonContour extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
               border: Border.all(color: noir ? kN : kT, width: 1.5), borderRadius: BorderRadius.circular(14)),
-          child: Text(label, style: texte(15, w: FontWeight.w700)),
+          child: Text(label, style: titre(15)),
         ),
       );
 }
@@ -184,7 +185,7 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
       padding: EdgeInsets.fromLTRB(retour ? 6 : 16, haut + (fete ? 8 : 0), 16, 0),
       child: Row(children: [
         if (retour) IconButton(onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.arrow_back, color: Colors.white)),
-        Expanded(child: titreTxt != null ? Text(titreTxt!, style: titre(18, c: Colors.white)) : const _Logo()),
+        Expanded(child: titreTxt != null ? Text(titreTxt!, style: titre(16, c: Colors.white), maxLines: 2, overflow: TextOverflow.ellipsis) : const _Logo()),
         if (panier)
           GestureDetector(
               onTap: () {
