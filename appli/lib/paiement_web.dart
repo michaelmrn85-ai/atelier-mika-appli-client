@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -14,10 +16,11 @@ class PaiementWeb extends StatefulWidget {
 
 class _PaiementWebState extends State<PaiementWeb> {
   late final WebViewController c;
-  bool charge = true, ferme = false;
+  bool charge = true, ferme = false, traitement = false;
+  Timer? _attente;
 
   // Ajustement visuel de la page hébergée, y compris après un changement de taille.
-  static const _js = """
+  static const _js = r"""
     (() => {
       const root = document.documentElement;
       const body = document.body;
@@ -41,6 +44,22 @@ class _PaiementWebState extends State<PaiementWeb> {
         document.fonts?.ready.then(ajuster);
       }
       requestAnimationFrame(ajuster);
+
+      if (location.origin !== 'https://p.monetico-services.com' ||
+          window.__atelierTraitement || !window.AtelierPaiement) return;
+      window.__atelierTraitement = true;
+      const signaler = () => window.AtelierPaiement.postMessage('validation');
+      document.addEventListener('submit', signaler, true);
+      // Certains boutons Monetico lancent une requête sans soumettre le formulaire.
+      document.addEventListener('click', (event) => {
+        const bouton = event.target.closest?.('button, input[type="submit"], [role="button"]');
+        if (!bouton || bouton.disabled) return;
+        const libelle = (bouton.getAttribute('aria-label') ||
+          bouton.value || bouton.textContent || '').trim().toLowerCase();
+        if (!/^(payer(?:\s|$)|valider le paiement$|confirmer le paiement$)/.test(libelle)) return;
+        if (bouton.form && !bouton.form.checkValidity()) return;
+        signaler();
+      }, true);
     })();
   """;
 
@@ -66,6 +85,13 @@ class _PaiementWebState extends State<PaiementWeb> {
     if (plateforme is AndroidWebViewController) {
       await plateforme.setUseWideViewPort(true);
     }
+    await c.addJavaScriptChannel('AtelierPaiement',
+        onMessageReceived: (m) async {
+      if (m.message != 'validation' || !mounted || ferme || traitement) return;
+      final url = Uri.tryParse(await c.currentUrl() ?? '');
+      if (url?.scheme == 'https' && url?.host == 'p.monetico-services.com')
+        _signalerTraitement();
+    });
     await c.setNavigationDelegate(NavigationDelegate(
       onNavigationRequest: (r) {
         final uri = Uri.tryParse(r.url);
@@ -79,21 +105,51 @@ class _PaiementWebState extends State<PaiementWeb> {
         }
         return NavigationDecision.navigate;
       },
+      onWebResourceError: (erreur) {
+        if (erreur.isForMainFrame != true || !mounted || ferme) return;
+        _attente?.cancel();
+        setState(() {
+          charge = false;
+          traitement = false;
+        });
+      },
       onPageStarted: (_) {
         if (mounted && !ferme) setState(() => charge = true);
       },
       onPageFinished: (_) async {
         await _ajuster();
         Future.delayed(const Duration(milliseconds: 600), _ajuster);
-        if (mounted && !ferme) setState(() => charge = false);
+        if (mounted && !ferme) {
+          _attente?.cancel();
+          setState(() {
+            charge = false;
+            traitement = false;
+          });
+        }
       },
     ));
     if (mounted) await c.loadRequest(Uri.parse(widget.url));
   }
 
+  void _signalerTraitement() {
+    if (!mounted || ferme || traitement) return;
+    setState(() => traitement = true);
+    _attente?.cancel();
+    _attente = Timer(const Duration(seconds: 12), () {
+      if (mounted && !ferme) setState(() => traitement = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _attente?.cancel();
+    super.dispose();
+  }
+
   void _fermer() {
     if (ferme || !mounted) return;
     ferme = true;
+    _attente?.cancel();
     Navigator.of(context).pop(true);
   }
 
@@ -103,7 +159,49 @@ class _PaiementWebState extends State<PaiementWeb> {
             titreTxt: 'Paiement sécurisé', retour: true, panier: false),
         body: Stack(children: [
           WebViewWidget(controller: c),
-          if (charge) const Center(child: CircularProgressIndicator(color: kN)),
+          if (charge && !traitement)
+            const Center(child: CircularProgressIndicator(color: kN)),
+          if (traitement)
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 12,
+              child: SafeArea(
+                top: false,
+                child: IgnorePointer(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Material(
+                      elevation: 5,
+                      borderRadius: BorderRadius.circular(14),
+                      color: Colors.white,
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(children: [
+                          const SizedBox(
+                            width: 23,
+                            height: 23,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 3, color: kV),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                              child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text('Paiement en cours…', style: titre(15)),
+                              Text('La banque traite votre demande.',
+                                  style: texte(13, c: kG)),
+                            ],
+                          )),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ]),
       );
 }
