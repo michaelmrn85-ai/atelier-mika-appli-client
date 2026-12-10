@@ -358,7 +358,9 @@ class _LivraisonState extends State<_LivraisonMode> {
           etat.mondialMode = 'Point relais';
         if (_typeFavori != null &&
             _tousLesPoints.any((p) => p['id'].toString() == _favori)) {
-          etat.mondialMode = _typeFavori!;
+          final point =
+              _tousLesPoints.firstWhere((p) => p['id'].toString() == _favori);
+          etat.mondialMode = _estLocker(point) ? 'Locker' : 'Point relais';
           etat.relaisId = _favori!;
         }
         _appliquerOptions();
@@ -415,20 +417,24 @@ class _LivraisonState extends State<_LivraisonMode> {
       .cast<Map<String, dynamic>?>()
       .firstWhere((m) => m!['domicile'] == true, orElse: () => null);
 
+  bool _estLocker(Map<String, dynamic> point) =>
+      point['locker'] == true ||
+      RegExp(r'^(locker|consigne)\b', caseSensitive: false)
+          .hasMatch((point['nom'] ?? '').toString().trimLeft());
+
   List<Map<String, dynamic>> get _tousLesPoints {
     final src = modeRelais != null ? modeRelais!['points'] : opt?['points'];
+    final poids = opt?['poidsKg'];
+    final limiteLocker = poids is num && poids > 25;
     return [
-      for (final p in (src as List? ?? [])) Map<String, dynamic>.from(p as Map)
-    ];
+      for (final p in (src as List? ?? []).whereType<Map>())
+        Map<String, dynamic>.from(p),
+    ].where((p) => !limiteLocker || !_estLocker(p)).toList();
   }
 
   List<Map<String, dynamic>> get points {
-    var l = _tousLesPoints;
-    if (etat.mondialMode == 'Locker')
-      l = l.where((p) => p['locker'] == true).toList();
-    if (etat.mondialMode == 'Point relais')
-      l = l.where((p) => p['locker'] != true).toList();
-    return l;
+    final casier = etat.mondialMode == 'Locker';
+    return _tousLesPoints.where((p) => _estLocker(p) == casier).toList();
   }
 
   void _appliquerOptions() {
@@ -531,7 +537,10 @@ class _LivraisonState extends State<_LivraisonMode> {
         if (etat.mondialMode != 'Domicile') ...[
           espace(12),
           if (points.isEmpty)
-            Text('Aucun point trouvé : essayez un autre code postal.',
+            Text(
+                etat.mondialMode == 'Locker'
+                    ? 'Aucun Locker disponible pour cette adresse et ce colis.'
+                    : 'Aucun Point Relais disponible pour cette adresse et ce colis.',
                 style: texte(13, c: kG)),
           for (final p in points)
             Padding(
@@ -655,7 +664,11 @@ class _LivraisonState extends State<_LivraisonMode> {
       if (mode == 'mondial' &&
           relais &&
           etat.mondialMode != 'Domicile' &&
-          etat.relaisId.isEmpty) return _msg('Choisissez votre point relais.');
+          !points.any((p) => p['id'].toString() == etat.relaisId)) {
+        return _msg(etat.mondialMode == 'Locker'
+            ? 'Choisissez un Locker disponible.'
+            : 'Choisissez un Point Relais disponible.');
+      }
       if (mode == 'mondial' &&
           relais &&
           !RegExp(r'^(\+33|0033|0)[67]\d{8}$')
