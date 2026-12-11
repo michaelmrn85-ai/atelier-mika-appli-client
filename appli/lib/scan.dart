@@ -118,7 +118,7 @@ class LettrePereNoel extends StatefulWidget {
 }
 
 class _LettrePereNoelState extends State<LettrePereNoel> {
-  final code = TextEditingController(), prenom = TextEditingController(), contact = TextEditingController();
+  final prenom = TextEditingController(), contact = TextEditingController();
   List<String> pages = [];
   bool occupe = false, adulte = false, envoyee = false;
   String erreur = '';
@@ -142,16 +142,22 @@ class _LettrePereNoelState extends State<LettrePereNoel> {
     try {
       final f = await _pdf(pages);
       final r = await http.post(Uri.parse('${Api.base}/api/pere-noel'), headers: {
+        ...Api.enteteCompte,
         'Content-Type': 'application/pdf',
         'X-Prenom': Uri.encodeComponent(prenom.text.trim()),
         'X-Contact': Uri.encodeComponent(contact.text.trim()),
         'X-Adulte': '1',
-        'X-Code': Uri.encodeComponent(code.text.trim()),
       }, body: await f.readAsBytes()).timeout(const Duration(seconds: 40));
       if (r.statusCode >= 200 && r.statusCode < 300) {
         if (mounted) setState(() => envoyee = true);
       } else {
-        if (mounted) setState(() => erreur = r.body.contains('fermée') ? 'La boîte aux lettres est fermée : la dernière liste était attendue le 22 décembre.' : 'L’envoi n’a pas abouti. Réessayez.');
+        if (mounted) {
+          setState(() => erreur = r.statusCode == 401
+              ? 'Connectez-vous à votre compte pour envoyer la lettre au Père Noël.'
+              : r.statusCode == 403 && !r.body.contains('fermée')
+                  ? 'La lettre au Père Noël est réservée aux clients qui ont commandé le Kit du Père Noël.'
+                  : r.body.contains('fermée') ? 'La boîte aux lettres est fermée : la dernière liste était attendue le 22 décembre.' : 'L’envoi n’a pas abouti. Réessayez.');
+        }
       }
     } catch (_) {
       if (mounted) setState(() => erreur = 'Pas de connexion. Réessayez.');
@@ -198,7 +204,6 @@ class _LettrePereNoelState extends State<LettrePereNoel> {
                     decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(16)),
                     child: Text('Envoie ta liste au Père Noël. Réservé au Kit du Père Noël acheté chez Atelier Mika.', style: texte(14, w: FontWeight.w600))),
                 const SizedBox(height: 16),
-                _champ('Code du kit (au dos de l’enveloppe)', code, aide: 'PN-…'),
                 _champ('Prénom de l’enfant', prenom),
                 _champ('Téléphone ou e-mail d’un adulte', contact),
                 Text('Sa liste', style: titre(14)),

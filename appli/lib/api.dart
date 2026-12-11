@@ -28,6 +28,9 @@ class Api {
 
   static bool get connecte => _cookie.isNotEmpty;
 
+  /// En-têtes d'identification du client connecté (pour les envois binaires faits hors Api)
+  static Map<String, String> get enteteCompte => {'X-Atelier-Appli': 'android', if (_cookie.isNotEmpty) 'Cookie': 'am_compte=$_cookie'};
+
   static Map<String, String> get _h => {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
