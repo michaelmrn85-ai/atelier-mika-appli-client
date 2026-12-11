@@ -417,7 +417,7 @@ class BandeSaison extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
           decoration: BoxDecoration(color: st[2], borderRadius: BorderRadius.circular(99), border: st[4] == null ? null : Border.all(color: st[4]!, width: 1.5)),
-          child: Text(msg, maxLines: 1, overflow: TextOverflow.ellipsis, style: texte(11.5, c: st[3], w: FontWeight.w700)),
+          child: Text(msg, maxLines: 1, overflow: TextOverflow.ellipsis, style: texte(11.5, c: st[3]!, w: FontWeight.w700)),
         ),
       ]),
     );
