@@ -87,6 +87,17 @@ class Familles extends ChangeNotifier {
     if (v.isEmpty && g.isEmpty) {
       // supports de com' (flyers, cartes, set de table…) : mêmes photos que le site, clé « g|sup-<produit>-<format> »
       final n = '${t.nom} $l'.toLowerCase();
+      String sans(String x) => x.toLowerCase().replaceAll(RegExp('[àâä]'), 'a').replaceAll(RegExp('[éèêë]'), 'e').replaceAll(RegExp('[îï]'), 'i').replaceAll(RegExp('[ôö]'), 'o').replaceAll(RegExp('[ùûü]'), 'u').replaceAll('ç', 'c');
+      final mt = n.contains('flyer') ? 'flyer' : n.contains('carte') || n.contains('p=cv') ? 'carte' : n.contains('set') ? 'set' : n.contains('menu') ? 'menu' : '';
+      // clés exactes que la Gestion enregistre et que le site lit (« g|sup-<produit>-<format> », avec ou sans tirets)
+      for (final g in Tarifs.supportsGestion) {
+        if (mt.isEmpty || !sans('${g['produit']}').contains(mt)) continue;
+        final b = sans('${g['produit']}-${g['format']}');
+        for (final c in ['g|sup-${b.replaceAll(RegExp('[^a-z0-9]+'), '')}', 'g|sup-${b.replaceAll(RegExp('[^a-z0-9]+'), '-')}']) {
+          final v = '${groupeVis[c] ?? ''}';
+          if (v.isNotEmpty) return v;
+        }
+      }
       final mot = n.contains('flyer') ? 'flyer' : n.contains('carte') || n.contains('p=cv') ? 'carte' : n.contains('set') ? 'set' : n.contains('menu') ? 'menu' : '';
       if (mot.isNotEmpty) {
         for (final e in groupeVis.entries) {
@@ -158,7 +169,7 @@ class Familles extends ChangeNotifier {
   String nomFamille(String k) => k == 'saison' ? (ecrans['saison']?.titre ?? 'Saison') : (ecrans[k]?.titre ?? '');
 }
 
-const _assets = {'affiches.jpg', 'baches.jpg', 'brochures.jpg', 'cartes.jpg', 'depliants.jpg', 'documents.jpg', 'flyers.jpg', 'menus.jpg', 'photos.jpg', 'plans.jpg', 'sets.jpg'};
+const _assets = {'affiches.jpg', 'brochures.jpg', 'cartes.jpg', 'documents.jpg', 'flyers.jpg', 'photos.jpg', 'plans.jpg'};
 
 IconData iconeDe(String nom, String icone) {
   switch (icone) {
@@ -185,12 +196,7 @@ IconData iconeDe(String nom, String icone) {
 /// Visuel d'une tuile : photo envoyée dans la Gestion, image de l'appli, photo du produit, sinon pictogramme sur fond vert pâle
 Widget visuelTuile(Tuile t, double l, double h, {double r = 14, Color fond = kD}) {
   final p = t.ref.isNotEmpty ? Familles.i.produit(t.ref) : null;
-  var img = t.img;
-  if (img.isEmpty || !_assets.contains(img)) {
-    // même secours que le site quand aucune photo n'est choisie dans la Gestion
-    final n = t.nom.toLowerCase();
-    img = n.contains('set') ? 'sets.jpg' : n.contains('menu') ? 'menus.jpg' : n.contains('bâche') || n.contains('bache') ? 'baches.jpg' : n.contains('dépliant') || n.contains('depliant') ? 'depliants.jpg' : img;
-  }
+  final img = t.img == 'baches.jpg' ? 'affiches.jpg' : t.img == 'depliants.jpg' ? 'brochures.jpg' : t.img;
   Widget picto() => Container(width: l, height: h, color: fond, child: Icon(iconeDe(t.nom, t.icone), size: h * 0.4, color: fond == kN ? kV : kN));
   Widget w;
   final gp = Familles.i.photoGroupe(t);
