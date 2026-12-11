@@ -2,10 +2,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'theme.dart';
+import 'api.dart';
 
 /// Calendrier de l'avent : du 1er au 23 décembre 2026, une carte à gratter par jour (une fois par jour).
 /// Les offres sont celles du site (tarifs.js) ; la remise est appliquée par le serveur au récapitulatif.
-const _offres = {
+const _offresOrigine = {
   1: 'Tirages photo 10×15', 2: 'Impression de documents', 3: 'Plastification', 4: 'Reliure', 5: 'Tirages photo 13×18',
   6: 'Toute la boutique (Saint-Nicolas)', 7: 'Affiches et plans jusqu’au A1', 8: 'Tirages photo A4', 9: 'Idées cadeaux',
   10: 'Menus de fêtes', 11: 'Impression de documents', 12: 'Tous les tirages photo', 13: 'Reliure', 14: 'Plastification',
@@ -15,12 +16,38 @@ const _offres = {
 
 const _fond = Color(0xFF8F1A24), _carte = Color(0xFFA31F2A), _or = Color(0xFFF2C94C), _orClair = Color(0xFFFFE08A), _vert = Color(0xFF1F6B2E);
 
+/// Offres réglées dans la Gestion (Promos > Calendrier de l'avent) : texte et remise de chaque jour, lus sur le serveur
+Map<int, String> _offres = Map.of(_offresOrigine);
+Map<int, String> _pcts = {};
+bool _actif = true;
+Future<void> chargerAvent() async {
+  final r = await Api.get('/api/avent');
+  if (!r.ok) return;
+  _actif = r.m['actif'] != false;
+  final j = r.m['jours'];
+  if (j is Map) {
+    final o = <int, String>{}, p = <int, String>{};
+    j.forEach((k, v) {
+      final n = int.tryParse('$k');
+      if (n != null && v is Map) {
+        o[n] = '${v['txt'] ?? ''}';
+        final pc = v['pct'];
+        p[n] = pc is num ? (pc == pc.roundToDouble() ? '${pc.toInt()}' : '$pc'.replaceAll('.', ',')) : '20';
+      }
+    });
+    _offres = o;
+    _pcts = p;
+  }
+}
+
 DateTime _paris() => DateTime.now().toUtc().add(const Duration(hours: 1));
 
 /// À appeler à l'ouverture de l'appli : montre la carte du jour si elle n'a pas encore été vue aujourd'hui.
 Future<void> montrerAvent(BuildContext context) async {
   final d = _paris();
   if (d.year != 2026 || d.month != 12 || d.day < 1 || d.day > 23) return;
+  await chargerAvent();
+  if (!_actif || !_offres.containsKey(d.day)) return;
   final cle = '2026-12-${d.day.toString().padLeft(2, '0')}';
   try {
     final p = await SharedPreferences.getInstance();
@@ -34,11 +61,12 @@ Future<void> montrerAvent(BuildContext context) async {
 /// Rouvre la carte du jour depuis l'accueil (du 1er au 23 décembre)
 bool aventOuvert() {
   final d = _paris();
-  return d.year == 2026 && d.month == 12 && d.day >= 1 && d.day <= 23;
+  return _actif && d.year == 2026 && d.month == 12 && d.day >= 1 && d.day <= 23;
 }
 
 Future<void> rouvrirAvent(BuildContext context) async {
-  if (!aventOuvert()) return;
+  await chargerAvent();
+  if (!aventOuvert() || !_offres.containsKey(_paris().day)) return;
   await showDialog(context: context, barrierDismissible: false, barrierColor: Colors.black87, builder: (_) => GratterAvent(jour: _paris().day));
 }
 
@@ -88,7 +116,7 @@ class _GratterAventState extends State<GratterAvent> {
                     child: Padding(
                       padding: const EdgeInsets.all(10),
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Text('−20 %', style: titre(54, c: const Color(0xFFFFF3C4))),
+                        Text('−${_pcts[widget.jour] ?? '20'} %', style: titre(54, c: const Color(0xFFFFF3C4))),
                         Text(txt, textAlign: TextAlign.center, style: titre(17, c: const Color(0xFFFFF8E6))),
                         const SizedBox(height: 4),
                         Text('Aujourd’hui seulement, déduit au récapitulatif', textAlign: TextAlign.center, style: texte(12, c: const Color(0xFFFFD9D9), w: FontWeight.w600)),
