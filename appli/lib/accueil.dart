@@ -186,8 +186,7 @@ class Accueil extends StatelessWidget {
               const noms = {'impression': 'Impression à l’atelier', 'supports': 'Supports com’', 'creation': 'Création atelier', 'saison': 'Saison'};
               const subs = {'impression': 'Copies, documents, photos', 'supports': 'Flyers, cartes, bâches', 'creation': 'Fait main à l’atelier', 'saison': 'Idées cadeaux'};
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                TitreSection('Que voulez-vous faire ?', s: 24),
-                if (prenom.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4, left: 16), child: Text('Bonjour $prenom', style: texte(14.5, c: kG))),
+                TitreSection(prenom.isNotEmpty ? 'Bonjour $prenom, que voulez-vous faire ?' : 'Que voulez-vous faire ?', s: 22),
                 const SizedBox(height: 14),
                 // toutes les familles qui ont des produits, visibles d'un coup d'œil (pas de défilement)
                 LayoutBuilder(builder: (ctx, box) {
