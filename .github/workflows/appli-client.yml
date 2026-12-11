@@ -25,6 +25,7 @@ jobs:
         run: |
           bash .github/scripts/manifeste.sh
           cp -r appli/icone/mipmap-* appli/android/app/src/main/res/
+          cp -r appli/icone/drawable appli/android/app/src/main/res/
           rm -f appli/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
       - name: Notifications (desugaring, autorisation)
         run: bash .github/scripts/notif.sh

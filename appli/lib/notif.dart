@@ -26,7 +26,7 @@ class Notif {
     } catch (_) {}
   }
 
-  static Future<void> _init() => _plugin.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+  static Future<void> _init() => _plugin.initialize(const InitializationSettings(android: AndroidInitializationSettings('@drawable/ic_stat_m')));
 
   /// À appeler quand le client est connecté : demande l'autorisation d'afficher des notifications
   static Future<void> autoriser() async {

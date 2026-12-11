@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icône des notifications : le M d'Atelier Mika en blanc (Android la teinte selon le thème) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="560" android:viewportHeight="560">
+  <group android:translateY="130">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M328.5 111.8 L254.0 25.0 L248.2 21.2 L242.2 18.8 L236.2 17.5 L184.0 17.5 L171.5 20.0 L158.0 25.5 L148.8 31.5 L139.2 40.2 L134.2 46.2 L127.0 57.2 L14.8 280.5 L15.0 282.5 L16.2 283.2 L135.8 283.2 L143.0 281.0 L148.8 276.0 L151.5 271.8 L203.2 163.8 L211.5 148.2 L215.5 146.8 L218.0 147.8 L219.8 149.5 L254.0 201.0 L255.8 202.5 L257.5 202.5 L328.8 114.0Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M484.0 167.5 L474.2 169.5 L461.5 175.0 L455.8 178.8 L444.5 190.0 L437.8 200.5 L434.0 209.5 L431.8 219.0 L431.2 228.5 L432.8 241.0 L437.8 253.8 L443.8 263.0 L453.2 272.5 L462.2 278.2 L471.8 282.0 L477.2 283.2 L489.2 283.8 L499.2 282.2 L508.2 279.0 L519.2 272.8 L528.8 264.0 L537.0 252.2 L542.0 241.0 L544.2 231.8 L544.5 219.2 L544.2 214.0 L543.2 212.2 L542.2 206.0 L537.8 196.0 L532.0 187.8 L524.0 179.8 L517.2 175.2 L504.2 169.5 L494.0 167.5Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M544.8 18.8 L542.2 16.8 L460.5 16.8 L448.2 18.8 L440.5 21.8 L431.5 27.0 L420.8 37.0 L331.8 142.8 L330.8 144.8 L293.0 188.8 L217.8 279.8 L217.5 282.5 L219.8 284.0 L331.0 283.2 L344.8 279.0 L351.2 275.5 L360.0 269.0 L366.0 263.0 L403.0 219.0 L458.8 155.2 L526.0 76.0 L544.2 55.8 L545.0 54.2Z"/>
+  </group>
+</vector>

@@ -11,4 +11,6 @@ for perm in READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_AUDIO READ_EXTERNAL_ST
   grep -q "tools:node=\"remove\".*$perm\|$perm.*tools:node=\"remove\"" "$f" || sed -i "0,/<application/s##<uses-permission android:name=\"android.permission.$perm\" tools:node=\"remove\"/>\n    <application#" "$f"
 done
 sed -i 's#android:label="[^"]*"#android:label="Atelier Mika"#' "$f"
+# Icône des notifications reçues quand l'appli est fermée : le M blanc (drawable ic_stat_m) au lieu de l'icône colorée de l'appli
+grep -q 'default_notification_icon' "$f" || sed -i 's#</application>#    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_m"/>\n    </application>#' "$f"
 grep -n 'INTERNET\|android:label' "$f"
