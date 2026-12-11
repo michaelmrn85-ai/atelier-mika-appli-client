@@ -12,6 +12,8 @@ import 'commun.dart';
 import 'avent.dart';
 import 'evenement.dart';
 import 'devis_valider.dart';
+import 'scan.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Version 3 : barre du bas Accueil, Imprimer, Compte, Menu ☰ (icônes au-dessus du nom) ; bouton rond de chat ; le panier s'ouvre par l'icône du haut
 class Coquille extends StatefulWidget {
@@ -21,9 +23,29 @@ class Coquille extends StatefulWidget {
 }
 
 class _CoquilleState extends State<Coquille> {
+  // Bulle du chat déplaçable (maquette validée le 11/12/2026) : la place choisie est retenue
+  double? bx, by;
+  Future<void> _lirePlace() async {
+    final p = await SharedPreferences.getInstance();
+    final x = p.getDouble('chat_x'), y = p.getDouble('chat_y');
+    if (x != null && y != null && mounted) setState(() {
+      bx = x;
+      by = y;
+    });
+  }
+
+  Future<void> _retenirPlace() async {
+    final p = await SharedPreferences.getInstance();
+    if (bx != null && by != null) {
+      await p.setDouble('chat_x', bx!);
+      await p.setDouble('chat_y', by!);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _lirePlace();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       () async {
         if (!mounted) return;
@@ -132,43 +154,68 @@ class _CoquilleState extends State<Coquille> {
                 Positioned.fill(child: GestureDetector(onTap: chat.fermer, child: const ColoredBox(color: Color(0x590D0F0D)))),
                 const Positioned(left: 12, right: 12, top: 12, bottom: 84, child: Chat()),
               ],
-            ]),
-            floatingActionButton: (i != 2 || chat.ouvert)
-                ? Stack(clipBehavior: Clip.none, children: [
-                    FloatingActionButton(
-                      onPressed: chat.basculer,
-                      backgroundColor: kN,
-                      foregroundColor: kV,
-                      elevation: 6,
-                      shape: const CircleBorder(),
-                      tooltip: chat.ouvert ? 'Fermer le chat' : 'Chat avec l’atelier',
-                      child: Icon(chat.ouvert ? Icons.close_rounded : Icons.chat_bubble_outline_rounded, size: chat.ouvert ? 26 : 25),
-                    ),
-                    if (!chat.ouvert && chat.nonLus > 0)
-                      Positioned(
-                        top: -3,
-                        right: -3,
-                        child: Container(
-                          width: 22,
-                          height: 22,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(color: kV, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-                          child: Text('${chat.nonLus > 9 ? '9+' : chat.nonLus}', style: titre(10.5)),
+              if (i != 2 || chat.ouvert)
+                Positioned.fill(child: LayoutBuilder(builder: (ctx, box) {
+                  final w = box.maxWidth, h = box.maxHeight;
+                  final double x = (bx ?? w - 72).clamp(4.0, w - 60).toDouble(), y = (by ?? h - 72).clamp(4.0, h - 60).toDouble();
+                  return Stack(children: [
+                    Positioned(
+                    left: x,
+                    top: y,
+                    child: GestureDetector(
+                      onPanUpdate: (d) => setState(() {
+                        bx = (x + d.delta.dx).clamp(4.0, w - 60).toDouble();
+                        by = (y + d.delta.dy).clamp(4.0, h - 60).toDouble();
+                      }),
+                      onPanEnd: (_) => _retenirPlace(),
+                      child: Stack(clipBehavior: Clip.none, children: [
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(color: kN, shape: BoxShape.circle, boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 8, offset: Offset(0, 3))]),
+                          child: IconButton(
+                            onPressed: chat.basculer,
+                            tooltip: chat.ouvert ? 'Fermer le chat' : 'Chat avec l’atelier (glissez pour déplacer)',
+                            icon: Icon(chat.ouvert ? Icons.close_rounded : Icons.chat_bubble_outline_rounded, size: chat.ouvert ? 26 : 25, color: kV),
+                          ),
                         ),
-                      ),
-                  ])
-                : null,
+                        if (!chat.ouvert && chat.nonLus > 0)
+                          Positioned(
+                            top: -3,
+                            right: -3,
+                            child: Container(
+                              width: 22,
+                              height: 22,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(color: kV, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                              child: Text('${chat.nonLus > 9 ? '9+' : chat.nonLus}', style: titre(10.5)),
+                            ),
+                          ),
+                      ]),
+                    ),
+                  ),
+                  ]);
+                })),
+            ]),
             bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
               if (barre != null && (i == 0 || i == 1 || i == 4)) barre,
               Container(
                 decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: kT, width: 1.5))),
                 child: Row(children: [
                   // maquette validée le 10/12/2026 : icône au-dessus du nom ; « Menu » ouvre l'atelier et les pages légales
-                  for (final t in const [(Icons.home_outlined, 'Accueil', 0), (Icons.grid_view_outlined, 'Imprimer', 1), (Icons.person_outline, 'Compte', 4), (Icons.menu, 'Menu', -1)])
+                  for (final t in [(Icons.home_outlined, 'Accueil', 0), (Icons.document_scanner_outlined, 'Scan doc', -2), if (boiteOuverte()) (Icons.mail_outline, 'Père Noël', -3), (Icons.person_outline, 'Compte', 4), (Icons.menu, 'Menu', -1)])
                     Expanded(
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () {
+                          if (t.$3 == -2) {
+                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ScanDoc()));
+                            return;
+                          }
+                          if (t.$3 == -3) {
+                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LettrePereNoel()));
+                            return;
+                          }
                           if (t.$3 < 0) {
                             ouvrirMenu(context);
                             return;

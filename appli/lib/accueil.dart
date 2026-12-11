@@ -176,37 +176,43 @@ class Accueil extends StatelessWidget {
                       ),
                     ]),
                   )),
-        // Accueil par famille (11/12/2026) : une ligne par famille, dans l'ordre de la Gestion, « Voir tout » en haut, pas de case « + »
+        // Accueil de la maquette validée (11/12/2026) : « Que voulez-vous faire ? » et les 4 familles
         ListenableBuilder(
-            listenable: Familles.i,
+            listenable: Listenable.merge([Familles.i, etat]),
             builder: (_, __) {
               final F = Familles.i;
+              final prenom = '${etat.profil?['prenom'] ?? ''}'.trim();
+              const icones = {'impression': Icons.print_outlined, 'supports': Icons.campaign_outlined, 'creation': Icons.content_cut, 'saison': Icons.card_giftcard};
+              const noms = {'impression': 'Impression à l’atelier', 'supports': 'Supports com’', 'creation': 'Création atelier', 'saison': 'Saison'};
+              const subs = {'impression': 'Copies, documents, photos', 'supports': 'Flyers, cartes, bâches', 'creation': 'Fait main à l’atelier', 'saison': 'Idées cadeaux'};
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                TitreSection('Que voulez-vous faire ?', s: 24),
+                if (prenom.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4, left: 16), child: Text('Bonjour $prenom', style: texte(14.5, c: kG))),
+                const SizedBox(height: 14),
                 for (final k in familles)
-                  if (F.tuiles(k).isNotEmpty) _ligneFamille(context, k, F.tuiles(k)),
+                  if (k != 'saison' || noel() || F.tuiles('saison').isNotEmpty)
+                    GestureDetector(
+                      onTap: () => _voirTout(k),
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kT, width: 1.5)),
+                        child: Row(children: [
+                          Container(width: 52, height: 52, decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(14)), child: Icon(icones[k], size: 26, color: kN)),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(k == 'saison' && F.nomFamille(k).isNotEmpty ? F.nomFamille(k) : noms[k]!, style: titre(17)),
+                              const SizedBox(height: 2),
+                              Text(subs[k]!, style: texte(13.5, c: kG)),
+                            ]),
+                          ),
+                          const Icon(Icons.chevron_right, size: 22),
+                        ]),
+                      ),
+                    ),
               ]);
             }),
-        if (enqueteOuverte()) ...[
-          const SizedBox(height: 14),
-          GestureDetector(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EnqueteEcran())),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: kD, border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(16)),
-              child: Row(children: [
-                const Icon(Icons.rate_review_outlined, size: 26),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Testeur de l’appli ?', style: titre(15.5)),
-                    Text('Dites-nous ce qui peut être amélioré.', style: texte(13, c: kG)),
-                  ]),
-                ),
-                const Icon(Icons.chevron_right, size: 20),
-              ]),
-            ),
-          ),
-        ],
       ]);
   }
 }
@@ -371,21 +377,25 @@ class LigneAnnonce extends StatelessWidget {
       listenable: AnnonceAppli.i,
       builder: (_, __) {
         final a = AnnonceAppli.i;
-        if (a.texte.isEmpty) {
-          if (a.themeCle.isEmpty || a.themeCourt.isEmpty || !BandeSaison.styles.containsKey(a.themeCle)) return const SizedBox.shrink();
-          return GestureDetector(onTap: () => _ouvrir(context, a.themeLien), child: BandeSaison(a.themeCle, a.themeCourt + (a.themeLien.isEmpty ? '' : ' ›')));
-        }
+        // Bande de la saison toujours montrée quand un thème est actif (11/12/2026), l'annonce de l'atelier vient dessous
+        final bande = (a.themeCle.isEmpty || a.themeCourt.isEmpty || !BandeSaison.styles.containsKey(a.themeCle))
+            ? const SizedBox.shrink()
+            : GestureDetector(onTap: () => _ouvrir(context, a.themeLien), child: BandeSaison(a.themeCle, a.themeCourt + (a.themeLien.isEmpty ? '' : ' ›')));
+        if (a.texte.isEmpty) return bande;
         final fond = a.coul == 'noir' ? kN : a.coul == 'blanc' ? Colors.white : kV;
         final ecrit = a.coul == 'noir' ? kV : kN;
-        return GestureDetector(
-          onTap: () => _ouvrir(context, a.lien),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(color: fond, border: a.coul == 'blanc' ? const Border(bottom: BorderSide(color: kT)) : null),
-            child: Text(a.texte, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: texte(12.5, c: ecrit, w: FontWeight.w700)),
+        return Column(children: [
+          bande,
+          GestureDetector(
+            onTap: () => _ouvrir(context, a.lien),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(color: fond, border: a.coul == 'blanc' ? const Border(bottom: BorderSide(color: kT)) : null),
+              child: Text(a.texte, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: texte(12.5, c: ecrit, w: FontWeight.w700)),
+            ),
           ),
-        );
+        ]);
       },
     );
   }

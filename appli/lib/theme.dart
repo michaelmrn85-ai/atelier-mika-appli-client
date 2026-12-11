@@ -140,43 +140,17 @@ class _DecoHaut extends CustomPainter {
   bool shouldRepaint(_DecoHaut o) => o.haut != haut;
 }
 
-/// Bonnet de Père Noël posé sur le sommet du « A » du logo
-class _Bonnet extends CustomPainter {
-  @override
-  void paint(Canvas c, Size s) {
-    final rouge = Path()
-      ..moveTo(3, 21)
-      ..cubicTo(5, 7, 15, 1, 24, 3)
-      ..cubicTo(31, 5, 35, 14, 34, 25)
-      ..cubicTo(31, 24, 30, 22, 29, 21)
-      ..close();
-    c.drawPath(rouge, Paint()..color = kRouge);
-    final pli = Path()
-      ..moveTo(3, 21)
-      ..cubicTo(6, 12, 12, 8, 18, 8)
-      ..cubicTo(14, 12, 12, 16, 12, 21)
-      ..close();
-    c.drawPath(pli, Paint()..color = const Color(0xFFA81C22));
-    final blanc = Paint()..color = Colors.white;
-    c.drawCircle(const Offset(34, 26), 4.6, blanc);
-    c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(0, 19, 36, 9), const Radius.circular(4.5)), blanc);
-    c.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(2, 25.5, 32, 2.5), const Radius.circular(1.2)), Paint()..color = const Color(0xFFE3E8DF));
-  }
-
-  @override
-  bool shouldRepaint(_Bonnet o) => false;
-}
-
 /// Bandeau noir du haut (logo ou titre, flèche retour, panier)
 class Haut extends StatelessWidget implements PreferredSizeWidget {
   final String? titreTxt;
   final bool retour, panier;
   const Haut({super.key, this.titreTxt, this.retour = false, this.panier = true});
   @override
-  Size get preferredSize => Size.fromHeight(noel() ? 68 : 60);
+  Size get preferredSize => const Size.fromHeight(60);
   @override
   Widget build(BuildContext context) {
-    final fete = noel(), haut = MediaQuery.of(context).padding.top;
+    const fete = false; // 11/12/2026 : plus de guirlande ni de bonnet sur le logo, la saison est dans la bande sous l'en-tête
+    final haut = MediaQuery.of(context).padding.top;
     final h = (fete ? 68.0 : 60.0) + haut;
     final barre = Container(
       color: kN,
@@ -200,8 +174,6 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
       child: Stack(children: [
         barre,
         Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _DecoHaut(haut)))),
-        if (titreTxt == null && !retour)
-          Positioned(left: 17, top: haut, child: IgnorePointer(child: Transform.rotate(angle: -0.17, child: CustomPaint(size: const Size(40, 32), painter: _Bonnet())))),
       ]),
     );
   }

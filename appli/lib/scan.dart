@@ -1,0 +1,222 @@
+import 'dart:io';
+import 'package:cunning_document_scanner/cunning_document_scanner.dart';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'api.dart';
+import 'deposer.dart';
+import 'etat.dart';
+import 'theme.dart';
+
+/// Scanner de l'appli (maquette validée le 11/12/2026) : bords repérés automatiquement, page redressée et éclaircie (outil du téléphone)
+Future<List<String>> scanner(BuildContext context, {int pages = 10}) async {
+  try {
+    final r = await CunningDocumentScanner.getPictures(noOfPages: pages, isGalleryImportAllowed: true);
+    return r ?? <String>[];
+  } catch (_) {
+    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le scanner n’a pas pu s’ouvrir. Vérifiez l’autorisation de la caméra.')));
+    return <String>[];
+  }
+}
+
+Future<File> _pdf(List<String> pages) async {
+  final doc = pw.Document();
+  for (final p in pages) {
+    final img = pw.MemoryImage(await File(p).readAsBytes());
+    doc.addPage(pw.Page(pageFormat: PdfPageFormat.a4, margin: pw.EdgeInsets.zero, build: (_) => pw.Center(child: pw.Image(img, fit: pw.BoxFit.contain))));
+  }
+  final dir = await getApplicationDocumentsDirectory();
+  final f = File('${dir.path}/scan-${DateTime.now().millisecondsSinceEpoch}.pdf');
+  await f.writeAsBytes(await doc.save());
+  return f;
+}
+
+class ScanDoc extends StatefulWidget {
+  const ScanDoc({super.key});
+  @override
+  State<ScanDoc> createState() => _ScanDocState();
+}
+
+class _ScanDocState extends State<ScanDoc> {
+  List<String> pages = [];
+  bool occupe = false;
+
+  Future<void> _scan() async {
+    final r = await scanner(context);
+    if (r.isNotEmpty && mounted) setState(() => pages = [...pages, ...r]);
+  }
+
+  Future<void> _enregistrer({bool imprimer = false}) async {
+    if (pages.isEmpty || occupe) return;
+    setState(() => occupe = true);
+    try {
+      final f = await _pdf(pages);
+      if (!mounted) return;
+      if (imprimer) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('PDF enregistré (${f.path.split('/').last}) : choisissez-le dans vos fichiers.')));
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Deposer()));
+      } else {
+        await OpenFilex.open(f.path);
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Impossible de créer le PDF.')));
+    }
+    if (mounted) setState(() => occupe = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: const Haut(titreTxt: 'Scanner un document', retour: true, panier: false),
+        body: ListView(padding: const EdgeInsets.all(18), children: [
+          Text('Placez le document sur une table : les bords sont repérés automatiquement, la page est redressée et éclaircie comme avec un scanner.', style: texte(14, c: kG)),
+          const SizedBox(height: 16),
+          if (pages.isEmpty)
+            Container(
+              height: 170,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(18), border: Border.all(color: kV, width: 2)),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.document_scanner_outlined, size: 40), const SizedBox(height: 8), Text('Aucune page scannée', style: titre(15))]),
+            )
+          else
+            Wrap(spacing: 10, runSpacing: 10, children: [
+              for (var i = 0; i < pages.length; i++)
+                Stack(children: [
+                  ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.file(File(pages[i]), width: 100, height: 134, fit: BoxFit.cover)),
+                  Positioned(
+                      top: 2,
+                      right: 2,
+                      child: GestureDetector(
+                          onTap: () => setState(() => pages.removeAt(i)),
+                          child: Container(decoration: const BoxDecoration(color: kN, shape: BoxShape.circle), padding: const EdgeInsets.all(3), child: const Icon(Icons.close, size: 14, color: Colors.white)))),
+                ]),
+            ]),
+          const SizedBox(height: 18),
+          BoutonVert(pages.isEmpty ? 'Scanner une page' : 'Ajouter une page', _scan),
+          if (pages.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            BoutonContour('Imprimer à l’atelier (${pages.length} p.)', () => _enregistrer(imprimer: true), noir: true),
+            const SizedBox(height: 10),
+            BoutonContour('Enregistrer en PDF', _enregistrer),
+          ],
+        ]),
+      );
+}
+
+/// Boîte aux lettres du Père Noël (saison seulement) : la liste est scannée avec le même outil et arrive dans la Gestion
+bool boiteOuverte() {
+  final n = DateTime.now();
+  return n.year == 2026 && n.month == 12 && n.day <= 22;
+}
+
+class LettrePereNoel extends StatefulWidget {
+  const LettrePereNoel({super.key});
+  @override
+  State<LettrePereNoel> createState() => _LettrePereNoelState();
+}
+
+class _LettrePereNoelState extends State<LettrePereNoel> {
+  final code = TextEditingController(), prenom = TextEditingController(), contact = TextEditingController();
+  List<String> pages = [];
+  bool occupe = false, adulte = false, envoyee = false;
+  String erreur = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final p = etat.profil;
+    contact.text = '${p?['email'] ?? p?['telephone'] ?? ''}';
+  }
+
+  Future<void> _poster() async {
+    if (prenom.text.trim().isEmpty) return setState(() => erreur = 'Indiquez le prénom de l’enfant.');
+    if (pages.isEmpty) return setState(() => erreur = 'Scannez d’abord la liste.');
+    if (contact.text.trim().isEmpty) return setState(() => erreur = 'Indiquez un téléphone ou un e-mail d’adulte.');
+    if (!adulte) return setState(() => erreur = 'Un adulte doit cocher la case pour envoyer la liste.');
+    setState(() {
+      occupe = true;
+      erreur = '';
+    });
+    try {
+      final f = await _pdf(pages);
+      final r = await http.post(Uri.parse('${Api.base}/api/pere-noel'), headers: {
+        'Content-Type': 'application/pdf',
+        'X-Prenom': Uri.encodeComponent(prenom.text.trim()),
+        'X-Contact': Uri.encodeComponent(contact.text.trim()),
+        'X-Adulte': '1',
+        'X-Code': Uri.encodeComponent(code.text.trim()),
+      }, body: await f.readAsBytes()).timeout(const Duration(seconds: 40));
+      if (r.statusCode >= 200 && r.statusCode < 300) {
+        if (mounted) setState(() => envoyee = true);
+      } else {
+        if (mounted) setState(() => erreur = r.body.contains('fermée') ? 'La boîte aux lettres est fermée : la dernière liste était attendue le 22 décembre.' : 'L’envoi n’a pas abouti. Réessayez.');
+      }
+    } catch (_) {
+      if (mounted) setState(() => erreur = 'Pas de connexion. Réessayez.');
+    }
+    if (mounted) setState(() => occupe = false);
+  }
+
+  Widget _champ(String label, TextEditingController c, {String? aide}) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: titre(14)),
+          const SizedBox(height: 6),
+          TextField(
+            controller: c,
+            decoration: InputDecoration(
+              hintText: aide,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kT, width: 1.5)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kT, width: 1.5)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kN, width: 1.5)),
+            ),
+          ),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: const Haut(titreTxt: 'Lettre au Père Noël', retour: true, panier: false),
+        body: envoyee
+            ? Center(
+                child: Padding(
+                    padding: const EdgeInsets.all(26),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Container(width: 70, height: 70, decoration: const BoxDecoration(color: kV, shape: BoxShape.circle), child: const Icon(Icons.check, size: 38)),
+                      const SizedBox(height: 16),
+                      Text('Lettre postée !', style: titre(24)),
+                      const SizedBox(height: 8),
+                      Text('Le Père Noël a bien reçu la liste de ${prenom.text.trim()}.', textAlign: TextAlign.center, style: texte(15, c: kG)),
+                      const SizedBox(height: 20),
+                      SizedBox(width: 220, child: BoutonVert('Fermer', () => Navigator.of(context).pop())),
+                    ])))
+            : ListView(padding: const EdgeInsets.all(18), children: [
+                Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(16)),
+                    child: Text('Envoie ta liste au Père Noël. Réservé au Kit du Père Noël acheté chez Atelier Mika.', style: texte(14, w: FontWeight.w600))),
+                const SizedBox(height: 16),
+                _champ('Code du kit (au dos de l’enveloppe)', code, aide: 'PN-…'),
+                _champ('Prénom de l’enfant', prenom),
+                _champ('Téléphone ou e-mail d’un adulte', contact),
+                Text('Sa liste', style: titre(14)),
+                const SizedBox(height: 6),
+                BoutonContour(pages.isEmpty ? 'Scanner la liste' : '${pages.length} page(s) · scanner à nouveau', () async {
+                  final r = await scanner(context, pages: 3);
+                  if (r.isNotEmpty && mounted) setState(() => pages = r);
+                }, noir: true),
+                const SizedBox(height: 12),
+                CheckboxListTile(
+                    value: adulte,
+                    onChanged: (v) => setState(() => adulte = v ?? false),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    activeColor: kN,
+                    title: Text('Je suis un adulte et j’envoie cette liste avec l’enfant.', style: texte(13.5))),
+                if (erreur.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(erreur, style: texte(13.5, c: const Color(0xFFB42318), w: FontWeight.w700))),
+                BoutonVert(occupe ? 'Envoi…' : 'Poster la lettre', occupe ? () {} : _poster),
+              ]),
+      );
+}
