@@ -11,6 +11,7 @@ import 'vitrine.dart';
 import 'api.dart';
 import 'dart:async';
 import 'familles.dart';
+import 'documents.dart' show eurosDe;
 
 class Accueil extends StatelessWidget {
   const Accueil({super.key});
@@ -65,8 +66,79 @@ class Accueil extends StatelessWidget {
         ));
   }
 
+
+  void _voirTout(String k) {
+    etat.famille = k;
+    etat.aller(1);
+  }
+
+  Widget _ligneFamille(BuildContext context, String k, List<Tuile> L) {
+    final nom = Familles.i.nomFamille(k);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Transform(transform: Matrix4.skewX(-0.24), child: Container(width: 6, height: 20, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
+          const SizedBox(width: 9),
+          Expanded(child: Text(nom, style: titre(18), maxLines: 1, overflow: TextOverflow.ellipsis)),
+          GestureDetector(
+            onTap: () => _voirTout(k),
+            child: Container(
+              padding: const EdgeInsets.only(bottom: 1),
+              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: kV, width: 3))),
+              child: Text('Voir tout ›', style: titre(14)),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 168,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            itemCount: L.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (_, i) => _carteProduit(context, L[i]),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _carteProduit(BuildContext context, Tuile t) {
+    final p = t.ref.isNotEmpty ? Familles.i.produit(t.ref) : null;
+    final nom = t.nom.isNotEmpty ? t.nom : '${p?['nom'] ?? ''}';
+    final bas = p != null && p['ttc'] is num ? eurosDe(p['ttc']) : (t.sub.isNotEmpty ? t.sub : 'Voir le produit');
+    return GestureDetector(
+      onTap: () => ouvrirTuile(context, t),
+      child: Container(
+        width: 146,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          visuelTuile(Tuile(nom, t.sub, t.lien, ref: t.ref, photo: t.photo, img: t.img, icone: t.icone), 146, 98, r: 0),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(nom, style: titre(14), maxLines: 2, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 2),
+              Text(bas, style: texte(12.5, c: kG), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(16), children: [
+  Widget build(BuildContext context) => Column(children: [
+        const LigneAnnonce(),
+        Expanded(child: _liste(context)),
+      ]);
+
+  Widget _liste(BuildContext context) {
+    Familles.i.charger();
+    return ListView(padding: const EdgeInsets.all(16), children: [
         GestureDetector(
           onTap: () => etat.aller(1),
           child: Container(
@@ -104,51 +176,16 @@ class Accueil extends StatelessWidget {
                       ),
                     ]),
                   )),
-        const SizedBox(height: 18),
+        // Accueil par famille (11/12/2026) : une ligne par famille, dans l'ordre de la Gestion, « Voir tout » en haut, pas de case « + »
         ListenableBuilder(
-            listenable: Vitrine.i,
+            listenable: Familles.i,
             builder: (_, __) {
-              final v = Vitrine.i;
+              final F = Familles.i;
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Transform(
-                      transform: Matrix4.skewX(-0.24),
-                      child: Container(width: 7, height: 24, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(v.titre, style: titre(20))),
-                ]),
-                if (v.sousTitre.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(v.sousTitre, style: texte(13.5, c: kG))),
-                const SizedBox(height: 12),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 0.98,
-                  children: v.cartes != null
-                      ? [for (final c in v.cartes!) _carteVitrine(context, c)]
-                      : [
-                          _carte(context, 'assets/img/documents.jpg', 'Impression de documents', () => const Deposer(), 'A5, A4, A3 en volume'),
-                          _carte(context, 'assets/img/photos.jpg', 'Impression photos', () => MesFichiers(ProdPhoto()), '10×15, 13×18, A4'),
-                          _carte(context, 'assets/img/flyers.jpg', 'Flyers', () => const Support(type: 'flyers')),
-                          _carte(context, 'assets/img/plans.jpg', 'Plans', () => const Deposer(type: 'plans')),
-                        ],
-                ),
+                for (final k in familles)
+                  if (F.tuiles(k).isNotEmpty) _ligneFamille(context, k, F.tuiles(k)),
               ]);
             }),
-        const SizedBox(height: 14),
-        GestureDetector(
-          onTap: () => etat.aller(1),
-          child: Container(
-          height: 48,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(14)),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text('Voir tout le catalogue', style: titre(14.5)),
-            const Icon(Icons.chevron_right, size: 18),
-          ]),
-        )),
         if (enqueteOuverte()) ...[
           const SizedBox(height: 14),
           GestureDetector(
@@ -171,6 +208,7 @@ class Accueil extends StatelessWidget {
           ),
         ],
       ]);
+  }
 }
 
 
@@ -275,4 +313,67 @@ class _BanniereVitrineState extends State<BanniereVitrine> {
           ]),
         ),
       );
+}
+
+
+/// Ligne d'annonce sous le logo et le panier (Gestion → Paramétrage → Appli). Mise à jour toute seule, sans mise à jour de l'appli.
+class AnnonceAppli extends ChangeNotifier {
+  static final AnnonceAppli i = AnnonceAppli._();
+  AnnonceAppli._();
+  String texte = '', coul = 'vert', lien = '';
+  DateTime? _lu;
+  Future<void> charger() async {
+    if (_lu != null && DateTime.now().difference(_lu!) < const Duration(minutes: 5)) return;
+    _lu = DateTime.now();
+    final r = await Api.get('/api/appli/annonce');
+    final a = r.ok && r.m['annonce'] is Map ? r.m['annonce'] as Map : null;
+    final t = '${a?['texte'] ?? ''}'.trim(), c = '${a?['coul'] ?? 'vert'}', l = '${a?['lien'] ?? ''}';
+    if (t == texte && c == coul && l == lien) return;
+    texte = t;
+    coul = c;
+    lien = l;
+    notifyListeners();
+  }
+}
+
+class LigneAnnonce extends StatelessWidget {
+  const LigneAnnonce({super.key});
+  @override
+  Widget build(BuildContext context) {
+    AnnonceAppli.i.charger();
+    return ListenableBuilder(
+      listenable: AnnonceAppli.i,
+      builder: (_, __) {
+        final a = AnnonceAppli.i;
+        if (a.texte.isEmpty) return const SizedBox.shrink();
+        final fond = a.coul == 'noir' ? kN : a.coul == 'blanc' ? Colors.white : kV;
+        final ecrit = a.coul == 'noir' ? kV : kN;
+        return GestureDetector(
+          onTap: () async {
+            if (a.lien.isEmpty) return;
+            final ref = RegExp(r'^saison\.html\?ref=([A-Z0-9-]+)').firstMatch(a.lien)?[1];
+            if (ref != null) {
+              if (Familles.i.produits.isEmpty) await Familles.i.charger();
+              final p = Familles.i.produit(ref);
+              if (p != null && context.mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => FicheProduit(p)));
+              return;
+            }
+            final f = RegExp(r'^famille\.html\?f=([a-z]+)').firstMatch(a.lien)?[1];
+            if (f != null && familles.contains(f)) {
+              etat.famille = f;
+              etat.aller(1);
+              return;
+            }
+            if (context.mounted) ouvrirTuile(context, Tuile('', '', a.lien));
+          },
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(color: fond, border: a.coul == 'blanc' ? const Border(bottom: BorderSide(color: kT)) : null),
+            child: Text(a.texte, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: texte(12.5, c: ecrit, w: FontWeight.w700)),
+          ),
+        );
+      },
+    );
+  }
 }
