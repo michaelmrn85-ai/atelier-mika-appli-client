@@ -31,10 +31,10 @@ class _LivraisonState extends State<Livraison> {
   }
 
   Future<void> _lireCreneaux() async {
-    final r = await Api.get('/api/creneaux');
+    final r = await Api.get('/api/creneaux?dossiers=${Uri.encodeComponent(etat.lignes.map((l) => l.id).where((i) => i.isNotEmpty).join(','))}');
     if (!mounted) return;
     setState(() {
-      dates = [for (final d in (r.m['dates'] as List? ?? [])) Map<String, dynamic>.from(d as Map)].take(4).toList();
+      dates = [for (final d in (r.m['dates'] as List? ?? [])) Map<String, dynamic>.from(d as Map)].take(8).toList();
       creneauxOk = true;
       if (etat.jour >= dates.length) etat.jour = 0;
       _horaires();
