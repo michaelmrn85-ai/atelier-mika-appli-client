@@ -84,9 +84,18 @@ class _CoquilleState extends State<Coquille> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: etat,
+        listenable: Listenable.merge([etat, ChatFenetre.i]),
         builder: (_, __) {
-          final i = etat.onglet;
+          // l'ancien onglet « Chat » ouvre maintenant la fenêtre du chat (bouton rond)
+          if (etat.onglet == 3) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              etat.onglet = 0;
+              if (!ChatFenetre.i.ouvert) ChatFenetre.i.basculer();
+              etat.maj();
+            });
+          }
+          final i = etat.onglet == 3 ? 0 : etat.onglet;
+          final chat = ChatFenetre.i;
           final c = etat.commande;
           // commande en cours : celle du serveur (compte connecté), sinon celle qui vient d'être passée
           Map<String, dynamic>? web;
@@ -116,17 +125,38 @@ class _CoquilleState extends State<Coquille> {
                   : Haut(titreTxt: i == 2 ? 'Mon panier' : i == 4 ? 'Mon compte' : 'Imprimer', panier: i != 2);
           return Scaffold(
             appBar: appBar,
-            body: _page(i),
-            floatingActionButton: (i == 0 || i == 1 || i == 4)
-                ? FloatingActionButton(
-                    onPressed: () => etat.aller(3),
-                    backgroundColor: kV,
-                    foregroundColor: kN,
-                    elevation: 4,
-                    shape: const CircleBorder(),
-                    tooltip: 'Chat avec l’atelier',
-                    child: const Icon(Icons.chat_bubble_outline, size: 26),
-                  )
+            // Chat en fenêtre (maquette validée le 11/12/2026) : voile sur l'écran, fenêtre au-dessus du bouton rond
+            body: Stack(children: [
+              Positioned.fill(child: _page(i)),
+              if (chat.ouvert) ...[
+                Positioned.fill(child: GestureDetector(onTap: chat.fermer, child: const ColoredBox(color: Color(0x590D0F0D)))),
+                const Positioned(left: 12, right: 12, top: 12, bottom: 84, child: Chat()),
+              ],
+            ]),
+            floatingActionButton: (i != 2 || chat.ouvert)
+                ? Stack(clipBehavior: Clip.none, children: [
+                    FloatingActionButton(
+                      onPressed: chat.basculer,
+                      backgroundColor: kN,
+                      foregroundColor: kV,
+                      elevation: 6,
+                      shape: const CircleBorder(),
+                      tooltip: chat.ouvert ? 'Fermer le chat' : 'Chat avec l’atelier',
+                      child: Icon(chat.ouvert ? Icons.close_rounded : Icons.chat_bubble_outline_rounded, size: chat.ouvert ? 26 : 25),
+                    ),
+                    if (!chat.ouvert && chat.nonLus > 0)
+                      Positioned(
+                        top: -3,
+                        right: -3,
+                        child: Container(
+                          width: 22,
+                          height: 22,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: kV, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                          child: Text('${chat.nonLus > 9 ? '9+' : chat.nonLus}', style: titre(10.5)),
+                        ),
+                      ),
+                  ])
                 : null,
             bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
               if (barre != null && (i == 0 || i == 1 || i == 4)) barre,

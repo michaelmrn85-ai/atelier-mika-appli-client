@@ -11,6 +11,46 @@ import 'theme.dart';
 import 'commun.dart';
 import 'horaires.dart';
 
+/// Fenêtre du chat (maquette validée le 11/12/2026) : bouton rond flottant, la fenêtre s'ouvre au-dessus de l'écran,
+/// un nouvel appui sur le bouton la referme. Pastille sur le bouton quand l'atelier a répondu et que la fenêtre est fermée.
+class ChatFenetre extends ChangeNotifier {
+  static final ChatFenetre i = ChatFenetre._();
+  ChatFenetre._() {
+    Timer.periodic(const Duration(seconds: 30), (_) => verifier());
+    verifier();
+  }
+  bool ouvert = false;
+  int nonLus = 0;
+  void basculer() {
+    ouvert = !ouvert;
+    if (ouvert) nonLus = 0;
+    notifyListeners();
+  }
+
+  void fermer() {
+    if (!ouvert) return;
+    ouvert = false;
+    notifyListeners();
+  }
+
+  /// Fenêtre fermée : y a-t-il des réponses de l'atelier pas encore vues ?
+  Future<void> verifier() async {
+    if (ouvert) return;
+    final p = await SharedPreferences.getInstance();
+    final id = p.getString('chat_id') ?? '', jeton = p.getString('chat_jeton') ?? '';
+    if (id.isEmpty) return;
+    final r = await Api.get('/api/chat/$id', entetes: {'x-chat-jeton': jeton});
+    if (!r.ok) return;
+    final n = [for (final m in (r.m['messages'] as List? ?? [])) m].where((m) => m is Map && m['de'] != 'client').length;
+    final vus = p.getInt('notif_chat_n') ?? 0;
+    final nl = (n - vus).clamp(0, 99);
+    if (nl != nonLus && !ouvert) {
+      nonLus = nl;
+      notifyListeners();
+    }
+  }
+}
+
 /// Chat avec l'atelier (heures de réponse réglées dans la Gestion)
 class Chat extends StatefulWidget {
   const Chat({super.key});
@@ -25,6 +65,10 @@ class _ChatState extends State<Chat> {
   final c = TextEditingController();
   String id = '', jeton = '';
   Timer? minuteur;
+  final defile = ScrollController();
+  String vuLe = '', dernierClient = '';
+  bool atelierEcrit = false, dernierDeMoi = false;
+  DateTime _ecritLe = DateTime(2000);
   bool envoi = false;
   String? erreur;
 
@@ -32,12 +76,15 @@ class _ChatState extends State<Chat> {
   void initState() {
     super.initState();
     _reprendre();
-    minuteur = Timer.periodic(const Duration(seconds: 6), (_) => _rafraichir());
+    minuteur = Timer.periodic(const Duration(seconds: 3), (_) => _rafraichir());
+    c.addListener(_ecrit);
   }
 
   @override
   void dispose() {
     minuteur?.cancel();
+    defile.dispose();
+    c.removeListener(_ecrit);
     super.dispose();
   }
 
@@ -48,11 +95,43 @@ class _ChatState extends State<Chat> {
     ];
     SharedPreferences.getInstance().then((p) => p.setInt('notif_chat_n', [for (final m in (conv['messages'] as List? ?? [])) m].where((m) => m is Map && m['de'] != 'client').length));   // messages déjà lus : pas de notification pour eux
     if (!mounted) return;
+    final liste = (conv['messages'] as List? ?? []).whereType<Map>().toList();
+    final nouveau = l.length != msgs.length;
     setState(() {
       msgs
         ..clear()
         ..addAll(l);
+      vuLe = '${conv['vuAtelierLe'] ?? ''}';
+      dernierDeMoi = liste.isNotEmpty && liste.last['de'] == 'client';
+      dernierClient = dernierDeMoi ? '${liste.last['date'] ?? ''}' : '';
+      atelierEcrit = conv['atelierEcrit'] == true;
     });
+    if (nouveau || atelierEcrit) _enBas();
+  }
+
+  // Liste affichée à l'envers (le dernier message en bas, visible dès l'ouverture) : « en bas » = position 0
+  void _enBas() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (defile.hasClients) defile.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+      });
+
+  // Trois petits points côté atelier : on le prévient que le client écrit (au plus une fois toutes les 3 s)
+  void _ecrit() {
+    if (id.isEmpty) return;
+    final vide = c.text.trim().isEmpty;
+    if (vide) {
+      _ecritLe = DateTime(2000);
+      Api.post('/api/chat/$id/ecrit', {'stop': true}, entetes: {'x-chat-jeton': jeton});
+      return;
+    }
+    if (DateTime.now().difference(_ecritLe) < const Duration(seconds: 3)) return;
+    _ecritLe = DateTime.now();
+    Api.post('/api/chat/$id/ecrit', {}, entetes: {'x-chat-jeton': jeton});
+  }
+
+  String get _vuTexte {
+    if (!dernierDeMoi || vuLe.isEmpty || dernierClient.isEmpty || vuLe.compareTo(dernierClient) < 0) return '';
+    final d = DateTime.tryParse(vuLe)?.toLocal();
+    return d == null ? 'Vu' : 'Vu à ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
   }
 
   Future<void> _reprendre() async {
@@ -165,127 +244,177 @@ class _ChatState extends State<Chat> {
 
   Widget _trombone(Color couleur) => Icon(Icons.attach_file, size: 16, color: couleur);
 
+  Widget _bulle(BuildContext context, (String, bool, String?, String?) m) => Align(
+        alignment: m.$2 ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.68),
+          padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+          decoration: BoxDecoration(
+              color: m.$2 ? kN : Colors.white,
+              borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(16), topRight: const Radius.circular(16), bottomLeft: Radius.circular(m.$2 ? 16 : 5), bottomRight: Radius.circular(m.$2 ? 5 : 16)),
+              border: m.$2 ? null : Border.all(color: const Color(0xFFE3E8DF), width: 1.5)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (m.$1.isNotEmpty) Text(m.$1, style: texte(13.5, c: m.$2 ? Colors.white : kN).copyWith(height: 1.4)),
+            if (m.$3 != null)
+              InkWell(
+                onTap: m.$4 == null ? null : () => _ouvrirFichier(m.$4!, m.$3!),
+                child: Container(
+                  margin: EdgeInsets.only(top: m.$1.isNotEmpty ? 6 : 0),
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                  decoration: BoxDecoration(color: m.$2 ? const Color(0x26FFFFFF) : const Color(0xFFF1FAEA), borderRadius: BorderRadius.circular(10)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    _trombone(m.$2 ? Colors.white : kN),
+                    const SizedBox(width: 8),
+                    Flexible(child: Text(m.$3!, style: texte(13, c: m.$2 ? Colors.white : kN, w: FontWeight.w600), overflow: TextOverflow.ellipsis)),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+      );
+
   @override
-  Widget build(BuildContext context) => ColoredBox(
-        color: const Color(0xFFF4F6F2),
-        child: Column(children: [
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.fromLTRB(18, 16 + MediaQuery.of(context).padding.top, 18, 16),
-            decoration: const BoxDecoration(color: kN, border: Border(bottom: BorderSide(color: kV, width: 5))),
-            child: Row(children: [
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), border: Border.all(color: Colors.white, width: 2)),
-                child: Text.rich(TextSpan(children: [TextSpan(text: 'M', style: titre(20, c: Colors.white)), TextSpan(text: '.', style: titre(20, c: kV))])),
-              ),
-              const SizedBox(width: 12),
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Messages', style: titre(18, c: Colors.white)),
-                Text('Atelier Mika', style: texte(12, c: const Color(0xFFC9D2C4), w: FontWeight.w500)),
-              ]),
-            ]),
-          ),
-          Expanded(
-            child: ListView(padding: const EdgeInsets.all(16), children: [
-              Container(
+  Widget build(BuildContext context) {
+    final vu = _vuTexte;
+    // éléments du fil, du plus récent au plus ancien (liste à l'envers)
+    final fil = <Widget>[
+      if (atelierEcrit) ...[
+        Padding(padding: const EdgeInsets.only(left: 4, bottom: 6), child: Text('L’atelier écrit…', style: texte(11.5, c: kG))),
+        const Align(alignment: Alignment.centerLeft, child: TroisPoints()),
+      ],
+      if (vu.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            const Icon(Icons.done_all, size: 15, color: Color(0xFF2F7A06)),
+            const SizedBox(width: 3),
+            Text(vu, style: texte(11.5, c: const Color(0xFF2F7A06), w: FontWeight.w700)),
+          ]),
+        ),
+      for (final m in msgs.reversed) _bulle(context, m),
+      if (msgs.isEmpty)
+        Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+                margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
-                decoration: BoxDecoration(color: Horaires.i.chatOuvert ? kD : const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(12)),
-                child: Row(children: [
-                  Container(width: 9, height: 9, decoration: BoxDecoration(color: Horaires.i.chatOuvert ? const Color(0xFF2F9E0A) : const Color(0xFFD97706), borderRadius: BorderRadius.circular(5))),
-                  const SizedBox(width: 8),
-                  Expanded(
-                      child: Text(Horaires.i.chatOuvert ? 'L’atelier vous répond tous les jours ${Horaires.i.texteChat}.' : 'Le chat est fermé pour le moment. Écrivez-nous : nous vous répondons dès ${Horaires.i.texteChat.replaceFirst('de ', '').split(' à ').first}.',
-                          style: texte(12.5, c: Horaires.i.chatOuvert ? const Color(0xFF2D3A28) : const Color(0xFF92400E)))),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE3E8DF), width: 1.5)),
+                child: Text(noel() ? 'Bonjour et joyeuses fêtes ! Comment pouvons-nous vous aider ?' : 'Bonjour, comment pouvons-nous vous aider ?', style: texte(13.5).copyWith(height: 1.4)))),
+    ];
+    return Material(
+      color: Colors.white,
+      elevation: 12,
+      shadowColor: const Color(0x55000000),
+      borderRadius: BorderRadius.circular(22),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEEF1EA)))),
+          child: Row(children: [
+            Container(width: 38, height: 38, alignment: Alignment.center, decoration: const BoxDecoration(color: kN, shape: BoxShape.circle), child: Text('M', style: titre(16, c: kV))),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Atelier Mika', style: titre(16)),
+                Row(children: [
+                  Container(width: 8, height: 8, decoration: BoxDecoration(color: Horaires.i.chatOuvert ? kV : const Color(0xFFD97706), shape: BoxShape.circle, border: Border.all(color: Horaires.i.chatOuvert ? const Color(0xFF2F7A06) : const Color(0xFF92400E)))),
+                  const SizedBox(width: 5),
+                  Flexible(
+                      child: Text(Horaires.i.chatOuvert ? 'En ligne · répond en quelques minutes' : 'Fermé pour le moment · réponse dès l’ouverture',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: texte(12, c: Horaires.i.chatOuvert ? const Color(0xFF2F7A06) : const Color(0xFF92400E), w: FontWeight.w700))),
                 ]),
-              ),
-              espace(12),
-              if (msgs.isEmpty)
-                Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        constraints: const BoxConstraints(maxWidth: 330),
-                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
-                        child: Text(noel() ? 'Bonjour et joyeuses fêtes ! Comment pouvons-nous vous aider ?' : 'Bonjour, comment pouvons-nous vous aider ?', style: texte(14).copyWith(height: 1.45)))),
-              if (erreur != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(erreur!, style: texte(13, c: const Color(0xFFB3261E), w: FontWeight.w700))),
-              for (final m in msgs)
-                Align(
-                  alignment: m.$2 ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.85),
-                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                    decoration: BoxDecoration(
-                        color: m.$2 ? kN : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: m.$2 ? null : Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      if (m.$1.isNotEmpty) Text(m.$1, style: texte(14, c: m.$2 ? Colors.white : kN).copyWith(height: 1.45)),
-                      if (m.$3 != null)
-                        InkWell(
-                          onTap: m.$4 == null ? null : () => _ouvrirFichier(m.$4!, m.$3!),
-                          child: Container(
-                            margin: EdgeInsets.only(top: m.$1.isNotEmpty ? 6 : 0),
-                            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                            decoration: BoxDecoration(color: m.$2 ? const Color(0x26FFFFFF) : const Color(0xFFF1FAEA), borderRadius: BorderRadius.circular(10)),
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              _trombone(m.$2 ? Colors.white : kN),
-                              const SizedBox(width: 8),
-                              Flexible(child: Text(m.$3!, style: texte(13, c: m.$2 ? Colors.white : kN, w: FontWeight.w600), overflow: TextOverflow.ellipsis)),
-                            ]),
-                          ),
-                        ),
-                    ]),
-                  ),
-                ),
-            ]),
+              ]),
+            ),
+          ]),
+        ),
+        Expanded(
+          child: ColoredBox(
+            color: const Color(0xFFFAFBF8),
+            child: ListView(reverse: true, controller: defile, padding: const EdgeInsets.fromLTRB(12, 12, 12, 4), children: fil),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: Row(children: [
-              GestureDetector(
-                onTap: _joindre,
-                child: Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: kN, width: 1.5)),
-                    child: _trombone(kN)),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Container(
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFCFD6C8), width: 1.5), borderRadius: BorderRadius.circular(12)),
-                  child: TextField(
-                    controller: c,
-                    onSubmitted: (_) => _envoyer(),
-                    style: texte(14),
-                    decoration: InputDecoration(border: InputBorder.none, isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 13), hintText: 'Votre message…', hintStyle: texte(14, c: kG)),
-                  ),
+        ),
+        if (erreur != null) Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 0), child: Text(erreur!, style: texte(12.5, c: const Color(0xFFB3261E), w: FontWeight.w700))),
+        Container(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+          decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFEEF1EA)))),
+          child: Row(children: [
+            GestureDetector(
+              onTap: _joindre,
+              child: Container(width: 40, height: 40, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: kN, width: 1.5)), child: _trombone(kN)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Container(
+                height: 42,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(border: Border.all(color: const Color(0xFFDFE4DA), width: 1.5), borderRadius: BorderRadius.circular(21)),
+                child: TextField(
+                  controller: c,
+                  onSubmitted: (_) => _envoyer(),
+                  style: texte(14),
+                  decoration: InputDecoration(border: InputBorder.none, isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 12), hintText: 'Votre message…', hintStyle: texte(14, c: kG)),
                 ),
               ),
-              const SizedBox(width: 8),
-              GestureDetector(
-                onTap: _envoyer,
-                child: Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(12)),
-                    child: Text('Envoyer', style: texte(14, w: FontWeight.w800))),
-              ),
-            ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-            child: Text('Vos messages sont conservés 12 mois (données personnelles).', textAlign: TextAlign.center, style: texte(11, c: kG)),
-          ),
-        ]),
+            ),
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: _envoyer,
+              child: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(color: kV, shape: BoxShape.circle),
+                  child: envoi ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: kN)) : const Icon(Icons.send_rounded, size: 18, color: kN)),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Trois petits points qui rebondissent (l'autre est en train d'écrire)
+class TroisPoints extends StatefulWidget {
+  const TroisPoints({super.key});
+  @override
+  State<TroisPoints> createState() => _TroisPointsState();
+}
+
+class _TroisPointsState extends State<TroisPoints> with SingleTickerProviderStateMixin {
+  late final AnimationController a = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..repeat();
+
+  @override
+  void dispose() {
+    a.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 4),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: const BorderRadius.only(topLeft: Radius.circular(16), topRight: Radius.circular(16), bottomRight: Radius.circular(16), bottomLeft: Radius.circular(5)),
+            border: Border.all(color: const Color(0xFFE3E8DF), width: 1.5)),
+        child: AnimatedBuilder(
+          animation: a,
+          builder: (_, __) => Row(mainAxisSize: MainAxisSize.min, children: [
+            for (var k = 0; k < 3; k++) ...[
+              if (k > 0) const SizedBox(width: 5),
+              Builder(builder: (_) {
+                final t = ((a.value - k * 0.13) % 1.0);
+                final h = t < 0.3 ? (t / 0.3) : t < 0.6 ? (1 - (t - 0.3) / 0.3) : 0.0;
+                return Transform.translate(
+                  offset: Offset(0, -5 * h),
+                  child: Container(width: 7, height: 7, decoration: BoxDecoration(color: kG.withOpacity(0.55 + 0.45 * h), shape: BoxShape.circle)),
+                );
+              }),
+            ],
+          ]),
+        ),
       );
 }
