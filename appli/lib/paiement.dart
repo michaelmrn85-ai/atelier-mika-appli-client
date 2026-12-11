@@ -45,8 +45,8 @@ class _PaiementState extends State<Paiement> {
       }
     } else {
       if (atelier) r.add(('cb', 'Carte bancaire à l’atelier', 'Au retrait de votre commande'));
-      r.add(('virement', 'Virement', 'Virement standard : la production démarre à la réception des fonds (1 à 3 jours ouvrés de plus)'));
-      if (atelier) r.add(('cheque', 'Chèque à l’atelier', 'La production démarre à l’encaissement'));
+      r.add(('virement', 'Virement', 'Les coordonnées bancaires figurent sur la facture'));
+      if (atelier) r.add(('cheque', 'Chèque à l’atelier', 'Au retrait de votre commande'));
       if (_type == 'administration') r.add(('chorus', 'Chorus Pro', 'Facture déposée sur Chorus Pro'));
       if (etat.profil?['enCompte'] == true) r.add(('compte', 'Sur facture, en compte', 'Réglé selon vos conditions de paiement'));
     }
