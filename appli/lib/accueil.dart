@@ -10,7 +10,6 @@ import 'horaires.dart';
 import 'vitrine.dart';
 import 'api.dart';
 import 'dart:async';
-import 'evenement.dart';
 import 'familles.dart';
 import 'avent.dart';
 import 'documents.dart' show eurosDe;
@@ -190,49 +189,32 @@ class Accueil extends StatelessWidget {
                 TitreSection('Que voulez-vous faire ?', s: 24),
                 if (prenom.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4, left: 16), child: Text('Bonjour $prenom', style: texte(14.5, c: kG))),
                 const SizedBox(height: 14),
-                if (aventOuvert())
-                  GestureDetector(
-                    onTap: () => rouvrirAvent(context),
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(color: const Color(0xFF8F1A24), borderRadius: BorderRadius.circular(18)),
-                      child: Row(children: [
-                        const Icon(Icons.card_giftcard, color: Color(0xFFF2C94C), size: 30),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('Calendrier de l’avent', style: titre(17, c: Colors.white)),
-                            Text('Ta carte à gratter du jour', style: texte(13.5, c: Colors.white70)),
-                          ]),
-                        ),
-                        const Icon(Icons.chevron_right, color: Colors.white),
-                      ]),
-                    ),
-                  ),
-                if (evenementEnCours()) const CarteEvenement(),
-                for (final k in familles)
-                  if (k != 'saison' || noel() || F.tuiles('saison').isNotEmpty)
-                    GestureDetector(
-                      onTap: () => _voirTout(k),
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kT, width: 1.5)),
-                        child: Row(children: [
-                          visuelFamille(k, 64, 64, r: 14),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(k == 'saison' && F.nomFamille(k).isNotEmpty ? F.nomFamille(k) : noms[k]!, style: titre(17)),
-                              const SizedBox(height: 2),
-                              Text(subs[k]!, style: texte(13.5, c: kG)),
-                            ]),
+                // toutes les familles qui ont des produits, visibles d'un coup d'œil (pas de défilement)
+                LayoutBuilder(builder: (ctx, box) {
+                  final w = (box.maxWidth - 12) / 2;
+                  return Wrap(spacing: 12, runSpacing: 12, children: [
+                      for (final k in familles)
+                        if (F.tuiles(k).isNotEmpty)
+                          GestureDetector(
+                            onTap: () => _voirTout(k),
+                            child: Container(
+                              width: w,
+                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kT, width: 1.5)),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                visuelFamille(k, w - 3, w * 0.62, r: 16),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    Text(k == 'saison' && F.nomFamille(k).isNotEmpty ? F.nomFamille(k) : noms[k]!, style: titre(15)),
+                                    const SizedBox(height: 2),
+                                    Text(subs[k]!, maxLines: 2, overflow: TextOverflow.ellipsis, style: texte(12.5, c: kG)),
+                                  ]),
+                                ),
+                              ]),
+                            ),
                           ),
-                          const Icon(Icons.chevron_right, size: 22),
-                        ]),
-                      ),
-                    ),
+                  ]);
+                }),
               ]);
             }),
       ]);

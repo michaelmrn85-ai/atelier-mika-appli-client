@@ -82,7 +82,18 @@ class Familles extends ChangeNotifier {
     } else if (l.startsWith('livre-photo.html')) {
       g = 'g|livre-photo';
     }
-    final v = g.isEmpty ? '' : '${groupeVis[g] ?? ''}';
+    var v = g.isEmpty ? '' : '${groupeVis[g] ?? ''}';
+    if (v.isEmpty && g == 'g|plan') v = '${groupeVis['g|traceur'] ?? ''}';
+    if (v.isEmpty && g.isEmpty) {
+      // supports de com' (flyers, cartes, set de table…) : mêmes photos que le site, clé « g|sup-<produit>-<format> »
+      final n = '${t.nom} $l'.toLowerCase();
+      final mot = n.contains('flyer') ? 'flyer' : n.contains('carte') || n.contains('p=cv') ? 'carte' : n.contains('set') ? 'set' : n.contains('menu') ? 'menu' : '';
+      if (mot.isNotEmpty) {
+        for (final e in groupeVis.entries) {
+          if ('${e.key}'.startsWith('g|sup-') && '${e.key}'.replaceAll('-', '').contains(mot) && '${e.value}'.isNotEmpty) return '${e.value}';
+        }
+      }
+    }
     return v;
   }
 
