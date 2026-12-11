@@ -197,7 +197,7 @@ class _CompteState extends State<Compte> {
                 const SizedBox(width: 10),
                 Expanded(child: _doc(Icons.image_outlined, 'BAT', Compteurs.i.bats > 0 ? '${Compteurs.i.bats} à valider' : 'Historique', Compteurs.i.bats, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesBat())).then((_) => Compteurs.i.charger()))),
                 const SizedBox(width: 10),
-                Expanded(child: _doc(Icons.receipt_long_outlined, 'Factures', 'PDF', 0, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesFactures())))),
+                Expanded(child: _doc(Icons.receipt_long_outlined, 'Factures', 'PDF', 0, () => ouvrirMesFactures(context))),
               ]),
               espace(18),
               Container(

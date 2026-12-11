@@ -501,7 +501,15 @@ class _MesBatState extends State<MesBat> {
   }
 }
 
-// ---------------------------------------------------------------- Mes factures
+// ---------------------------------------------------------------- Mes factures (fenêtre du bas, comme Mes devis)
+
+Future<void> ouvrirMesFactures(BuildContext context) => showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => const FractionallySizedBox(heightFactor: 0.9, child: MesFactures()),
+    );
 
 class MesFactures extends StatefulWidget {
   const MesFactures({super.key});
@@ -551,59 +559,47 @@ class _MesFacturesState extends State<MesFactures> {
     final annees = {for (final d in docs) if (d.date.length >= 4) d.date.substring(0, 4)}.toList()..sort((a, b) => b.compareTo(a));
     final filtres = ['Toutes', ...annees, if (docs.any((d) => d.avoir)) 'Avoirs'];
     final liste = docs.where((d) => filtre == 'Toutes' || (filtre == 'Avoirs' ? d.avoir : d.date.startsWith(filtre))).toList();
-    return Scaffold(
-      body: Column(children: [
-        const EnteteM('Mes factures', 'Historique en PDF'),
-        Expanded(
-          child: !charge
-              ? const Center(child: CircularProgressIndicator(color: kN))
-              : RefreshIndicator(
-                  onRefresh: _charger,
-                  child: ListView(padding: const EdgeInsets.fromLTRB(18, 16, 18, 24), children: [
-                    Text('Toutes vos factures en PDF, à ouvrir, enregistrer ou partager.', style: texte(14, c: kG)),
-                    const SizedBox(height: 14),
+    final aRegler = liste.where((d) => d.statut == 'À régler').toList();
+    final histo = liste.where((d) => d.statut != 'À régler').toList();
+    // Même présentation que « Mes devis » (fenêtre du bas, demandé par Michael le 11/12/2026)
+    return Column(children: [
+      const SizedBox(height: 10),
+      Container(width: 40, height: 4, decoration: BoxDecoration(color: kT, borderRadius: BorderRadius.circular(2))),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 8, 4),
+        child: Row(children: [const Expanded(child: TitreSection('Mes factures', s: 22)), IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close))]),
+      ),
+      Expanded(
+        child: !charge
+            ? const Center(child: CircularProgressIndicator(color: kN))
+            : RefreshIndicator(
+                onRefresh: _charger,
+                child: ListView(padding: const EdgeInsets.fromLTRB(18, 6, 18, 24), children: [
+                  if (filtres.length > 2) ...[
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       for (final f in filtres)
                         GestureDetector(
                           onTap: () => setState(() => filtre = f),
                           child: Container(
-                            height: 38,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            height: 36,
+                            padding: const EdgeInsets.symmetric(horizontal: 15),
                             decoration: BoxDecoration(color: f == filtre ? kN : Colors.white, borderRadius: BorderRadius.circular(99), border: f == filtre ? null : Border.all(color: kT, width: 1.5)),
                             child: Center(widthFactor: 1, child: Text(f, style: texte(13.5, c: f == filtre ? kV : kN, w: FontWeight.w700))),
                           ),
                         ),
                     ]),
-                    const SizedBox(height: 14),
-                    if (liste.isEmpty)
-                      Text('Aucune facture pour le moment.', style: texte(14, c: kG))
-                    else
-                      Container(
-                        clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
-                        child: Column(children: [
-                          Container(
-                            color: kN,
-                            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                            child: Row(children: [Expanded(child: Text('Facture', style: texte(13, c: Colors.white, w: FontWeight.w700))), Text('PDF', style: texte(13, c: Colors.white, w: FontWeight.w700))]),
-                          ),
-                          for (final (i, d) in liste.indexed) ...[if (i > 0) const Divider(height: 1, color: kT), ligneDoc(d, fond: i.isOdd)],
-                        ]),
-                      ),
-                    const SizedBox(height: 14),
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                      decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(14)),
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Transform(transform: Matrix4.skewX(-0.25), child: Container(width: 4, height: 18, color: kV)),
-                        const SizedBox(width: 10),
-                        Expanded(child: Text('Le PDF s’ouvre dans l’appli : vous pouvez l’enregistrer ou l’envoyer (e-mail, comptable…).', style: texte(13.5))),
-                      ]),
-                    ),
-                  ]),
-                ),
-        ),
-      ]),
-    );
+                    const SizedBox(height: 16),
+                  ],
+                  const TitreSection('À régler', s: 17),
+                  const SizedBox(height: 10),
+                  if (aRegler.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('Aucune facture à régler pour le moment.', style: texte(14, c: kG))) else ...[cadreListe([for (final (i, d) in aRegler.indexed) ligneDoc(d, fond: i.isOdd)]), const SizedBox(height: 12)],
+                  const SizedBox(height: 8),
+                  const TitreSection('Historique', s: 17),
+                  const SizedBox(height: 10),
+                  if (histo.isEmpty) Text('Vos factures s’afficheront ici.', style: texte(14, c: kG)) else cadreListe([for (final (i, d) in histo.indexed) ligneDoc(d, fond: i.isOdd)]),
+                ]),
+              ),
+      ),
+    ]);
   }
 }
