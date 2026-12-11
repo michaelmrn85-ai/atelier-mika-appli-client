@@ -321,6 +321,8 @@ class AnnonceAppli extends ChangeNotifier {
   static final AnnonceAppli i = AnnonceAppli._();
   AnnonceAppli._();
   String texte = '', coul = 'vert', lien = '';
+  // Thème de saison (Paramétrage › Thèmes) : bande montrée quand aucune annonce n'est programmée
+  String themeCle = '', themeCourt = '', themeLien = '';
   DateTime? _lu;
   Future<void> charger() async {
     if (_lu != null && DateTime.now().difference(_lu!) < const Duration(minutes: 5)) return;
@@ -328,16 +330,40 @@ class AnnonceAppli extends ChangeNotifier {
     final r = await Api.get('/api/appli/annonce');
     final a = r.ok && r.m['annonce'] is Map ? r.m['annonce'] as Map : null;
     final t = '${a?['texte'] ?? ''}'.trim(), c = '${a?['coul'] ?? 'vert'}', l = '${a?['lien'] ?? ''}';
-    if (t == texte && c == coul && l == lien) return;
+    final rt = await Api.get('/api/site/theme');
+    final th = rt.ok && rt.m['theme'] is Map ? rt.m['theme'] as Map : null;
+    final tc = '${th?['cle'] ?? ''}', tt = '${th?['court'] ?? ''}'.trim(), tl = '${th?['lien'] ?? ''}';
+    if (t == texte && c == coul && l == lien && tc == themeCle && tt == themeCourt && tl == themeLien) return;
     texte = t;
     coul = c;
     lien = l;
+    themeCle = tc;
+    themeCourt = tt;
+    themeLien = tl;
     notifyListeners();
   }
 }
 
 class LigneAnnonce extends StatelessWidget {
   const LigneAnnonce({super.key});
+  Future<void> _ouvrir(BuildContext context, String lien) async {
+    if (lien.isEmpty) return;
+    final ref = RegExp(r'^saison\.html\?ref=([A-Z0-9-]+)').firstMatch(lien)?[1];
+    if (ref != null) {
+      if (Familles.i.produits.isEmpty) await Familles.i.charger();
+      final p = Familles.i.produit(ref);
+      if (p != null && context.mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => FicheProduit(p)));
+      return;
+    }
+    final f = RegExp(r'^famille\.html\?f=([a-z]+)').firstMatch(lien)?[1];
+    if (f != null && familles.contains(f)) {
+      etat.famille = f;
+      etat.aller(1);
+      return;
+    }
+    if (context.mounted) ouvrirTuile(context, Tuile('', '', lien));
+  }
+
   @override
   Widget build(BuildContext context) {
     AnnonceAppli.i.charger();
@@ -345,27 +371,14 @@ class LigneAnnonce extends StatelessWidget {
       listenable: AnnonceAppli.i,
       builder: (_, __) {
         final a = AnnonceAppli.i;
-        if (a.texte.isEmpty) return const SizedBox.shrink();
+        if (a.texte.isEmpty) {
+          if (a.themeCle.isEmpty || a.themeCourt.isEmpty || !BandeSaison.styles.containsKey(a.themeCle)) return const SizedBox.shrink();
+          return GestureDetector(onTap: () => _ouvrir(context, a.themeLien), child: BandeSaison(a.themeCle, a.themeCourt + (a.themeLien.isEmpty ? '' : ' ›')));
+        }
         final fond = a.coul == 'noir' ? kN : a.coul == 'blanc' ? Colors.white : kV;
         final ecrit = a.coul == 'noir' ? kV : kN;
         return GestureDetector(
-          onTap: () async {
-            if (a.lien.isEmpty) return;
-            final ref = RegExp(r'^saison\.html\?ref=([A-Z0-9-]+)').firstMatch(a.lien)?[1];
-            if (ref != null) {
-              if (Familles.i.produits.isEmpty) await Familles.i.charger();
-              final p = Familles.i.produit(ref);
-              if (p != null && context.mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => FicheProduit(p)));
-              return;
-            }
-            final f = RegExp(r'^famille\.html\?f=([a-z]+)').firstMatch(a.lien)?[1];
-            if (f != null && familles.contains(f)) {
-              etat.famille = f;
-              etat.aller(1);
-              return;
-            }
-            if (context.mounted) ouvrirTuile(context, Tuile('', '', a.lien));
-          },
+          onTap: () => _ouvrir(context, a.lien),
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -376,4 +389,138 @@ class LigneAnnonce extends StatelessWidget {
       },
     );
   }
+}
+
+/// Bande du thème de saison (maquette validée le 11/12/2026), mêmes motifs que sur le site
+class BandeSaison extends StatelessWidget {
+  final String cle, msg;
+  const BandeSaison(this.cle, this.msg, {super.key});
+  // fond, couleur du texte, fond de la pastille, texte de la pastille, bordure de la pastille
+  static const styles = <String, List<Color?>>{
+    'noel': [Color(0xFFB3263A), Colors.white, Color(0xFFB3263A), Colors.white, null],
+    'nouvelan': [kN, Colors.white, kN, Colors.white, null],
+    'stvalentin': [Color(0xFFE8456B), Colors.white, Color(0xFFE8456B), Colors.white, null],
+    'paques': [Color(0xFFF3FBEA), kN, Colors.white, kN, kN],
+    'ete': [Color(0xFF2E8FD6), kN, Colors.white, kN, null],
+    'rentree': [Colors.white, kN, Colors.white, kN, Color(0xFF2E8FD6)],
+    'halloween': [Color(0xFFF07A1A), kN, Color(0xFFF07A1A), kN, null],
+    'bf': [kN, kV, kN, kV, null],
+  };
+  @override
+  Widget build(BuildContext context) {
+    final st = styles[cle]!;
+    return SizedBox(
+      height: 30,
+      width: double.infinity,
+      child: Stack(alignment: Alignment.center, children: [
+        Positioned.fill(child: ClipRect(child: CustomPaint(painter: _MotifsSaison(cle, st[0]!)))),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+          decoration: BoxDecoration(color: st[2], borderRadius: BorderRadius.circular(99), border: st[4] == null ? null : Border.all(color: st[4]!, width: 1.5)),
+          child: Text(msg, maxLines: 1, overflow: TextOverflow.ellipsis, style: texte(11.5, c: st[3], w: FontWeight.w700)),
+        ),
+      ]),
+    );
+  }
+}
+
+class _MotifsSaison extends CustomPainter {
+  final String cle;
+  final Color fond;
+  _MotifsSaison(this.cle, this.fond);
+  int _g = 4;
+  double _alea() {
+    _g = (_g * 16807) % 2147483647;
+    return (_g - 1) / 2147483646;
+  }
+
+  void _texte(Canvas c, String t, double x, double y, double taille, Color col) {
+    final tp = TextPainter(text: TextSpan(text: t, style: TextStyle(fontSize: taille, color: col, fontWeight: FontWeight.w800)), textDirection: TextDirection.ltr)..layout();
+    tp.paint(c, Offset(x, y - tp.height / 2));
+  }
+
+  @override
+  void paint(Canvas c, Size s) {
+    _g = 4;
+    c.drawRect(Offset.zero & s, Paint()..color = fond);
+    final w = s.width, h = s.height, n = (w / 22).round();
+    if (cle == 'ete') {
+      final p = Path()..moveTo(0, h - 8);
+      for (double x = 0; x < w + 30; x += 30) {
+        p.quadraticBezierTo(x + 15, h - 16, x + 30, h - 8);
+      }
+      p
+        ..lineTo(w, h)
+        ..lineTo(0, h)
+        ..close();
+      c.drawPath(p, Paint()..color = Colors.white.withOpacity(0.25));
+      c.drawCircle(Offset(w - 30, h / 2), 9, Paint()..color = const Color(0xFFF5C542));
+      return;
+    }
+    if (cle == 'rentree') {
+      final l = Paint()..color = const Color(0xFFBFE3FF);
+      for (double x = 0; x < w; x += 14) {
+        c.drawLine(Offset(x, 0), Offset(x, h), l);
+      }
+      for (double y = 0; y < h; y += 14) {
+        c.drawLine(Offset(0, y), Offset(w, y), l);
+      }
+      c.drawLine(const Offset(30, 0), Offset(30, h), Paint()
+        ..color = const Color(0xFFE8456B)
+        ..strokeWidth = 1.5);
+      return;
+    }
+    for (var i = 0; i < n; i++) {
+      final x = _alea() * w, y = 4 + _alea() * (h - 8), k = 0.7 + _alea() * 0.6;
+      switch (cle) {
+        case 'noel': {
+          _texte(c, '✻', x, y, 12 * k, Colors.white.withOpacity(0.85));
+        }
+        case 'stvalentin': {
+          _texte(c, '♥', x, y, 13 * k, Colors.white.withOpacity(0.8));
+        }
+        case 'bf': {
+          _texte(c, '%', x, y, 10 * k, kV.withOpacity(0.35));
+        }
+        case 'nouvelan': {
+          final col = [kV, const Color(0xFFF5C542), Colors.white][(_alea() * 3).floor() % 3];
+          c.save();
+          c.translate(x, y);
+          c.rotate((_alea() * 100 - 50) * 3.14159 / 180);
+          c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, 4.5 * k, 8 * k), const Radius.circular(1.5)), Paint()..color = col);
+          c.restore();
+        }
+        case 'paques': {
+          final col = [const Color(0xFFFFE38A), const Color(0xFFB8F08E), const Color(0xFFFFC2D6), const Color(0xFFBFE3FF)][(_alea() * 4).floor() % 4];
+          final r = Rect.fromCenter(center: Offset(x, y), width: 9 * k, height: 12 * k);
+          c.drawOval(r, Paint()..color = col);
+          c.drawOval(r, Paint()
+            ..color = kN
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1);
+        }
+        case 'halloween': {
+          c.save();
+          c.translate(x, y);
+          c.scale(k);
+          final p = Path()
+            ..moveTo(-9, 0)
+            ..quadraticBezierTo(-6, -5, -4, -1)
+            ..quadraticBezierTo(-2, -4, 0, -1)
+            ..quadraticBezierTo(2, -4, 4, -1)
+            ..quadraticBezierTo(6, -5, 9, 0)
+            ..quadraticBezierTo(5, 0, 4, 3)
+            ..quadraticBezierTo(2, 1, 0, 3)
+            ..quadraticBezierTo(-2, 1, -4, 3)
+            ..quadraticBezierTo(-5, 0, -9, 0)
+            ..close();
+          c.drawPath(p, Paint()..color = kN);
+          c.restore();
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MotifsSaison o) => o.cle != cle || o.fond != fond;
 }
