@@ -34,15 +34,20 @@ class _PaiementState extends State<Paiement> {
 
   String get _type => (etat.profil?['type'] ?? 'particulier').toString();
   /// Moyens proposés selon le type de client (mêmes règles que le site) : particulier = carte ou espèces à l'atelier ;
-  /// pro, association, administration = carte, virement ou chèque à l'atelier ; compte différé = sur facture.
+  /// pro, association, administration = carte en ligne ou à l'atelier, virement, chèque (Chorus Pro en plus pour les administrations) ; compte différé = sur facture.
   List<(String, String, String)> get _moyens {
     final atelier = etat.mode == 'atelier';
     final r = <(String, String, String)>[('en_ligne', 'Payer en ligne par carte', 'Paiement sécurisé')];
     if (_type == 'particulier') {
-      if (atelier) r.add(('especes', 'Espèces à l’atelier', 'Au retrait de votre commande'));
+      if (atelier) {
+        r.add(('cb', 'Carte bancaire à l’atelier', 'Au retrait de votre commande'));
+        r.add(('especes', 'Espèces à l’atelier', 'Au retrait de votre commande'));
+      }
     } else {
-      r.add(('virement', 'Virement', 'Les coordonnées bancaires figurent sur la facture'));
-      if (atelier) r.add(('cheque', 'Chèque à l’atelier', 'Au retrait de votre commande'));
+      if (atelier) r.add(('cb', 'Carte bancaire à l’atelier', 'Au retrait de votre commande'));
+      r.add(('virement', 'Virement', 'Virement standard : la production démarre à la réception des fonds (1 à 3 jours ouvrés de plus)'));
+      if (atelier) r.add(('cheque', 'Chèque à l’atelier', 'La production démarre à l’encaissement'));
+      if (_type == 'administration') r.add(('chorus', 'Chorus Pro', 'Facture déposée sur Chorus Pro'));
       if (etat.profil?['enCompte'] == true) r.add(('compte', 'Sur facture, en compte', 'Réglé selon vos conditions de paiement'));
     }
     return r;
