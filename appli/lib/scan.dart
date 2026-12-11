@@ -232,7 +232,7 @@ class _LettrePereNoelState extends State<LettrePereNoel> {
                     etat.aller(4);
                   })
                 : droit['kit'] != true
-                    ? _blocage('Le Kit du Père Noël d’abord', 'La boîte aux lettres est réservée aux clients qui ont commandé le Kit du Père Noël (2,50 €). Votre compte n’en a pas encore de payé ou de confirmé.', 'Voir les produits de Noël', () {
+                    ? _blocage('Le Kit du Père Noël d’abord', 'La boîte aux lettres est réservée aux clients qui ont commandé le Kit du Père Noël. Votre compte n’en a pas encore de payé ou de confirmé.', 'Voir les produits de Noël', () {
                         Navigator.of(context).pop();
                         etat.famille = 'saison';
                         etat.aller(1);
