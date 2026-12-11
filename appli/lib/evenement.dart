@@ -10,6 +10,41 @@ const _lienInscription = 'https://www.helloasso.com/associations/chauche-vtt/eve
 
 DateTime _paris() => DateTime.now().toUtc().add(const Duration(hours: 1));
 
+/// L'événement reste visible jusqu'au 28 février 2027 : carte permanente sur l'accueil, qui rouvre la page à tout moment
+bool evenementEnCours() => !_paris().isAfter(DateTime(2027, 2, 28, 23, 59));
+
+Future<void> ouvrirEvenement(BuildContext context) => showDialog(
+    context: context, barrierDismissible: false, barrierColor: kN, useSafeArea: false, builder: (_) => const _EcranEvenement());
+
+class CarteEvenement extends StatelessWidget {
+  const CarteEvenement({super.key});
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: () => ouvrirEvenement(context),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(18)),
+          child: Row(children: [
+            Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(14)),
+                child: const Icon(Icons.directions_bike_outlined, size: 28, color: kN)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Randonnée La Mogette', style: titre(17, c: Colors.white)),
+                const SizedBox(height: 2),
+                Text('Dimanche 28 février 2027 · Chauché VTT', style: texte(13.5, c: Colors.white70)),
+              ]),
+            ),
+            const Icon(Icons.chevron_right, color: Colors.white),
+          ]),
+        ),
+      );
+}
+
 Future<void> montrerEvenement(BuildContext context) async {
   final d = _paris();
   if (d.isAfter(DateTime(2027, 2, 28, 23, 59))) return;

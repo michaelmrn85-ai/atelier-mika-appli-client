@@ -61,6 +61,30 @@ class Familles extends ChangeNotifier {
   Map<String, Ecran> ecrans = Map.of(ecransOrigine);
   List<Map> produits = [];
   bool _lu = false;
+  /// Photos envoyées depuis la Gestion (Produits) : photo de chaque famille et de chaque groupe de produits, lues en direct comme le site
+  Map familleVis = {}, groupeVis = {};
+
+  String photoFamille(String k) {
+    final f = familleVis[k];
+    return f is Map ? '${f['photo'] ?? ''}' : '';
+  }
+
+  /// Clé de groupe de la Gestion qui correspond au lien d'une tuile (mêmes liens que le site)
+  String photoGroupe(Tuile t) {
+    final l = t.lien;
+    String g = '';
+    if (l.startsWith('imprimer.html')) {
+      g = l.contains('t=photo') ? 'g|photo' : l.contains('t=plan') ? 'g|plan' : l.contains('t=affiche') ? 'g|affiche' : 'g|cop-a4-nb';
+    } else if (l.startsWith('replie.html')) {
+      g = l.contains('t=livret') ? 'g|livret' : l.contains('t=depliant') ? 'g|depliant' : 'g|catalogue';
+    } else if (l.startsWith('bache.html')) {
+      g = 'g|bache';
+    } else if (l.startsWith('livre-photo.html')) {
+      g = 'g|livre-photo';
+    }
+    final v = g.isEmpty ? '' : '${groupeVis[g] ?? ''}';
+    return v;
+  }
 
   Future<void> charger({bool force = false}) async {
     if (_lu && !force) return;
@@ -76,6 +100,11 @@ class Familles extends ChangeNotifier {
         n[k] = Ecran(ti.isEmpty ? ecransOrigine[k]!.titre : ti, '${z['sub'] ?? ''}'.trim(), k == 'imprimer' && t.isEmpty ? ecransOrigine[k]!.tuiles : t);
       }
       ecrans = n;
+    }
+    final v = await Api.get('/api/produits-v2/visuels');
+    if (v.ok) {
+      familleVis = v.m['familles'] is Map ? v.m['familles'] as Map : {};
+      groupeVis = v.m['groupes'] is Map ? v.m['groupes'] as Map : {};
     }
     await Tarifs.chargerBache();
     final p = await Api.get('/api/produits-v2');
@@ -148,8 +177,11 @@ Widget visuelTuile(Tuile t, double l, double h, {double r = 14, Color fond = kD}
   final img = t.img == 'baches.jpg' ? 'affiches.jpg' : t.img == 'depliants.jpg' ? 'brochures.jpg' : t.img;
   Widget picto() => Container(width: l, height: h, color: fond, child: Icon(iconeDe(t.nom, t.icone), size: h * 0.4, color: fond == kN ? kV : kN));
   Widget w;
+  final gp = Familles.i.photoGroupe(t);
   if (t.photo.isNotEmpty) {
     w = Image.network('${Api.base}/accueil-photo/${t.photo}?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
+  } else if (gp.isNotEmpty) {
+    w = Image.network('${Api.base}/accueil-photo/$gp?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
   } else if (_assets.contains(img)) {
     w = Image.asset('assets/img/$img', width: l, height: h, fit: BoxFit.cover);
   } else if (p != null && '${p['photoUrl'] ?? ''}'.startsWith('/')) {
@@ -158,6 +190,18 @@ Widget visuelTuile(Tuile t, double l, double h, {double r = 14, Color fond = kD}
     w = picto();
   }
   return ClipRRect(borderRadius: BorderRadius.circular(r), child: w);
+}
+
+/// Photo d'une famille (celle envoyée dans la Gestion) ; à défaut, la photo de son premier produit
+Widget visuelFamille(String k, double l, double h, {double r = 14}) {
+  final ph = Familles.i.photoFamille(k);
+  if (ph.isNotEmpty) {
+    return ClipRRect(
+        borderRadius: BorderRadius.circular(r),
+        child: Image.network('${Api.base}/accueil-photo/$ph?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(width: l, height: h, color: kD)));
+  }
+  final t = Familles.i.tuiles(k);
+  return t.isNotEmpty ? visuelTuile(t.first, l, h, r: r) : Container(width: l, height: h, decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(r)));
 }
 
 /// Ce qu'ouvre une tuile (mêmes liens que le site)
@@ -212,8 +256,6 @@ class Imprimer extends StatefulWidget {
 }
 
 class _ImprimerState extends State<Imprimer> {
-  final q = TextEditingController();
-
   @override
   void initState() {
     super.initState();
@@ -221,96 +263,12 @@ class _ImprimerState extends State<Imprimer> {
     Tarifs.chargerBache();
   }
 
+  // Plus de page « Nos familles » : on arrive toujours directement dans la famille choisie sur l'accueil
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: Listenable.merge([Familles.i, etat]),
-        builder: (_, __) {
-          final f = etat.famille;
-          if (f != null) return PageFamille(f);
-          final F = Familles.i;
-          final cherche = q.text.trim().toLowerCase();
-          return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 90), children: [
-            Container(
-              height: 52,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              decoration: BoxDecoration(border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(26)),
-              child: Row(children: [
-                const Icon(Icons.search, color: Color(0xFF7A8576), size: 20),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: q,
-                    onChanged: (_) => setState(() {}),
-                    style: texte(15),
-                    decoration: InputDecoration(border: InputBorder.none, hintText: 'Chercher un produit', hintStyle: texte(15, c: const Color(0xFF7A8576))),
-                  ),
-                ),
-                if (cherche.isNotEmpty) GestureDetector(onTap: () => setState(q.clear), child: const Icon(Icons.close, size: 18, color: kG)),
-              ]),
-            ),
-            const SizedBox(height: 18),
-            if (cherche.isNotEmpty) ...[
-              for (final k in familles)
-                for (final t in F.tuiles(k).where((t) => '${t.nom} ${t.sub}'.toLowerCase().contains(cherche))) LigneProduit(t),
-              if (familles.every((k) => !F.tuiles(k).any((t) => '${t.nom} ${t.sub}'.toLowerCase().contains(cherche))))
-                Padding(padding: const EdgeInsets.only(top: 12), child: Text('Aucun produit trouvé. Écrivez-nous par le chat : nous imprimons presque tout.', style: texte(14, c: kG))),
-            ] else ...[
-              TitreSection(F.ecrans['imprimer']?.titre ?? 'Nos familles', s: 22),
-              const SizedBox(height: 14),
-              for (final t in F.ecrans['imprimer']?.tuiles ?? const <Tuile>[]) CarteFamille(t),
-            ],
-          ]);
-        },
+        builder: (_, __) => PageFamille(etat.famille ?? 'impression'),
       );
-}
-
-/// Grande carte d'une famille : image à gauche, nom, texte, nombre de produits
-class CarteFamille extends StatelessWidget {
-  final Tuile t;
-  const CarteFamille(this.t, {super.key});
-  @override
-  Widget build(BuildContext context) {
-    final k = RegExp(r'f=([a-z]+)').firstMatch(t.lien)?[1] ?? '';
-    final saison = k == 'saison', F = Familles.i;
-    final n = familles.contains(k) ? F.tuiles(k).length : 0;
-    final nom = saison ? F.nomFamille('saison') : t.nom;
-    final bas = t.go.isNotEmpty ? t.go : n > 0 ? '$n produit${n > 1 ? 's' : ''}' : 'Voir';
-    return GestureDetector(
-      onTap: () => ouvrirTuile(context, t),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        height: 132,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: kT, width: 1.5)),
-        child: Row(children: [
-          SizedBox(
-            width: 128,
-            child: Stack(fit: StackFit.expand, children: [
-              saison ? Container(color: kN, child: Icon(iconeDe(nom, t.icone.isEmpty ? 'snow' : t.icone), color: kV, size: 40)) : visuelTuile(t, 128, 132, r: 0),
-              if (saison)
-                Positioned(
-                  left: 10,
-                  top: 10,
-                  child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3), decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(99)), child: Text('De saison', style: titre(12))),
-                ),
-            ]),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                Text(nom, style: titre(18), maxLines: 1, overflow: TextOverflow.ellipsis),
-                const SizedBox(height: 4),
-                Text(t.sub, style: texte(13, c: kG), maxLines: 3, overflow: TextOverflow.ellipsis),
-                const SizedBox(height: 6),
-                Row(children: [Text(bas, style: texte(13.5, w: FontWeight.w700)), const Icon(Icons.chevron_right, size: 18)]),
-              ]),
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
 }
 
 /// Ligne d'un produit (image, nom, détail, chevron)
@@ -364,7 +322,7 @@ class _PageFamilleState extends State<PageFamille> {
 
   void _retour() {
     etat.famille = null;
-    etat.maj();
+    etat.aller(0);
   }
 
   @override

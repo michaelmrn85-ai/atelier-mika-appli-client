@@ -120,15 +120,48 @@ class LettrePereNoel extends StatefulWidget {
 class _LettrePereNoelState extends State<LettrePereNoel> {
   final prenom = TextEditingController(), contact = TextEditingController();
   List<String> pages = [];
-  bool occupe = false, adulte = false, envoyee = false;
+  bool occupe = false, adulte = false, envoyee = false, charge = true;
   String erreur = '';
+  Map droit = {};
 
   @override
   void initState() {
     super.initState();
     final p = etat.profil;
     contact.text = '${p?['email'] ?? p?['telephone'] ?? ''}';
+    _droit();
   }
+
+  /// Le serveur dit si le client est identifié et s'il a commandé le Kit du Père Noël (et combien de lettres il a déjà déposées)
+  Future<void> _droit() async {
+    final r = await Api.get('/api/pere-noel/droit');
+    if (!mounted) return;
+    setState(() {
+      droit = r.ok ? r.m : {};
+      charge = false;
+    });
+  }
+
+  void _autreLettre() => setState(() {
+        prenom.clear();
+        pages = [];
+        adulte = false;
+        envoyee = false;
+        erreur = '';
+      });
+
+  Widget _blocage(String titreTxt, String texteTxt, String bouton, VoidCallback f) => Center(
+      child: Padding(
+          padding: const EdgeInsets.all(26),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 70, height: 70, decoration: const BoxDecoration(color: kD, shape: BoxShape.circle), child: const Icon(Icons.mail_outline, size: 34)),
+            const SizedBox(height: 16),
+            Text(titreTxt, style: titre(22), textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text(texteTxt, textAlign: TextAlign.center, style: texte(15, c: kG)),
+            const SizedBox(height: 20),
+            SizedBox(width: 260, child: BoutonVert(bouton, f)),
+          ])));
 
   Future<void> _poster() async {
     if (prenom.text.trim().isEmpty) return setState(() => erreur = 'Indiquez le prénom de l’enfant.');
@@ -149,13 +182,19 @@ class _LettrePereNoelState extends State<LettrePereNoel> {
         'X-Adulte': '1',
       }, body: await f.readAsBytes()).timeout(const Duration(seconds: 40));
       if (r.statusCode >= 200 && r.statusCode < 300) {
-        if (mounted) setState(() => envoyee = true);
+        if (mounted) {
+          setState(() {
+            envoyee = true;
+            droit = {...droit, 'deposees': ((droit['deposees'] is num ? droit['deposees'] as num : 0) + 1).toInt()};
+          });
+        }
       } else {
         if (mounted) {
           setState(() => erreur = r.statusCode == 401
               ? 'Connectez-vous à votre compte pour envoyer la lettre au Père Noël.'
               : r.statusCode == 403 && !r.body.contains('fermée')
                   ? 'La lettre au Père Noël est réservée aux clients qui ont commandé le Kit du Père Noël.'
+                  : r.statusCode == 429 && r.body.contains('maximum') ? 'Vous avez déjà déposé toutes les lettres permises avec ce compte.'
                   : r.body.contains('fermée') ? 'La boîte aux lettres est fermée : la dernière liste était attendue le 22 décembre.' : 'L’envoi n’a pas abouti. Réessayez.');
         }
       }
@@ -185,7 +224,20 @@ class _LettrePereNoelState extends State<LettrePereNoel> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: const Haut(titreTxt: 'Lettre au Père Noël', retour: true, panier: false),
-        body: envoyee
+        body: charge
+            ? const Center(child: CircularProgressIndicator(color: kN))
+            : droit['connecte'] != true
+                ? _blocage('Connectez-vous', 'La lettre au Père Noël s’envoie depuis votre compte, une fois le Kit du Père Noël commandé.', 'Me connecter', () {
+                    Navigator.of(context).pop();
+                    etat.aller(4);
+                  })
+                : droit['kit'] != true
+                    ? _blocage('Le Kit du Père Noël d’abord', 'La boîte aux lettres est réservée aux clients qui ont commandé le Kit du Père Noël (2,50 €). Votre compte n’en a pas encore de payé ou de confirmé.', 'Voir les produits de Noël', () {
+                        Navigator.of(context).pop();
+                        etat.famille = 'saison';
+                        etat.aller(1);
+                      })
+                    : envoyee
             ? Center(
                 child: Padding(
                     padding: const EdgeInsets.all(26),
@@ -196,13 +248,15 @@ class _LettrePereNoelState extends State<LettrePereNoel> {
                       const SizedBox(height: 8),
                       Text('Le Père Noël a bien reçu la liste de ${prenom.text.trim()}.', textAlign: TextAlign.center, style: texte(15, c: kG)),
                       const SizedBox(height: 20),
-                      SizedBox(width: 220, child: BoutonVert('Fermer', () => Navigator.of(context).pop())),
+                      SizedBox(width: 260, child: BoutonVert('Lettre d’un autre enfant', _autreLettre)),
+                      const SizedBox(height: 10),
+                      SizedBox(width: 260, child: BoutonContour('Fermer', () => Navigator.of(context).pop(), noir: true)),
                     ])))
             : ListView(padding: const EdgeInsets.all(18), children: [
                 Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(16)),
-                    child: Text('Envoie ta liste au Père Noël. Réservé au Kit du Père Noël acheté chez Atelier Mika.', style: texte(14, w: FontWeight.w600))),
+                    child: Text('Envoie la liste de ton enfant au Père Noël. Vous pouvez poster plusieurs lettres (${droit['deposees'] ?? 0} sur ${droit['max'] ?? 5} déjà postées).', style: texte(14, w: FontWeight.w600))),
                 const SizedBox(height: 16),
                 _champ('Prénom de l’enfant', prenom),
                 _champ('Téléphone ou e-mail d’un adulte', contact),

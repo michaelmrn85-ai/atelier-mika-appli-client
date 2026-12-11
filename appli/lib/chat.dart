@@ -4,6 +4,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'etat.dart';
@@ -314,7 +315,7 @@ class _ChatState extends State<Chat> {
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEEF1EA)))),
           child: Row(children: [
-            Container(width: 38, height: 38, alignment: Alignment.center, decoration: const BoxDecoration(color: kN, shape: BoxShape.circle), child: Text('M', style: titre(16, c: kV))),
+            Container(width: 38, height: 38, alignment: Alignment.center, decoration: const BoxDecoration(color: kN, shape: BoxShape.circle), child: Padding(padding: const EdgeInsets.all(8), child: SvgPicture.asset('assets/logo/m-blanc-vert.svg', fit: BoxFit.contain))),
             const SizedBox(width: 10),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

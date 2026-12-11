@@ -152,7 +152,7 @@ class _CoquilleState extends State<Coquille> {
               Positioned.fill(child: _page(i)),
               if (chat.ouvert) ...[
                 Positioned.fill(child: GestureDetector(onTap: chat.fermer, child: const ColoredBox(color: Color(0x590D0F0D)))),
-                const Positioned(left: 12, right: 12, top: 12, bottom: 84, child: Chat()),
+                Positioned(left: 12, right: 12, top: (appBar == null ? MediaQuery.of(context).padding.top : 0) + 12, bottom: 84, child: const Chat()),
               ],
               if (i != 2 || chat.ouvert)
                 Positioned.fill(child: LayoutBuilder(builder: (ctx, box) {

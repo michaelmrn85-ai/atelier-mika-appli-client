@@ -10,6 +10,7 @@ import 'horaires.dart';
 import 'vitrine.dart';
 import 'api.dart';
 import 'dart:async';
+import 'evenement.dart';
 import 'familles.dart';
 import 'avent.dart';
 import 'documents.dart' show eurosDe;
@@ -183,7 +184,6 @@ class Accueil extends StatelessWidget {
             builder: (_, __) {
               final F = Familles.i;
               final prenom = '${etat.profil?['prenom'] ?? ''}'.trim();
-              const icones = {'impression': Icons.print_outlined, 'supports': Icons.campaign_outlined, 'creation': Icons.content_cut, 'saison': Icons.card_giftcard};
               const noms = {'impression': 'Impression à l’atelier', 'supports': 'Supports com’', 'creation': 'Création atelier', 'saison': 'Saison'};
               const subs = {'impression': 'Copies, documents, photos', 'supports': 'Flyers, cartes, bâches', 'creation': 'Fait main à l’atelier', 'saison': 'Idées cadeaux'};
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -210,6 +210,7 @@ class Accueil extends StatelessWidget {
                       ]),
                     ),
                   ),
+                if (evenementEnCours()) const CarteEvenement(),
                 for (final k in familles)
                   if (k != 'saison' || noel() || F.tuiles('saison').isNotEmpty)
                     GestureDetector(
@@ -219,7 +220,7 @@ class Accueil extends StatelessWidget {
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kT, width: 1.5)),
                         child: Row(children: [
-                          Container(width: 52, height: 52, decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(14)), child: Icon(icones[k], size: 26, color: kN)),
+                          visuelFamille(k, 64, 64, r: 14),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
