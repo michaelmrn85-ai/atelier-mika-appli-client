@@ -31,6 +31,17 @@ Future<void> montrerAvent(BuildContext context) async {
   await showDialog(context: context, barrierDismissible: false, barrierColor: Colors.black87, builder: (_) => GratterAvent(jour: d.day));
 }
 
+/// Rouvre la carte du jour depuis l'accueil (du 1er au 23 décembre)
+bool aventOuvert() {
+  final d = _paris();
+  return d.year == 2026 && d.month == 12 && d.day >= 1 && d.day <= 23;
+}
+
+Future<void> rouvrirAvent(BuildContext context) async {
+  if (!aventOuvert()) return;
+  await showDialog(context: context, barrierDismissible: false, barrierColor: Colors.black87, builder: (_) => GratterAvent(jour: _paris().day));
+}
+
 class GratterAvent extends StatefulWidget {
   final int jour;
   const GratterAvent({super.key, required this.jour});

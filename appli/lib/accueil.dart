@@ -11,6 +11,7 @@ import 'vitrine.dart';
 import 'api.dart';
 import 'dart:async';
 import 'familles.dart';
+import 'avent.dart';
 import 'documents.dart' show eurosDe;
 
 class Accueil extends StatelessWidget {
@@ -189,6 +190,26 @@ class Accueil extends StatelessWidget {
                 TitreSection('Que voulez-vous faire ?', s: 24),
                 if (prenom.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4, left: 16), child: Text('Bonjour $prenom', style: texte(14.5, c: kG))),
                 const SizedBox(height: 14),
+                if (aventOuvert())
+                  GestureDetector(
+                    onTap: () => rouvrirAvent(context),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(color: const Color(0xFF8F1A24), borderRadius: BorderRadius.circular(18)),
+                      child: Row(children: [
+                        const Icon(Icons.card_giftcard, color: Color(0xFFF2C94C), size: 30),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text('Calendrier de l’avent', style: titre(17, c: Colors.white)),
+                            Text('Ta carte à gratter du jour', style: texte(13.5, c: Colors.white70)),
+                          ]),
+                        ),
+                        const Icon(Icons.chevron_right, color: Colors.white),
+                      ]),
+                    ),
+                  ),
                 for (final k in familles)
                   if (k != 'saison' || noel() || F.tuiles('saison').isNotEmpty)
                     GestureDetector(
