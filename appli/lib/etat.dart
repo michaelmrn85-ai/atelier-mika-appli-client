@@ -1,3 +1,4 @@
+import 'mesure.dart';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'paiement_web.dart';
@@ -72,6 +73,7 @@ class Etat extends ChangeNotifier {
 
   void aller(int i) {
     onglet = i;
+    Mesure.ecran(i);
     notifyListeners();
   }
 

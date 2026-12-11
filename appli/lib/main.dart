@@ -5,6 +5,7 @@ import 'splash.dart';
 import 'connexion.dart';
 import 'shell.dart';
 import 'api.dart';
+import 'mesure.dart';
 import 'etat.dart';
 import 'vitrine.dart';
 import 'horaires.dart';
@@ -16,6 +17,7 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   Notif.demarrer();
   runApp(const AtelierMika());
+  Mesure.demarrer();
   Future.delayed(const Duration(seconds: 4), () => MiseAJour.verifier(() => navCle.currentContext, 'd’Atelier Mika'));
 }
 
