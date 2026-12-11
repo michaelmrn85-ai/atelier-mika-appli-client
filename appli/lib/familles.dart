@@ -61,6 +61,8 @@ class Familles extends ChangeNotifier {
   Map<String, Ecran> ecrans = Map.of(ecransOrigine);
   List<Map> produits = [];
   bool _lu = false;
+  /// Serveur (la Gestion) injoignable : rien n'est affiché ni calculé tant qu'il ne répond pas, aucune donnée de secours dans l'appli
+  bool hs = false;
   /// Photos envoyées depuis la Gestion (Produits) : photo de chaque famille et de chaque groupe de produits, lues en direct comme le site
   Map familleVis = {}, groupeVis = {};
 
@@ -129,11 +131,14 @@ class Familles extends ChangeNotifier {
       groupeVis = v.m['groupes'] is Map ? v.m['groupes'] as Map : {};
     }
     await Tarifs.chargerBache();
+    await Tarifs.charger();
     final p = await Api.get('/api/produits-v2');
-    if (p.ok && p.m['produits'] is List) {
+    final ok = p.ok && p.m['produits'] is List;
+    if (ok) {
       produits = [for (final x in p.m['produits'] as List) if (x is Map && x['actifAppli'] != false) x];
     }
-    _lu = true;
+    hs = !ok || !Tarifs.lu;
+    _lu = !hs;
     notifyListeners();
   }
 
@@ -169,7 +174,6 @@ class Familles extends ChangeNotifier {
   String nomFamille(String k) => k == 'saison' ? (ecrans['saison']?.titre ?? 'Saison') : (ecrans[k]?.titre ?? '');
 }
 
-const _assets = {'affiches.jpg', 'brochures.jpg', 'cartes.jpg', 'documents.jpg', 'flyers.jpg', 'photos.jpg', 'plans.jpg'};
 
 IconData iconeDe(String nom, String icone) {
   switch (icone) {
@@ -196,7 +200,6 @@ IconData iconeDe(String nom, String icone) {
 /// Visuel d'une tuile : photo envoyée dans la Gestion, image de l'appli, photo du produit, sinon pictogramme sur fond vert pâle
 Widget visuelTuile(Tuile t, double l, double h, {double r = 14, Color fond = kD}) {
   final p = t.ref.isNotEmpty ? Familles.i.produit(t.ref) : null;
-  final img = t.img == 'baches.jpg' ? 'affiches.jpg' : t.img == 'depliants.jpg' ? 'brochures.jpg' : t.img;
   Widget picto() => Container(width: l, height: h, color: fond, child: Icon(iconeDe(t.nom, t.icone), size: h * 0.4, color: fond == kN ? kV : kN));
   Widget w;
   final gp = Familles.i.photoGroupe(t);
@@ -204,8 +207,6 @@ Widget visuelTuile(Tuile t, double l, double h, {double r = 14, Color fond = kD}
     w = Image.network('${Api.base}/accueil-photo/${t.photo}?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
   } else if (gp.isNotEmpty) {
     w = Image.network('${Api.base}/accueil-photo/$gp?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
-  } else if (_assets.contains(img)) {
-    w = Image.asset('assets/img/$img', width: l, height: h, fit: BoxFit.cover);
   } else if (p != null && '${p['photoUrl'] ?? ''}'.startsWith('/')) {
     w = Image.network('${Api.base}${p['photoUrl']}?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
   } else {

@@ -9,13 +9,6 @@ class Tarifs {
 
   static const _noms = ['1 à 9 ex.', '10 à 99 ex.', '100 à 499 ex.', '500 à 999 ex.', '1000 ex. et +'];
   static const _seuils = [1, 10, 100, 500, 1000];
-  // Valeurs de secours (celles du site) si le serveur ne répond pas
-  static const _defaut = {
-    'Impression N&B A4/A5': [0.08, 0.07, 0.06, 0.05, 0.04],
-    'Impression Couleur A4/A5': [0.26, 0.23, 0.19, 0.15, 0.12],
-    'Impression N&B A3': [0.16, 0.14, 0.12, 0.10, 0.08],
-    'Impression Couleur A3': [0.52, 0.46, 0.38, 0.30, 0.24],
-  };
 
   /// Produits de la Gestion : prix de la bâche au m² (TTC) et produits « Support com' » créés dans la Gestion ; rien n'est écrit dans l'appli
   static double bacheM2 = 0;
@@ -51,7 +44,7 @@ class Tarifs {
       if (faces >= _seuils[i]) k = i;
     }
     final v = _prix['$base — ${_noms[k]}'];
-    return v is num ? v.toDouble() : _defaut[base]![k];
+    return v is num ? v.toDouble() : 0.0;
   }
 
   /// Total indicatif en centimes : format a5 | a4 | a3, couleur ou noir et blanc

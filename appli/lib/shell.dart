@@ -45,6 +45,7 @@ class _CoquilleState extends State<Coquille> {
   @override
   void initState() {
     super.initState();
+    Familles.i.charger();
     _lirePlace();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       () async {
@@ -106,8 +107,9 @@ class _CoquilleState extends State<Coquille> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([etat, ChatFenetre.i]),
+        listenable: Listenable.merge([etat, ChatFenetre.i, Familles.i]),
         builder: (_, __) {
+          if (Familles.i.hs) return const ServiceIndisponible();
           // l'ancien onglet « Chat » ouvre maintenant la fenêtre du chat (bouton rond)
           if (etat.onglet == 3) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -240,5 +242,44 @@ class _CoquilleState extends State<Coquille> {
             ]),
           );
         },
+      );
+}
+
+
+/// Pas de serveur, pas de fonctionnement : l'appli n'affiche aucune donnée copiée tant que la Gestion ne répond pas
+class ServiceIndisponible extends StatefulWidget {
+  const ServiceIndisponible({super.key});
+  @override
+  State<ServiceIndisponible> createState() => _ServiceIndisponibleState();
+}
+
+class _ServiceIndisponibleState extends State<ServiceIndisponible> {
+  bool essai = false;
+
+  Future<void> _reessayer() async {
+    setState(() => essai = true);
+    await Familles.i.charger(force: true);
+    if (mounted) setState(() => essai = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 72, height: 72, decoration: const BoxDecoration(color: kD, shape: BoxShape.circle), child: const Icon(Icons.cloud_off_outlined, size: 34, color: kN)),
+                const SizedBox(height: 18),
+                Text('Service momentanément indisponible', textAlign: TextAlign.center, style: titre(21)),
+                const SizedBox(height: 8),
+                Text('L’atelier ne répond pas pour le moment. Vérifiez votre connexion puis réessayez.', textAlign: TextAlign.center, style: texte(15, c: kG)),
+                const SizedBox(height: 22),
+                SizedBox(width: 240, child: BoutonVert(essai ? 'Connexion…' : 'Réessayer', essai ? () {} : _reessayer)),
+              ]),
+            ),
+          ),
+        ),
       );
 }

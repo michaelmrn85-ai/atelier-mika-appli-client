@@ -23,7 +23,7 @@ class Accueil extends StatelessWidget {
         decoration: BoxDecoration(border: Border.all(color: kT), borderRadius: BorderRadius.circular(16), color: Colors.white),
         clipBehavior: Clip.antiAlias,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Image.asset(img, height: 84, width: double.infinity, fit: BoxFit.cover),
+          Container(height: 84, width: double.infinity, color: kD),
           Padding(
             padding: const EdgeInsets.all(10),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -48,7 +48,7 @@ class Accueil extends StatelessWidget {
     final ecran = _ecranDe(c);
     final Widget visuel = c.photo.isNotEmpty
         ? Image.network('${Api.base}/accueil-photo/${c.photo}?v=${Api.vPhoto}', height: 84, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(height: 84, color: kD))
-        : Image.asset('assets/img/${c.img}', height: 84, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(height: 84, color: kD));
+        : Container(height: 84, color: kD);
     return GestureDetector(
         onTap: () => ecran != null ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => ecran())) : etat.aller(1),
         child: Container(

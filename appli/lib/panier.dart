@@ -31,7 +31,7 @@ class PanierEcran extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: kT))),
                     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.asset(etat.lignes[i].image, width: 64, height: 64, fit: BoxFit.cover)),
+                      ClipRRect(borderRadius: BorderRadius.circular(12), child: Container(width: 64, height: 64, color: kD, child: const Icon(Icons.inventory_2_outlined, color: kN))),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
