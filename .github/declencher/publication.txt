@@ -3,3 +3,4 @@ Fri Dec 11 12:57:50 CET 2026
 3.0.4+153 — 2026-12-11T12:46:35Z
 3.0.5+154 — 2026-12-11T12:52:48Z
 2026-12-11 19:56 publication nuit 11/12 (retours du soir)
+2026-12-11 20:17 publication 3.0.6+155 (code 154 déjà utilisé sur Google Play)
