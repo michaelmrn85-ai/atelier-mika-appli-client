@@ -149,11 +149,11 @@ Widget visuelTuile(Tuile t, double l, double h, {double r = 14, Color fond = kD}
   Widget picto() => Container(width: l, height: h, color: fond, child: Icon(iconeDe(t.nom, t.icone), size: h * 0.4, color: fond == kN ? kV : kN));
   Widget w;
   if (t.photo.isNotEmpty) {
-    w = Image.network('${Api.base}/accueil-photo/${t.photo}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
+    w = Image.network('${Api.base}/accueil-photo/${t.photo}?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
   } else if (_assets.contains(img)) {
     w = Image.asset('assets/img/$img', width: l, height: h, fit: BoxFit.cover);
   } else if (p != null && '${p['photoUrl'] ?? ''}'.startsWith('/')) {
-    w = Image.network('${Api.base}${p['photoUrl']}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
+    w = Image.network('${Api.base}${p['photoUrl']}?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
   } else {
     w = picto();
   }

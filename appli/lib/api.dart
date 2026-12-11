@@ -17,6 +17,8 @@ class Rep {
 /// Accès au serveur : mêmes routes et mêmes comptes que le site (session par cookie « am_compte »).
 class Api {
   static const base = 'https://atelier-mika.fr';
+  /// Jeton de version des photos (change chaque minute) : une photo changée dans la Gestion s'affiche sans relancer l'appli
+  static String get vPhoto => '${DateTime.now().millisecondsSinceEpoch ~/ 60000}';
   static String _cookie = '';
 
   static Future<void> init() async {
