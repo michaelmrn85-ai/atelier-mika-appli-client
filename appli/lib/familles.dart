@@ -158,7 +158,7 @@ class Familles extends ChangeNotifier {
   String nomFamille(String k) => k == 'saison' ? (ecrans['saison']?.titre ?? 'Saison') : (ecrans[k]?.titre ?? '');
 }
 
-const _assets = {'affiches.jpg', 'brochures.jpg', 'cartes.jpg', 'documents.jpg', 'flyers.jpg', 'photos.jpg', 'plans.jpg'};
+const _assets = {'affiches.jpg', 'baches.jpg', 'brochures.jpg', 'cartes.jpg', 'depliants.jpg', 'documents.jpg', 'flyers.jpg', 'menus.jpg', 'photos.jpg', 'plans.jpg', 'sets.jpg'};
 
 IconData iconeDe(String nom, String icone) {
   switch (icone) {
@@ -185,7 +185,12 @@ IconData iconeDe(String nom, String icone) {
 /// Visuel d'une tuile : photo envoyée dans la Gestion, image de l'appli, photo du produit, sinon pictogramme sur fond vert pâle
 Widget visuelTuile(Tuile t, double l, double h, {double r = 14, Color fond = kD}) {
   final p = t.ref.isNotEmpty ? Familles.i.produit(t.ref) : null;
-  final img = t.img == 'baches.jpg' ? 'affiches.jpg' : t.img == 'depliants.jpg' ? 'brochures.jpg' : t.img;
+  var img = t.img;
+  if (img.isEmpty || !_assets.contains(img)) {
+    // même secours que le site quand aucune photo n'est choisie dans la Gestion
+    final n = t.nom.toLowerCase();
+    img = n.contains('set') ? 'sets.jpg' : n.contains('menu') ? 'menus.jpg' : n.contains('bâche') || n.contains('bache') ? 'baches.jpg' : n.contains('dépliant') || n.contains('depliant') ? 'depliants.jpg' : img;
+  }
   Widget picto() => Container(width: l, height: h, color: fond, child: Icon(iconeDe(t.nom, t.icone), size: h * 0.4, color: fond == kN ? kV : kN));
   Widget w;
   final gp = Familles.i.photoGroupe(t);
