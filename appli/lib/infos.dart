@@ -182,7 +182,7 @@ class MenuInfos extends StatelessWidget {
                 GestureDetector(
                   onTap: () {
                     Navigator.pop(context);
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PageWeb('Horaires d’ouverture', '$_site/horaires.html')));
+                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PageWeb('Horaires d’ouverture', '$_site/#horaires')));
                   },
                   child: Text('Horaires d’ouverture', style: texte(13.5, c: const Color(0xFF2F7A06), w: FontWeight.w700).copyWith(decoration: TextDecoration.underline)),
                 ),
