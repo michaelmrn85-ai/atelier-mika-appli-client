@@ -184,7 +184,7 @@ class Accueil extends StatelessWidget {
               final F = Familles.i;
               final prenom = '${etat.profil?['prenom'] ?? ''}'.trim();
               const noms = {'impression': 'Impression à l’atelier', 'supports': 'Supports com’', 'creation': 'Création atelier', 'saison': 'Saison'};
-              const subs = {'impression': 'Copies, documents, photos', 'supports': 'Flyers, cartes, bâches', 'creation': 'Fait main à l’atelier', 'saison': 'Idées cadeaux'};
+              const subs = {'impression': 'Impressions, documents, photos', 'supports': 'Flyers, cartes, bâches', 'creation': 'Fait main à l’atelier', 'saison': 'Idées cadeaux'};
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 TitreSection(prenom.isNotEmpty ? 'Bonjour $prenom' : 'Bonjour', s: 24),
                 Padding(padding: const EdgeInsets.only(top: 4, left: 16), child: Text('Que voulez-vous faire ?', style: texte(14.5, c: kG))),
