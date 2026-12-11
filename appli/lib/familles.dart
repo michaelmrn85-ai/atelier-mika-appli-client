@@ -450,6 +450,52 @@ class _FicheProduitState extends State<FicheProduit> {
   String? erreur;
   Map get p => widget.p;
 
+  // Création atelier « à tailles » (modèle 2) : une taille de la liste ou « Sur mesure » ; le prix est calculé par le serveur
+  String? tailleSel;
+  final lc = TextEditingController(), hc = TextEditingController();
+  Map? prixSel;
+  bool get aTailles => creation != null && creation!['modele'] == 2 && creation!['tailles'] is List && (creation!['tailles'] as List).isNotEmpty;
+  bool get persoActif => aTailles && creation!['perso'] is Map && (creation!['perso'] as Map)['actif'] == true;
+
+  @override
+  void initState() {
+    super.initState();
+    if (aTailles) {
+      tailleSel = '${((creation!['tailles'] as List).first as Map)['nom']}';
+      _calculer();
+    }
+  }
+
+  @override
+  void dispose() {
+    lc.dispose();
+    hc.dispose();
+    super.dispose();
+  }
+
+  double _cm(TextEditingController c) => double.tryParse(c.text.trim().replaceAll(',', '.')) ?? 0;
+
+  Future<void> _calculer() async {
+    if (!aTailles || tailleSel == null) return;
+    final perso = tailleSel == 'perso';
+    if (perso && (_cm(lc) <= 0 || _cm(hc) <= 0)) {
+      setState(() { prixSel = null; erreur = null; });
+      return;
+    }
+    final q = {'ref': '${p['ref']}', 'taille': tailleSel!, 'quantite': '$qte', if (perso) 'largeur': '${_cm(lc) * 10}', if (perso) 'hauteur': '${_cm(hc) * 10}'};
+    final r = await Api.get('/api/produits-v2/creation-prix?${Uri(queryParameters: q).query}');
+    if (!mounted) return;
+    setState(() {
+      if (r.ok) {
+        prixSel = r.m;
+        erreur = null;
+      } else {
+        prixSel = null;
+        erreur = r.erreur;
+      }
+    });
+  }
+
   int get unite {
     final t = (p['ttc'] as num).toDouble();
     final pr = p['promo'] is Map && (p['promo'] as Map)['ttc'] is num ? ((p['promo'] as Map)['ttc'] as num).toDouble() : t;
@@ -459,9 +505,15 @@ class _FicheProduitState extends State<FicheProduit> {
   Map? get creation => p['creation'] is Map ? p['creation'] as Map : null;
 
   Future<void> _ajouter() async {
+    if (aTailles && prixSel == null) {
+      setState(() => erreur = tailleSel == 'perso' ? 'Indiquez la largeur et la hauteur souhaitées.' : 'Choisissez une taille.');
+      return;
+    }
     setState(() { occupe = true; erreur = null; });
     final r = await Api.envoyer('/api/commande-v2/creer', {
-      'lignes': jsonEncode([{'ref': p['ref'], 'qte': qte}]),
+      'lignes': jsonEncode([
+        {'ref': p['ref'], 'qte': qte, if (aTailles) 'taille': tailleSel, if (aTailles && tailleSel == 'perso') 'largeur': _cm(lc) * 10, if (aTailles && tailleSel == 'perso') 'hauteur': _cm(hc) * 10}
+      ]),
       'panierId': await Api.panierId(),
       'canal': 'appli',
     }, null, null);
@@ -472,16 +524,36 @@ class _FicheProduitState extends State<FicheProduit> {
       return;
     }
     final c = creation;
-    etat.ajouter(Ligne('${p['nom']}', c != null ? '$qte lot(s) de ${c['quantite']} pièces' : 'Quantité : $qte', 'assets/img/documents.jpg', centimes(r.m['total']), id: '${r.m['id']}', qte: qte));
+    etat.ajouter(Ligne('${p['nom']}', aTailles ? '${prixSel?['libelle'] ?? ''} · $qte pièce(s)' : c != null ? '$qte lot(s) de ${c['quantite']} pièces' : 'Quantité : $qte', 'assets/img/documents.jpg', centimes(r.m['total']), id: '${r.m['id']}', qte: qte));
     etat.famille = null;
     etat.aller(2);
     Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
+  Widget _pastille(String t, bool on, VoidCallback f) => GestureDetector(
+        onTap: f,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(color: on ? kN : Colors.white, borderRadius: BorderRadius.circular(99), border: Border.all(color: kN, width: 1.5)),
+          child: Text(t, style: texte(13.5, c: on ? const Color(0xFF79FF22) : kN, w: FontWeight.w700)),
+        ),
+      );
+
+  Widget _champCm(String label, TextEditingController c) => TextField(
+        controller: c,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        onChanged: (_) => _calculer(),
+        decoration: InputDecoration(
+          labelText: label,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kT, width: 1.5)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kT, width: 1.5)),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final c = creation;
-    final desc = c != null ? 'Lot de ${c['quantite']} pièces · ${c['largeur']} × ${c['hauteur']} mm' : '${p['description'] ?? ''}';
+    final desc = aTailles ? '${p['description'] ?? ''}' : c != null ? 'Lot de ${c['quantite']} pièces · ${c['largeur']} × ${c['hauteur']} mm' : '${p['description'] ?? ''}';
     final t = Tuile('${p['nom']}', '', '', ref: '${p['ref']}');
     final eco = p['ecoParticipationTtc'] is num ? (p['ecoParticipationTtc'] as num).toDouble() : 0.0;
     return Scaffold(
@@ -495,7 +567,7 @@ class _FicheProduitState extends State<FicheProduit> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${p['nom']}', style: titre(19)),
               const SizedBox(height: 8),
-              Text.rich(TextSpan(children: [TextSpan(text: eurosDe(unite / 100), style: titre(24)), TextSpan(text: c != null ? ' TTC le lot' : ' TTC', style: texte(12, c: kG))])),
+              Text.rich(TextSpan(children: [TextSpan(text: eurosDe(unite / 100), style: titre(24)), TextSpan(text: aTailles ? ' TTC la pièce · à partir de' : c != null ? ' TTC le lot' : ' TTC', style: texte(12, c: kG))])),
               if (eco > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('dont éco-participation ${eurosDe(eco)}', style: texte(12, c: kG))),
               if (p['delai'] is num)
                 Padding(
@@ -510,15 +582,51 @@ class _FicheProduitState extends State<FicheProduit> {
           const TitreSection('Description', s: 17),
           Padding(padding: const EdgeInsets.only(top: 8), child: Text(desc, style: texte(14.5, c: kG))),
         ],
+        if (aTailles) ...[
+          const SizedBox(height: 18),
+          const TitreSection('Taille', s: 17),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final t in (creation!['tailles'] as List))
+              _pastille('${(t as Map)['nom']} · ${eurosDe((t['ttc'] as num).toDouble())}', tailleSel == '${t['nom']}', () {
+                tailleSel = '${t['nom']}';
+                _calculer();
+              }),
+            if (persoActif)
+              _pastille('Sur mesure', tailleSel == 'perso', () {
+                tailleSel = 'perso';
+                _calculer();
+              }),
+          ]),
+          if (tailleSel == 'perso') ...[
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: _champCm('Largeur (cm)', lc)),
+              const SizedBox(width: 10),
+              Expanded(child: _champCm('Hauteur (cm)', hc)),
+            ]),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                  'De ${((creation!['perso'] as Map)['largeurMin'] as num) / 10} × ${((creation!['perso'] as Map)['hauteurMin'] as num) / 10} cm à ${((creation!['perso'] as Map)['largeurMax'] as num) / 10} × ${((creation!['perso'] as Map)['hauteurMax'] as num) / 10} cm',
+                  style: texte(12.5, c: kG)),
+            ),
+          ],
+          if (prixSel != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text('${prixSel!['libelle']} · ${eurosDe((prixSel!['prixUnitaire'] as num).toDouble())} la pièce', style: texte(13.5, w: FontWeight.w700)),
+            ),
+        ],
         const SizedBox(height: 18),
         Container(
           padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
           child: Row(children: [
-            Expanded(child: Text(c != null ? 'Nombre de lots' : 'Quantité', style: texte(14.5, w: FontWeight.w600))),
-            IconButton(onPressed: qte > 1 ? () => setState(() => qte--) : null, icon: const Icon(Icons.remove_circle_outline)),
+            Expanded(child: Text(aTailles ? 'Nombre de pièces' : c != null ? 'Nombre de lots' : 'Quantité', style: texte(14.5, w: FontWeight.w600))),
+            IconButton(onPressed: qte > 1 ? () { setState(() => qte--); _calculer(); } : null, icon: const Icon(Icons.remove_circle_outline)),
             Text('$qte', style: titre(18)),
-            IconButton(onPressed: qte < 99 ? () => setState(() => qte++) : null, icon: const Icon(Icons.add_circle_outline)),
+            IconButton(onPressed: qte < 99 ? () { setState(() => qte++); _calculer(); } : null, icon: const Icon(Icons.add_circle_outline)),
           ]),
         ),
         if (erreur != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(erreur!, style: texte(13, c: const Color(0xFFC62828), w: FontWeight.w700))),
@@ -528,7 +636,7 @@ class _FicheProduitState extends State<FicheProduit> {
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Expanded(child: Text.rich(TextSpan(children: [TextSpan(text: eurosDe(unite * qte / 100), style: titre(20)), TextSpan(text: ' TTC', style: texte(12, c: kG))]))),
+          Expanded(child: Text.rich(TextSpan(children: [TextSpan(text: eurosDe(aTailles ? (prixSel != null ? (prixSel!['total'] as num).toDouble() : 0.0) : unite * qte / 100), style: titre(20)), TextSpan(text: ' TTC', style: texte(12, c: kG))]))),
           GestureDetector(
             onTap: occupe ? null : _ajouter,
             child: Container(
