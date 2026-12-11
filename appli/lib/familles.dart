@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'theme.dart';
 import 'etat.dart';
@@ -43,6 +44,7 @@ final Map<String, Ecran> ecransOrigine = {
     Tuile('Livret', 'A5 pour messe, baptême… · sous 24 h', 'replie.html?t=livret', img: 'brochures.jpg'),
     Tuile('Brochure', 'A4 pour catalogues, programmes… · sous 24 h', 'replie.html?t=catalogue', img: 'brochures.jpg'),
     Tuile('Dépliant', 'A5 ou A4 plié en deux · sous 24 h', 'replie.html?t=depliant', img: 'depliants.jpg'),
+    Tuile('Livre photo', 'Votre livre, créé en ligne · imprimé à Chauché', 'livre-photo.html'),
   ]),
   'supports': const Ecran('Supports com’', 'Pour faire connaître votre activité', [
     Tuile('Flyers', 'A6, A5, DL, A4 · délai 5 jours', 'commander.html?p=flyer', img: 'flyers.jpg'),
@@ -227,6 +229,28 @@ Widget visuelFamille(String k, double l, double h, {double r = 14}) {
   return t.isNotEmpty ? visuelTuile(t.first, l, h, r: r) : Container(width: l, height: h, decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(r)));
 }
 
+/// Livre photo : nom, prix et description viennent de la Gestion ; la création du livre se fait dans l'éditeur en ligne du site
+class LivrePhoto extends StatelessWidget {
+  const LivrePhoto({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final p = Familles.i.produits.where((x) => x['famille'] == 'livre').firstOrNull;
+    final prix = p != null && p['ttc'] is num ? '${(p['ttc'] as num).toStringAsFixed(2).replaceAll('.', ',')} €' : '';
+    return Scaffold(
+      appBar: const Haut(titreTxt: 'Livre photo', retour: true, panier: false),
+      body: ListView(padding: const EdgeInsets.all(18), children: [
+        Text('${p?['nom'] ?? 'Livre photo'}', style: titre(22)),
+        if (prix.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('$prix TTC', style: titre(18))),
+        if ('${p?['description'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('${p?['description']}', style: texte(15, c: kG))),
+        const SizedBox(height: 18),
+        Text('Le livre se crée dans l’éditeur en ligne d’Atelier Mika, puis il est imprimé et relié à Chauché.', style: texte(14.5, c: kG)),
+        const SizedBox(height: 20),
+        BoutonVert('Créer mon livre', () => launchUrl(Uri.parse('${Api.base}/livre-photo.html'), mode: LaunchMode.externalApplication)),
+      ]),
+    );
+  }
+}
+
 /// Ce qu'ouvre une tuile (mêmes liens que le site)
 Widget? ecranDe(Tuile t) {
   final l = t.lien;
@@ -243,6 +267,7 @@ Widget? ecranDe(Tuile t) {
     return g != null ? MesFichiers(ProdGestion(g)) : null;
   }
   if (l.startsWith('bache.html')) return MesFichiers(ProdBache());
+  if (l.startsWith('livre-photo.html')) return const LivrePhoto();
   if (l.startsWith('replie.html')) {
     if (l.contains('t=livret')) return MesFichiers(ProdLivret(false));
     if (l.contains('t=depliant')) return MesFichiers(ProdDepliant());
