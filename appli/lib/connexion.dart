@@ -51,7 +51,13 @@ class _ConnexionState extends State<Connexion> {
       }
       final jeton = (await u.authentication).idToken;
       if (jeton == null) throw 'pas de jeton';
-      final r = await Api.post('/api/compte/google', {'credential': jeton});
+      if (!mounted) return;
+      final robot = await verifierRobot(context);
+      if (robot == null) {
+        setState(() => occupe = false);
+        return _msg('Vérification de sécurité non validée. Réessayez.');
+      }
+      final r = await Api.post('/api/compte/google', {'credential': jeton, 'turnstile': robot});
       if (!mounted) return;
       setState(() => occupe = false);
       if (!r.ok) return _msg(r.erreur);
