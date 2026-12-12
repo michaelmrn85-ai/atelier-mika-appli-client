@@ -260,7 +260,7 @@ class _BanniereVitrineState extends State<BanniereVitrine> {
         if (p != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => FicheProduit(p)));
       },
       child: Stack(fit: StackFit.expand, children: [
-        ImgSrv('${Api.base}/accueil-photo/${im.cle}?v=${Api.vPhoto}', fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFFEEF1EA))),
+        ImgSrv('${Api.base}/accueil-photo/${im.cle}?v=${Api.vPhoto}', fit: BoxFit.contain, errorBuilder: (_, __, ___) => Container(color: const Color(0xFFEEF1EA))),
         if (aTexte)
           Align(
             alignment: im.pos == 'd' ? Alignment.centerRight : im.pos == 'c' ? Alignment.center : Alignment.centerLeft,
@@ -287,8 +287,9 @@ class _BanniereVitrineState extends State<BanniereVitrine> {
   }
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFD9DDD2), width: 1.5)),
+        clipBehavior: Clip.antiAlias,
         child: SizedBox(
           height: 110,
           child: Stack(children: [
