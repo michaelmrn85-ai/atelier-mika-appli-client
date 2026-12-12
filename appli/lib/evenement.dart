@@ -53,7 +53,7 @@ class _PopupEvenement extends StatefulWidget {
 }
 
 class _PopupEvenementState extends State<_PopupEvenement> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 6))
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 10))
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed && mounted) Navigator.of(context).maybePop();
     })
@@ -77,7 +77,12 @@ class _PopupEvenementState extends State<_PopupEvenement> with SingleTickerProvi
           decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: kV, width: 5))),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Stack(children: [
-              ImgSrv(e.photo, width: double.infinity, height: 200, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(height: 200, color: kD)),
+              Container(
+                width: double.infinity,
+                color: const Color(0xFFF2F4EE),
+                constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.6),
+                child: ImgSrv(e.photo, width: double.infinity, fit: BoxFit.contain, errorBuilder: (_, __, ___) => Container(height: 200, color: kD)),
+              ),
               Positioned(
                 top: 10,
                 right: 10,
