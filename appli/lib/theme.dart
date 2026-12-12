@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'etat.dart';
 import 'accueil.dart';
+import 'recherche.dart';
 
 const kV = Color(0xFF79FF22);
 const kN = Color(0xFF0D0F0D);
@@ -168,6 +169,7 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
         final fondT = BandeSaison.fondTheme(AnnonceAppli.i.themeCle, AnnonceAppli.i.themeCoul);
         final sombre = fondT != null && !BandeSaison.estClair(fondT);
         final enc = fondT == null ? kN : (sombre ? Colors.white : kN);
+        final loupe = GestureDetector(onTap: () => ouvrirRecherche(context), child: Padding(padding: const EdgeInsets.all(8), child: Icon(Icons.search, color: enc, size: 26)));
         final panierBtn = GestureDetector(
             onTap: () {
               etat.aller(2);
@@ -197,7 +199,7 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
                       const SizedBox(width: 10),
                       Expanded(child: Text(titreTxt!, maxLines: 1, overflow: TextOverflow.ellipsis, style: titre(19, c: enc))),
                     ])),
-                  if (panier) panierBtn,
+                  if (panier) ...[panierBtn, loupe],
                 ]),
               ),
             ]),

@@ -141,18 +141,6 @@ class Accueil extends StatelessWidget {
   Widget _liste(BuildContext context) {
     Familles.i.charger();
     return ListView(padding: const EdgeInsets.all(16), children: [
-        GestureDetector(
-          onTap: () => etat.aller(1),
-          child: Container(
-          height: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          decoration: BoxDecoration(border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(26)),
-          child: Row(children: [
-            const Icon(Icons.search, color: Color(0xFF7A8576), size: 20),
-            const SizedBox(width: 10),
-            Text('On imprime quoi aujourd’hui ?', style: texte(15, c: const Color(0xFF7A8576))),
-          ]),
-        )),
         ListenableBuilder(listenable: Vitrine.i, builder: (_, __) => Vitrine.i.visuels.isEmpty ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 14), child: BanniereVitrine(Vitrine.i.visuels, Vitrine.i.delai))),
         const SizedBox(height: 14),
         ListenableBuilder(
@@ -387,21 +375,7 @@ class LigneAnnonce extends StatelessWidget {
         final bande = (a.themeCle.isEmpty || a.themeCourt.isEmpty)
             ? const SizedBox.shrink()
             : GestureDetector(onTap: () => _ouvrir(context, a.themeLien), child: BandeSaison(a.themeCle, a.themeCourt + (a.themeLien.isEmpty ? '' : ' ›'), couleur: a.themeCoul));
-        if (a.texte.isEmpty) return bande;
-        final fond = a.coul == 'noir' ? kN : a.coul == 'blanc' ? Colors.white : kV;
-        final ecrit = a.coul == 'noir' ? kV : kN;
-        return Column(children: [
-          bande,
-          GestureDetector(
-            onTap: () => _ouvrir(context, a.lien),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(color: fond, border: a.coul == 'blanc' ? const Border(bottom: BorderSide(color: kT)) : null),
-              child: Text(a.texte, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: texte(12.5, c: ecrit, w: FontWeight.w700)),
-            ),
-          ),
-        ]);
+        return bande;   // plus de ligne verte d'annonce (12/12/2026) : seule la bande du thème sous l'en-tête
       },
     );
   }
