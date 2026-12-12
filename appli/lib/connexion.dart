@@ -113,7 +113,7 @@ class _ConnexionState extends State<Connexion> {
             Text('Vous gardez le suivi de votre commande par e-mail.', textAlign: TextAlign.center, style: texte(12.5, c: kG)),
             const SizedBox(height: 18),
             GestureDetector(
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DemandeCode())),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Profil())),
               child: Text.rich(
                   TextSpan(children: [
                     TextSpan(text: 'Pas encore de compte ? ', style: texte(14)),
@@ -147,19 +147,17 @@ class _VisiteurState extends State<Visiteur> {
       setState(() => erreur = 'Votre numéro de téléphone est obligatoire pour retirer ou recevoir votre commande.');
       return;
     }
-    // L'e-mail est vérifié par un code à usage unique avant l'accès (les robots de test n'en reçoivent pas)
-    setState(() {
-      occupe = true;
-      erreur = null;
-    });
-    final r = await Api.post('/api/compte/code', {'email': email.text.trim().toLowerCase()});
-    if (!mounted) return;
-    setState(() => occupe = false);
-    if (!r.ok) {
-      setState(() => erreur = r.erreur);
+    if (['0612345678', '0601020304', '0600000000', '0123456789'].contains(tel.text.replaceAll(RegExp(r'\D'), ''))) {
+      setState(() => erreur = 'Numéro de téléphone invalide.');
       return;
     }
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => CodeVisiteur(nom: nom.text.trim(), email: email.text.trim(), tel: tel.text.trim())));
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('acces', true);
+    await p.setString('visiteur_nom', nom.text.trim());
+    await p.setString('visiteur_email', email.text.trim());
+    await p.setString('visiteur_tel', tel.text.trim());
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const Coquille()), (_) => false);
   }
 
   @override
@@ -171,7 +169,7 @@ class _VisiteurState extends State<Visiteur> {
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), children: [
                 Text('Bienvenue !', style: titre(22)),
                 const SizedBox(height: 8),
-                Text('Pour commander sans compte, indiquez vos coordonnées une seule fois. Nous envoyons un code à votre e-mail pour le vérifier.', style: texte(14, c: kG)),
+                Text('Pour commander sans compte, indiquez vos coordonnées une seule fois. ', style: texte(14, c: kG)),
                 const SizedBox(height: 16),
                 Champ('Nom', nom),
                 const SizedBox(height: 14),
@@ -186,80 +184,9 @@ class _VisiteurState extends State<Visiteur> {
             Container(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: kT))),
-              child: occupe ? const SizedBox(height: 54, child: Center(child: CircularProgressIndicator(color: kN))) : BoutonVert('Recevoir mon code', _acces),
+              child: occupe ? const SizedBox(height: 54, child: Center(child: CircularProgressIndicator(color: kN))) : BoutonVert('Accéder à l’appli', _acces),
             ),
           ]),
-        ),
-      );
-}
-
-
-/// Visiteur : code à 6 chiffres reçu par e-mail, puis accès à l'appli
-class CodeVisiteur extends StatefulWidget {
-  final String nom, email, tel;
-  const CodeVisiteur({super.key, required this.nom, required this.email, required this.tel});
-  @override
-  State<CodeVisiteur> createState() => _CodeVisiteurState();
-}
-
-class _CodeVisiteurState extends State<CodeVisiteur> {
-  final c = TextEditingController();
-  bool occupe = false;
-
-  void _msg(String t) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
-
-  Future<void> _valider() async {
-    final code = c.text.replaceAll(RegExp(r'\D'), '');
-    if (code.length != 6) return _msg('Saisissez les 6 chiffres du code.');
-    setState(() => occupe = true);
-    final r = await Api.post('/api/compte/code/verifier', {'email': widget.email.toLowerCase(), 'code': code});
-    if (!mounted) return;
-    setState(() => occupe = false);
-    if (!r.ok) return _msg(r.erreur);
-    final p = await SharedPreferences.getInstance();
-    await p.setBool('acces', true);
-    await p.setString('visiteur_nom', widget.nom);
-    await p.setString('visiteur_email', widget.email);
-    await p.setString('visiteur_tel', widget.tel);
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const Coquille()), (_) => false);
-  }
-
-  Future<void> _renvoyer() async {
-    final r = await Api.post('/api/compte/code', {'email': widget.email.toLowerCase()});
-    if (mounted) _msg(r.ok ? 'Un nouveau code vous a été envoyé.' : r.erreur);
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: const Haut(titreTxt: 'Vérifier mon e-mail', retour: true, panier: false),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
-          Text('Code reçu par e-mail', style: titre(22)),
-          espace(8),
-          Text('Saisissez le code à 6 chiffres envoyé à ${widget.email}.', style: texte(14, c: kG)),
-          espace(16),
-          TextField(
-            controller: c,
-            keyboardType: TextInputType.number,
-            maxLength: 6,
-            textAlign: TextAlign.center,
-            style: titre(28),
-            decoration: InputDecoration(
-              counterText: '',
-              hintText: '······',
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kT, width: 1.5)),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kN, width: 1.5)),
-            ),
-          ),
-          espace(14),
-          Center(child: GestureDetector(onTap: _renvoyer, child: Text('Renvoyer le code', style: texte(13.5, w: FontWeight.w700).copyWith(decoration: TextDecoration.underline)))),
-          espace(8),
-          Text('Le code est valable 10 minutes. Pensez à regarder vos courriers indésirables.', textAlign: TextAlign.center, style: texte(12.5, c: kG)),
-        ]),
-        bottomNavigationBar: Container(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + MediaQuery.of(context).padding.bottom),
-          decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: kT))),
-          child: occupe ? const SizedBox(height: 54, child: Center(child: CircularProgressIndicator(color: kN))) : BoutonVert('Valider et accéder à l’appli', _valider),
         ),
       );
 }

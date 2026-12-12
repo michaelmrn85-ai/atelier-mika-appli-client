@@ -28,15 +28,17 @@ class Api {
     _cookie = p.getString('cookie') ?? '';
   }
 
+  static const _cleAppli = 'mika-appli-2026-7f3a9c1e5b2d4a68';
   static bool get connecte => _cookie.isNotEmpty;
 
   /// En-têtes d'identification du client connecté (pour les envois binaires faits hors Api)
-  static Map<String, String> get enteteCompte => {'X-Atelier-Appli': 'android', if (_cookie.isNotEmpty) 'Cookie': 'am_compte=$_cookie'};
+  static Map<String, String> get enteteCompte => {'X-Atelier-Appli': 'android', 'X-Mika-Appli': _cleAppli, if (_cookie.isNotEmpty) 'Cookie': 'am_compte=$_cookie'};
 
   static Map<String, String> get _h => {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
         'X-Atelier-Appli': 'android',
+        'X-Mika-Appli': _cleAppli,
         if (_cookie.isNotEmpty) 'Cookie': 'am_compte=$_cookie',
       };
 
@@ -93,7 +95,7 @@ class Api {
   static Future<Rep> envoyer(String chemin, Map<String, String> champs, String? chemFichier, String? nom, {String champ = 'fichiers', Map<String, String>? entetes}) async {
     try {
       final rq = MultipartRequest('POST', Uri.parse('$base$chemin'));
-      rq.headers.addAll({'Accept': 'application/json', 'X-Atelier-Appli': 'android', if (_cookie.isNotEmpty) 'Cookie': 'am_compte=$_cookie', ...?entetes});
+      rq.headers.addAll({'Accept': 'application/json', 'X-Atelier-Appli': 'android', 'X-Mika-Appli': _cleAppli, if (_cookie.isNotEmpty) 'Cookie': 'am_compte=$_cookie', ...?entetes});
       rq.fields.addAll(champs);
       if (chemFichier != null) rq.files.add(await MultipartFile.fromPath(champ, chemFichier, filename: nom));
       final r = await Response.fromStream(await rq.send().timeout(const Duration(minutes: 5)));

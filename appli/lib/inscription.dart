@@ -14,7 +14,7 @@ Widget _pied(String t, VoidCallback? onTap, {bool occupe = false}) => Builder(
 
 void _msg(BuildContext c, String t) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(t)));
 
-/// 1/3 (création) ou début du « mot de passe oublié » : l'e-mail, puis un code à 6 chiffres
+/// « Mot de passe oublié » : l'e-mail, puis un lien reçu par e-mail
 class DemandeCode extends StatefulWidget {
   final bool oubli;
   const DemandeCode({super.key, this.oubli = false});
@@ -30,11 +30,12 @@ class _DemandeCodeState extends State<DemandeCode> {
     final e = email.text.trim().toLowerCase();
     if (!e.contains('@') || !e.contains('.')) return _msg(context, 'Adresse e-mail invalide.');
     setState(() => occupe = true);
-    final r = await Api.post('/api/compte/code', {'email': e});
+    final r = await Api.post('/api/compte/mdp-oublie', {'email': e});
     if (!mounted) return;
     setState(() => occupe = false);
     if (!r.ok) return _msg(context, r.erreur);
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SaisieCode(email: e, oubli: widget.oubli)));
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => MailEnvoye(titreTxt: 'Vérifiez votre boîte mail', texteTxt: 'Si un compte existe avec $e, un lien pour choisir un nouveau mot de passe vient d’être envoyé. Il est valable 30 minutes.')));
   }
 
   @override
@@ -43,80 +44,32 @@ class _DemandeCodeState extends State<DemandeCode> {
         body: ListView(padding: const EdgeInsets.all(16), children: [
           Text(widget.oubli ? 'Mot de passe oublié ?' : 'Créer mon compte', style: titre(22)),
           espace(8),
-          Text(widget.oubli ? 'Indiquez votre e-mail : nous vous envoyons un code pour choisir un nouveau mot de passe.' : 'Indiquez votre e-mail : nous vous envoyons un code pour le vérifier.', style: texte(14, c: kG)),
+          Text(widget.oubli ? 'Indiquez votre e-mail : nous vous envoyons un lien pour choisir un nouveau mot de passe.' : 'Indiquez votre e-mail.', style: texte(14, c: kG)),
           espace(16),
           Champ('E-mail', email, requis: true, type: TextInputType.emailAddress),
         ]),
-        bottomNavigationBar: _pied('Recevoir mon code', _envoyer, occupe: occupe),
+        bottomNavigationBar: _pied('Recevoir le lien', _envoyer, occupe: occupe),
       );
 }
 
-/// 2/3 : code reçu par e-mail
-class SaisieCode extends StatefulWidget {
-  final String email;
-  final bool oubli;
-  const SaisieCode({super.key, required this.email, required this.oubli});
-  @override
-  State<SaisieCode> createState() => _SaisieCodeState();
-}
-
-class _SaisieCodeState extends State<SaisieCode> {
-  final c = TextEditingController();
-  bool occupe = false;
-
-  Future<void> _valider() async {
-    final code = c.text.replaceAll(RegExp(r'\D'), '');
-    if (code.length != 6) return _msg(context, 'Saisissez les 6 chiffres du code.');
-    setState(() => occupe = true);
-    final r = await Api.post('/api/compte/code/verifier', {'email': widget.email, 'code': code});
-    if (!mounted) return;
-    setState(() => occupe = false);
-    if (!r.ok) return _msg(context, r.erreur);
-    final etape = r.m['etape'];
-    if (etape == 'inscription') {
-      if (widget.oubli) return _msg(context, 'Aucun compte n’existe avec cette adresse. Créez votre compte.');
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => Profil(email: widget.email, preuve: '${r.m['preuve']}')));
-      return;
-    }
-    if (widget.oubli && etape == 'connecte') {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NouveauMdp()));
-      return;
-    }
-    await finConnexion(context, r);
-  }
-
-  Future<void> _renvoyer() async {
-    final r = await Api.post('/api/compte/code', {'email': widget.email});
-    if (mounted) _msg(context, r.ok ? 'Un nouveau code vous a été envoyé.' : r.erreur);
-  }
-
+/// Message « e-mail envoyé » (confirmation de création ou lien de mot de passe)
+class MailEnvoye extends StatelessWidget {
+  final String titreTxt, texteTxt;
+  const MailEnvoye({super.key, required this.titreTxt, required this.texteTxt});
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: const Haut(titreTxt: 'Vérifier mon e-mail', retour: true, panier: false),
+        appBar: const Haut(titreTxt: 'E-mail envoyé', retour: true, panier: false),
         body: ListView(padding: const EdgeInsets.all(16), children: [
-          Text('Code reçu par e-mail', style: titre(22)),
-          espace(8),
-          Text('Saisissez le code à 6 chiffres envoyé à ${widget.email}.', style: texte(14, c: kG)),
-          espace(16),
-          TextField(
-            controller: c,
-            keyboardType: TextInputType.number,
-            maxLength: 6,
-            textAlign: TextAlign.center,
-            style: titre(28),
-            decoration: InputDecoration(
-              counterText: '',
-              hintText: '······',
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kT, width: 1.5)),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kN, width: 1.5)),
-            ),
-          ),
+          espace(20),
+          const Center(child: Icon(Icons.mark_email_read_outlined, size: 56, color: kN)),
           espace(14),
-          Center(child: GestureDetector(onTap: _renvoyer, child: Text('Renvoyer le code', style: texte(13.5, w: FontWeight.w700).copyWith(decoration: TextDecoration.underline)))),
-          espace(8),
-          Text('Le code est valable 10 minutes. Pensez à regarder vos courriers indésirables.', textAlign: TextAlign.center, style: texte(12.5, c: kG)),
+          Text(titreTxt, textAlign: TextAlign.center, style: titre(22)),
+          espace(10),
+          Text(texteTxt, textAlign: TextAlign.center, style: texte(14, c: kG)),
+          espace(10),
+          Text('Pensez à regarder vos courriers indésirables.', textAlign: TextAlign.center, style: texte(12.5, c: kG)),
         ]),
-        bottomNavigationBar: _pied('Valider', _valider, occupe: occupe),
+        bottomNavigationBar: _pied('Retour à la connexion', () => Navigator.of(context).popUntil((r) => r.isFirst)),
       );
 }
 
@@ -124,7 +77,7 @@ class _SaisieCodeState extends State<SaisieCode> {
 class Profil extends StatefulWidget {
   final String email, preuve, nomInitial;
   final bool google;
-  const Profil({super.key, required this.email, required this.preuve, this.google = false, this.nomInitial = ''});
+  const Profil({super.key, this.email = '', this.preuve = '', this.google = false, this.nomInitial = ''});
   @override
   State<Profil> createState() => _ProfilState();
 }
@@ -132,13 +85,14 @@ class Profil extends StatefulWidget {
 class _ProfilState extends State<Profil> {
   static const types = ['particulier', 'professionnel', 'association', 'administration'];
   int type = 0;
-  final nom = TextEditingController(), tel = TextEditingController(), mdp = TextEditingController(), structure = TextEditingController(), siret = TextEditingController();
+  final mail = TextEditingController(), nom = TextEditingController(), tel = TextEditingController(), mdp = TextEditingController(), structure = TextEditingController(), siret = TextEditingController();
   bool offres = false, cgv = false, occupe = false, voir = false;
 
   @override
   void initState() {
     super.initState();
     nom.text = widget.nomInitial;
+    mail.text = widget.email;
   }
 
   Widget _case(bool v, String t, ValueChanged<bool> f) => GestureDetector(
@@ -160,9 +114,11 @@ class _ProfilState extends State<Profil> {
     final parts = nom.text.trim().split(RegExp(r'\s+'));
     if (parts.length < 2) return _msg(context, 'Indiquez votre prénom et votre nom.');
     if (!cgv) return _msg(context, 'Cochez la case d’acceptation des conditions.');
+    final em = mail.text.trim().toLowerCase();
+    if (!widget.google && (!em.contains('@') || !em.contains('.'))) return _msg(context, 'Adresse e-mail invalide.');
     setState(() => occupe = true);
-    final r = await Api.post('/api/compte/inscription', {
-      'preuve': widget.preuve,
+    final r = await Api.post(widget.google ? '/api/compte/inscription' : '/api/compte/inscrire', {
+      if (widget.google) 'preuve': widget.preuve else 'email': em,
       'type': types[type],
       'prenom': parts.first,
       'nomFamille': parts.sublist(1).join(' '),
@@ -176,6 +132,11 @@ class _ProfilState extends State<Profil> {
     if (!mounted) return;
     setState(() => occupe = false);
     if (!r.ok) return _msg(context, r.erreur);
+    if (!widget.google) {
+      Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => MailEnvoye(titreTxt: 'Confirmez votre e-mail', texteTxt: 'Nous venons d’envoyer un lien à $em. Cliquez dessus pour activer votre compte : il est valable 48 heures.')));
+      return;
+    }
     await finConnexion(context, r);
   }
 
@@ -189,7 +150,11 @@ class _ProfilState extends State<Profil> {
           espace(14),
           Champ('Prénom et nom', nom),
           espace(14),
-          Champ('Téléphone', tel, requis: true, type: TextInputType.phone),
+          if (!widget.google) ...[
+            Champ('E-mail', mail, requis: true, type: TextInputType.emailAddress),
+            espace(14),
+          ],
+          Champ('Téléphone (facultatif)', tel, type: TextInputType.phone),
           if (type > 0) ...[
             espace(14),
             Champ('Nom de la structure', structure),
