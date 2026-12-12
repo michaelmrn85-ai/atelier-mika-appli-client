@@ -185,7 +185,7 @@ class Etat extends ChangeNotifier {
   /// Interroge le serveur : le paiement est-il arrivé ? (la commande n'entre dans la Gestion qu'une fois payée)
   Future<void> verifierPaiement() async {
     if (idCommande == null || paye) return;
-    final r = await Api.get('/api/paiement/statut/$idCommande');
+    final r = await Api.get('/api/paiement/statut/$idCommande', silencieux: true);
     if (r.ok && r.m['etat'] == 'paye') {
       paye = true;
       notifyListeners();

@@ -23,7 +23,7 @@ class Horaires extends ChangeNotifier {
   String infoTitre = '', infoTexte = '';
 
   Future<void> charger() async {
-    final r = await Api.get('/api/horaires');
+    final r = await Api.get('/api/horaires', silencieux: true);
     if (!r.ok) return;
     final s = r.m['semaine'];
     if (s is Map) {

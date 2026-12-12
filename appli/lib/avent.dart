@@ -21,7 +21,7 @@ Map<int, String> _offres = Map.of(_offresOrigine);
 Map<int, String> _pcts = {};
 bool _actif = true;
 Future<void> chargerAvent() async {
-  final r = await Api.get('/api/avent');
+  final r = await Api.get('/api/avent', silencieux: true);
   if (!r.ok) return;
   _actif = r.m['actif'] != false;
   final j = r.m['jours'];

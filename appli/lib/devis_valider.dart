@@ -8,7 +8,7 @@ String _eur(dynamic v) => '${(centimes(v) / 100).toStringAsFixed(2).replaceAll('
 
 Future<void> montrerDevisAValider(BuildContext context) async {
   if (!Api.connecte) return;
-  final r = await Api.get('/api/compte/devis/a-valider');
+  final r = await Api.get('/api/compte/devis/a-valider', silencieux: true);
   if (!r.ok || r.m['devis'] is! List) return;
   for (final d in List.from(r.m['devis'] as List)) {
     if (!context.mounted) return;
@@ -113,7 +113,7 @@ class _BlocFacturesAtelierState extends State<BlocFacturesAtelier> {
   @override
   void initState() {
     super.initState();
-    Api.get('/api/compte/factures').then((r) {
+    Api.get('/api/compte/factures', silencieux: true).then((r) {
       if (mounted && r.ok && r.m['factures'] is List) setState(() => L = List.from(r.m['factures'] as List));
     });
   }

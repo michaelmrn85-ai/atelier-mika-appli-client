@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'api.dart';
 import 'theme.dart';
 
 /// Carte noire en bas : lignes de total + bouton
@@ -256,4 +257,69 @@ class CartePrix extends StatelessWidget {
           ),
         ]),
       );
+}
+
+
+/// Photo envoyée par le serveur : tant qu'elle n'est pas arrivée, l'écran « M » de chargement reste affiché (comme pour toute lecture du serveur)
+class ImgSrv extends StatefulWidget {
+  final String url;
+  final double? width, height;
+  final BoxFit? fit;
+  final ImageErrorWidgetBuilder? errorBuilder;
+  const ImgSrv(this.url, {super.key, this.width, this.height, this.fit, this.errorBuilder});
+  @override
+  State<ImgSrv> createState() => _ImgSrvState();
+}
+
+class _ImgSrvState extends State<ImgSrv> {
+  ImageStream? _flux;
+  ImageStreamListener? _l;
+  bool _fini = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _suivre();
+  }
+
+  @override
+  void didUpdateWidget(ImgSrv o) {
+    super.didUpdateWidget(o);
+    if (o.url != widget.url) {
+      _arreter();
+      _suivre();
+    }
+  }
+
+  void _suivre() {
+    _fini = false;
+    Charge.i.debut();
+    void fin() {
+      if (_fini) return;
+      _fini = true;
+      Charge.i.fin();
+    }
+
+    final flux = NetworkImage(widget.url).resolve(ImageConfiguration.empty);
+    _l = ImageStreamListener((_, __) => fin(), onError: (_, __) => fin());
+    _flux = flux;
+    flux.addListener(_l!);
+  }
+
+  void _arreter() {
+    if (_l != null) _flux?.removeListener(_l!);
+    if (!_fini) {
+      _fini = true;
+      Charge.i.fin();
+    }
+  }
+
+  @override
+  void dispose() {
+    _arreter();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Image.network(widget.url, width: widget.width, height: widget.height, fit: widget.fit, errorBuilder: widget.errorBuilder);
 }

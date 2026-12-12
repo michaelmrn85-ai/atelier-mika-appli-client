@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
+import 'commun.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'deposer.dart';
@@ -206,11 +207,11 @@ Widget visuelTuile(Tuile t, double l, double h, {double r = 14, Color fond = kD}
   Widget w;
   final gp = Familles.i.photoGroupe(t);
   if (t.photo.isNotEmpty) {
-    w = Image.network('${Api.base}/accueil-photo/${t.photo}?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
+    w = ImgSrv('${Api.base}/accueil-photo/${t.photo}?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
   } else if (gp.isNotEmpty) {
-    w = Image.network('${Api.base}/accueil-photo/$gp?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
+    w = ImgSrv('${Api.base}/accueil-photo/$gp?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
   } else if (p != null && '${p['photoUrl'] ?? ''}'.startsWith('/')) {
-    w = Image.network('${Api.base}${p['photoUrl']}?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
+    w = ImgSrv('${Api.base}${p['photoUrl']}?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
   } else {
     w = picto();
   }
@@ -223,7 +224,7 @@ Widget visuelFamille(String k, double l, double h, {double r = 14}) {
   if (ph.isNotEmpty) {
     return ClipRRect(
         borderRadius: BorderRadius.circular(r),
-        child: Image.network('${Api.base}/accueil-photo/$ph?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(width: l, height: h, color: kD)));
+        child: ImgSrv('${Api.base}/accueil-photo/$ph?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(width: l, height: h, color: kD)));
   }
   final t = Familles.i.tuiles(k);
   return t.isNotEmpty ? visuelTuile(t.first, l, h, r: r) : Container(width: l, height: h, decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(r)));

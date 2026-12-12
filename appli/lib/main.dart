@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'evenement.dart';
 import 'theme.dart';
 import 'splash.dart';
 import 'connexion.dart';
@@ -30,6 +31,14 @@ class AtelierMika extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: theme(),
         home: const Demarrage(),
+        // L'écran « M » recouvre tout (en-tête et barre du bas compris) dès que l'appli attend une information du serveur
+        builder: (context, child) => Stack(children: [
+          if (child != null) child,
+          ListenableBuilder(
+            listenable: Charge.i,
+            builder: (_, __) => Charge.i.visible ? const Positioned.fill(child: AbsorbPointer(child: EcranChargement())) : const SizedBox.shrink(),
+          ),
+        ]),
       );
 }
 

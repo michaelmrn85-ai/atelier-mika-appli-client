@@ -40,7 +40,7 @@ class ChatFenetre extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     final id = p.getString('chat_id') ?? '', jeton = p.getString('chat_jeton') ?? '';
     if (id.isEmpty) return;
-    final r = await Api.get('/api/chat/$id', entetes: {'x-chat-jeton': jeton});
+    final r = await Api.get('/api/chat/$id', entetes: {'x-chat-jeton': jeton}, silencieux: true);
     if (!r.ok) return;
     final n = [for (final m in (r.m['messages'] as List? ?? [])) m].where((m) => m is Map && m['de'] != 'client').length;
     final vus = p.getInt('notif_chat_n') ?? 0;
@@ -140,7 +140,7 @@ class _ChatState extends State<Chat> {
     id = p.getString('chat_id') ?? '';
     jeton = p.getString('chat_jeton') ?? '';
     if (id.isEmpty && Api.connecte) {
-      final r = await Api.get('/api/chat/reprise/moi');
+      final r = await Api.get('/api/chat/reprise/moi', silencieux: true);
       if (r.ok && r.m['id'] != null) {
         id = r.m['id'].toString();
         jeton = r.m['jeton'].toString();
@@ -153,12 +153,12 @@ class _ChatState extends State<Chat> {
 
   Future<void> _rafraichir() async {
     if (id.isEmpty) return;
-    final r = await Api.get('/api/chat/$id?vu=1', entetes: {'x-chat-jeton': jeton});
+    final r = await Api.get('/api/chat/$id?vu=1', entetes: {'x-chat-jeton': jeton}, silencieux: true);
     if (r.ok) _lire(r.m);
   }
 
   Future<void> _ouvrirFichier(String fid, String nom) async {
-    final r = await Api.get('/api/chat/$id/fichier/${Uri.encodeComponent(fid)}', entetes: {'x-chat-jeton': jeton});
+    final r = await Api.get('/api/chat/$id/fichier/${Uri.encodeComponent(fid)}', entetes: {'x-chat-jeton': jeton}, silencieux: true);
     if (!mounted) return;
     if (!r.ok) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le fichier n’est pas disponible pour le moment.')));

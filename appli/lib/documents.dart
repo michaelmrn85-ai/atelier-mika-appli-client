@@ -119,9 +119,9 @@ class Compteurs extends ChangeNotifier {
   int devis = 0, bats = 0;
   Future<void> charger() async {
     if (!Api.connecte) return;
-    final d = await Api.get('/api/compte/devis/a-valider');
+    final d = await Api.get('/api/compte/devis/a-valider', silencieux: true);
     if (d.ok && d.m['devis'] is List) devis = (d.m['devis'] as List).length;
-    final b = await Api.get('/api/bat-v2/mes');
+    final b = await Api.get('/api/bat-v2/mes', silencieux: true);
     if (b.ok && b.m['bats'] is List) bats = (b.m['bats'] as List).where((x) => x is Map && x['bat'] is Map && x['bat']['statut'] == 'attente').length;
     notifyListeners();
   }

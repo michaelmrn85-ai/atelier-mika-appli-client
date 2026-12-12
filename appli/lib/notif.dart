@@ -44,7 +44,7 @@ class Notif {
   static Future<void> verifier() async {
     await Api.init();
     if (!Api.connecte) return;
-    final d = await Api.get('/api/compte/documents');
+    final d = await Api.get('/api/compte/documents', silencieux: true);
     if (!d.ok || d.m['web'] is! List) return;
     final p = await SharedPreferences.getInstance();
     final avant = p.getStringList('notif_etat');
@@ -72,7 +72,7 @@ class Notif {
     final fcmOk = p.getBool('fcm_ok') ?? false;
     final cid = p.getString('chat_id') ?? '', cj = p.getString('chat_jeton') ?? '';
     if (cid.isNotEmpty && !fcmOk) {
-      final c = await Api.get('/api/chat/$cid', entetes: {'x-chat-jeton': cj});
+      final c = await Api.get('/api/chat/$cid', entetes: {'x-chat-jeton': cj}, silencieux: true);
       if (c.ok && c.m['messages'] is List) {
         final n = (c.m['messages'] as List).where((m) => m is Map && m['de'] != 'client').length;
         final vu = p.getInt('notif_chat_n');

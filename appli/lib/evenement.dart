@@ -3,6 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
+import 'commun.dart';
 import 'theme.dart';
 
 /// Pop-up d'événement (maquette validée le 12/12/2026). Tout vient de la Gestion (Paramétrage → Événement) : photo, textes, lien, dates.
@@ -76,7 +77,7 @@ class _PopupEvenementState extends State<_PopupEvenement> with SingleTickerProvi
           decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: kV, width: 5))),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Stack(children: [
-              Image.network(e.photo, width: double.infinity, height: 200, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(height: 200, color: kD)),
+              ImgSrv(e.photo, width: double.infinity, height: 200, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(height: 200, color: kD)),
               Positioned(
                 top: 10,
                 right: 10,

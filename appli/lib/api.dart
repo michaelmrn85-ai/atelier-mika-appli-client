@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:http/http.dart' show MultipartRequest, MultipartFile, Response;
 import 'package:http/http.dart' as http;
@@ -74,11 +76,16 @@ class Api {
     }
   }
 
-  static Future<Rep> get(String chemin, {Map<String, String>? entetes}) async {
+  /// Lecture sur le serveur. Tant qu'elle dure, l'écran « M » de chargement recouvre l'appli (maquette validée le 12/12/2026) ;
+  /// `silencieux: true` pour les rafraîchissements d'arrière-plan (chat, notifications, compteurs) qui ne doivent pas masquer l'écran.
+  static Future<Rep> get(String chemin, {Map<String, String>? entetes, bool silencieux = false}) async {
+    if (!silencieux) Charge.i.debut();
     try {
       return await _fin(await http.get(Uri.parse('$base$chemin'), headers: {..._h, ...?entetes}).timeout(const Duration(seconds: 30)));
     } catch (_) {
       return _hors;
+    } finally {
+      if (!silencieux) Charge.i.fin();
     }
   }
 
@@ -117,3 +124,55 @@ class Api {
 
 /// Montant du serveur (en euros, arrondi au centime) → centimes
 int centimes(dynamic v) => ((v is num ? v.toDouble() : double.tryParse('$v') ?? 0) * 100).round();
+
+
+/// Chargement en cours : compte les lectures du serveur et les photos en train d'arriver.
+/// L'écran « M » apparaît si ça dure plus de 0,15 s et reste au moins 0,4 s (pas de clignotement).
+class Charge extends ChangeNotifier {
+  static final Charge i = Charge._();
+  Charge._();
+  int _n = 0;
+  bool visible = false;
+  Timer? _t, _garde;
+  DateTime? _depuis;
+
+  void debut() {
+    _n++;
+    if (_n == 1 && !visible) {
+      _t?.cancel();
+      _t = Timer(const Duration(milliseconds: 150), () {
+        if (_n > 0 && !visible) {
+          visible = true;
+          _depuis = DateTime.now();
+          notifyListeners();
+          // garde-fou : jamais plus de 40 s
+          _garde?.cancel();
+          _garde = Timer(const Duration(seconds: 40), () {
+            _n = 0;
+            if (visible) {
+              visible = false;
+              notifyListeners();
+            }
+          });
+        }
+      });
+    }
+  }
+
+  void fin() {
+    if (_n > 0) _n--;
+    if (_n == 0) {
+      _t?.cancel();
+      if (visible) {
+        final reste = const Duration(milliseconds: 400) - DateTime.now().difference(_depuis ?? DateTime.now());
+        _t = Timer(reste.isNegative ? Duration.zero : reste, () {
+          if (_n == 0 && visible) {
+            visible = false;
+            _garde?.cancel();
+            notifyListeners();
+          }
+        });
+      }
+    }
+  }
+}

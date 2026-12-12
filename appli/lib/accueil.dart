@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'commun.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'deposer.dart';
@@ -47,7 +48,7 @@ class Accueil extends StatelessWidget {
   Widget _carteVitrine(BuildContext context, CarteVitrine c) {
     final ecran = _ecranDe(c);
     final Widget visuel = c.photo.isNotEmpty
-        ? Image.network('${Api.base}/accueil-photo/${c.photo}?v=${Api.vPhoto}', height: 84, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(height: 84, color: kD))
+        ? ImgSrv('${Api.base}/accueil-photo/${c.photo}?v=${Api.vPhoto}', height: 84, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(height: 84, color: kD))
         : Container(height: 84, color: kD);
     return GestureDetector(
         onTap: () => ecran != null ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => ecran())) : etat.aller(1),
@@ -271,7 +272,7 @@ class _BanniereVitrineState extends State<BanniereVitrine> {
         if (p != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => FicheProduit(p)));
       },
       child: Stack(fit: StackFit.expand, children: [
-        Image.network('${Api.base}/accueil-photo/${im.cle}?v=${Api.vPhoto}', fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFFEEF1EA))),
+        ImgSrv('${Api.base}/accueil-photo/${im.cle}?v=${Api.vPhoto}', fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(color: const Color(0xFFEEF1EA))),
         if (aTexte)
           Align(
             alignment: im.pos == 'd' ? Alignment.centerRight : im.pos == 'c' ? Alignment.center : Alignment.centerLeft,

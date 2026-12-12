@@ -25,7 +25,7 @@ class Vitrine extends ChangeNotifier {
   int delai = 6;
 
   Future<void> charger() async {
-    final r = await Api.get('/api/vitrine');
+    final r = await Api.get('/api/vitrine', silencieux: true);
     if (!r.ok) return;
     final a = r.m['appli'];
     if (a is! Map) return;
