@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'etat.dart';
+import 'accueil.dart';
 
 const kV = Color(0xFF79FF22);
 const kN = Color(0xFF0D0F0D);
@@ -160,33 +161,56 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
           Navigator.of(context).popUntil((r) => r.isFirst);
         },
         child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.shopping_cart_outlined, color: kN, size: 24)));
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.dark, statusBarBrightness: Brightness.light),
-      child: Container(
-        height: h,
-        padding: EdgeInsets.fromLTRB(retour ? 6 : 16, haut, 10, 0),
-        decoration: BoxDecoration(color: Colors.white, border: logo ? const Border(bottom: BorderSide(color: kV, width: 4)) : null),
-        child: Row(children: [
-          if (retour) IconButton(onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.arrow_back, color: kN)),
-          if (logo)
-            const Expanded(child: _Logo())
-          else
-            Expanded(
+    return ListenableBuilder(
+      listenable: AnnonceAppli.i,
+      builder: (_, __) {
+        // L'en-tête prend la couleur et les motifs du thème en ligne (Gestion → Thèmes), texte et logo adaptés à la luminosité
+        final fondT = BandeSaison.fondTheme(AnnonceAppli.i.themeCle, AnnonceAppli.i.themeCoul);
+        final sombre = fondT != null && !BandeSaison.estClair(fondT);
+        final enc = fondT == null ? kN : (sombre ? Colors.white : kN);
+        final panierBtn = GestureDetector(
+            onTap: () {
+              etat.aller(2);
+              Navigator.of(context).popUntil((r) => r.isFirst);
+            },
+            child: Padding(padding: const EdgeInsets.all(8), child: Icon(Icons.shopping_cart_outlined, color: enc, size: 24)));
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.dark.copyWith(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: sombre ? Brightness.light : Brightness.dark,
+              statusBarBrightness: sombre ? Brightness.dark : Brightness.light),
+          child: Container(
+            height: h,
+            decoration: BoxDecoration(color: fondT ?? Colors.white, border: logo ? const Border(bottom: BorderSide(color: kV, width: 4)) : null),
+            child: Stack(children: [
+              if (fondT != null) Positioned.fill(child: BandeSaison.motifs(AnnonceAppli.i.themeCle, fondT)),
+              Padding(
+                padding: EdgeInsets.fromLTRB(retour ? 6 : 16, haut, 10, 0),
                 child: Row(children: [
-              if (!retour) const SizedBox(width: 0),
-              Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 6, height: 24, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
-              const SizedBox(width: 10),
-              Expanded(child: Text(titreTxt!, maxLines: 1, overflow: TextOverflow.ellipsis, style: titre(19))),
-            ])),
-          if (panier) panierBtn,
-        ]),
-      ),
+                  if (retour) IconButton(onPressed: () => Navigator.maybePop(context), icon: Icon(Icons.arrow_back, color: enc)),
+                  if (logo)
+                    Expanded(child: _Logo(clair: sombre))
+                  else
+                    Expanded(
+                        child: Row(children: [
+                      Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 6, height: 24, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(titreTxt!, maxLines: 1, overflow: TextOverflow.ellipsis, style: titre(19, c: enc))),
+                    ])),
+                  if (panier) panierBtn,
+                ]),
+              ),
+            ]),
+          ),
+        );
+      },
     );
   }
 }
 
 class _Logo extends StatelessWidget {
-  const _Logo();
+  final bool clair;
+  const _Logo({this.clair = false});
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: etat,
@@ -197,7 +221,7 @@ class _Logo extends StatelessWidget {
           return Align(
             alignment: Alignment.centerLeft,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              SizedBox(height: 28, child: _svg('assets/logo/logo-complet-noir-vert.svg')),
+              SizedBox(height: 28, child: _svg(clair ? 'assets/logo/logo-complet-blanc-vert.svg' : 'assets/logo/logo-complet-noir-vert.svg')),
               if (badge != null) ...[
                 const SizedBox(width: 8),
                 Container(

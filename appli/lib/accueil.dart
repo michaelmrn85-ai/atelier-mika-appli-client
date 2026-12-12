@@ -422,6 +422,18 @@ class BandeSaison extends StatelessWidget {
     'halloween': [Color(0xFFF07A1A), kN, Color(0xFFF07A1A), kN, null],
     'bf': [kN, kV, kN, kV, null],
   };
+  /// Fond du thème en cours (couleur choisie dans la Gestion, sinon celle du thème) ; null si aucun thème n'est en ligne
+  static Color? fondTheme(String cle, String couleur) {
+    if (cle.isEmpty || !styles.containsKey(cle)) return null;
+    final n = RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(couleur) ? int.parse(couleur.substring(1), radix: 16) : null;
+    return n != null ? Color(0xFF000000 | n) : styles[cle]![0];
+  }
+
+  static bool estClair(Color c) => (0.299 * c.red + 0.587 * c.green + 0.114 * c.blue) / 255 > 0.6;
+
+  /// Motifs du thème, à poser derrière l'en-tête de l'appli
+  static Widget motifs(String cle, Color fond) => ClipRect(child: CustomPaint(painter: _MotifsSaison(cle, fond)));
+
   @override
   Widget build(BuildContext context) {
     var st = styles[cle]!;

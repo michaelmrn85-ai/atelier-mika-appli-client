@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'theme.dart';
+import 'accueil.dart';
 
 /// Carte noire en bas : lignes de total + bouton
 /// Barre du bas avec le seul bouton (écrans après le panier : pas de tarif en bas, pour alléger l'écran)
@@ -217,19 +218,33 @@ class EnteteM extends StatelessWidget {
   final bool retour;
   const EnteteM(this.titreTxt, this.sous, {super.key, this.retour = true});
   @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        color: Colors.white,
-        padding: EdgeInsets.fromLTRB(retour ? 4 : 18, 6 + MediaQuery.of(context).padding.top, 18, 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            if (retour && Navigator.of(context).canPop()) IconButton(onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.arrow_back, color: kN)),
-            Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 6, height: 24, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
-            const SizedBox(width: 10),
-            Expanded(child: Text(titreTxt, style: titre(19), maxLines: 1, overflow: TextOverflow.ellipsis)),
-          ]),
-          if (sous.isNotEmpty) Padding(padding: EdgeInsets.fromLTRB(retour && Navigator.of(context).canPop() ? 52 : 16, 0, 0, 0), child: Text(sous, style: texte(12.5, c: kG, w: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis)),
-        ]),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: AnnonceAppli.i,
+        builder: (_, __) {
+          // même couleur et mêmes motifs que l'en-tête de l'appli quand un thème est en ligne
+          final fondT = BandeSaison.fondTheme(AnnonceAppli.i.themeCle, AnnonceAppli.i.themeCoul);
+          final sombre = fondT != null && !BandeSaison.estClair(fondT);
+          final enc = fondT == null ? kN : (sombre ? Colors.white : kN);
+          return Container(
+            width: double.infinity,
+            color: fondT ?? Colors.white,
+            child: Stack(children: [
+              if (fondT != null) Positioned.fill(child: BandeSaison.motifs(AnnonceAppli.i.themeCle, fondT)),
+              Padding(
+                padding: EdgeInsets.fromLTRB(retour ? 4 : 18, 6 + MediaQuery.of(context).padding.top, 18, 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    if (retour && Navigator.of(context).canPop()) IconButton(onPressed: () => Navigator.maybePop(context), icon: Icon(Icons.arrow_back, color: enc)),
+                    Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 6, height: 24, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(titreTxt, style: titre(19, c: enc), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  ]),
+                  if (sous.isNotEmpty) Padding(padding: EdgeInsets.fromLTRB(retour && Navigator.of(context).canPop() ? 52 : 16, 0, 0, 0), child: Text(sous, style: texte(12.5, c: fondT == null ? kG : enc, w: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                ]),
+              ),
+            ]),
+          );
+        },
       );
 }
 
