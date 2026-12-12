@@ -264,3 +264,76 @@ class _Gratte extends CustomPainter {
   @override
   bool shouldRepaint(_Gratte old) => true;
 }
+
+/// Familles de tarifs d'une ligne de la liste des produits (d'après son lien et son nom)
+List<String> catsAventTuile(String lien, String nom) {
+  final l = lien.toLowerCase(), n = nom.toLowerCase();
+  final t = RegExp(r'[?&]t=([a-z]+)').firstMatch(l)?.group(1) ?? '';
+  final p = RegExp(r'[?&]p=([a-z]+)').firstMatch(l)?.group(1) ?? '';
+  if (l.startsWith('imprimer.html')) {
+    if (t == 'photo') return ['photo_10x15', 'photo_13x18', 'photo_a4'];
+    if (t == 'doc') return ['doc', 'plastif', 'reliure'];
+    return ['affiche'];
+  }
+  if (p == 'menu' || n.contains('menu')) return ['menu'];
+  if (p == 'flyer' || n.contains('flyer')) return ['flyer'];
+  if (p == 'set' || n.contains('set de table') || n.contains('sets de table')) return ['set'];
+  if (n.contains('cartouche')) return ['cartouche'];
+  if (n.contains('cadeau')) return ['idee_cadeau'];
+  return ['support'];
+}
+
+/// Le produit de cette ligne est-il concerné par l'offre du jour ?
+bool aventVautTuile(String lien, String nom) => aventVaut(catsAventTuile(lien, nom));
+
+/// Petit badge « Calendrier de l'avent −20 % » sous le nom d'un produit de la liste
+class BadgeAvent extends StatelessWidget {
+  const BadgeAvent({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final j = _paris().day;
+    final (fond, accent) = _couleursJour(j);
+    return Container(
+      margin: const EdgeInsets.only(top: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(color: fond, borderRadius: BorderRadius.circular(99)),
+      child: Text('Calendrier de l’avent −${_pcts[j] ?? '20'} %', style: texte(11.5, c: accent, w: FontWeight.w800)),
+    );
+  }
+}
+
+/// Carte « Calendrier de l'avent » en haut d'une liste de produits : l'offre du jour, et le nombre de produits concernés ; un appui filtre la liste
+class CarteAventListe extends StatelessWidget {
+  final int nb;
+  final bool actif;
+  final VoidCallback onTap;
+  const CarteAventListe({super.key, required this.nb, required this.actif, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final j = _paris().day;
+    final (fond, accent) = _couleursJour(j);
+    final txt = (_offres[j] ?? '').replaceAll(RegExp(r' \(.*\)$'), '');
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(color: fond, borderRadius: BorderRadius.circular(16), border: actif ? Border.all(color: accent, width: 2.5) : null),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Calendrier de l’avent', style: titre(16, c: Colors.white)),
+              const SizedBox(height: 2),
+              Text('Aujourd’hui : −${_pcts[j] ?? '20'} % · $txt', style: texte(13, c: Colors.white70, w: FontWeight.w600)),
+            ]),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(99)),
+            child: Text(nb > 1 ? '$nb offres' : '1 offre', style: texte(12, c: const Color(0xFF1A1020), w: FontWeight.w800)),
+          ),
+        ]),
+      ),
+    );
+  }
+}

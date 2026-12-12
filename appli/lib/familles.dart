@@ -9,6 +9,7 @@ import 'deposer.dart';
 import 'support.dart';
 import 'fichiers.dart';
 import 'tarifs.dart';
+import 'avent.dart';
 import 'documents.dart' show eurosDe;
 
 /// Version 3 (maquettes validées le 10/12/2026) : onglet Imprimer = les 4 familles, puis la page de chaque famille.
@@ -342,6 +343,7 @@ class LigneProduit extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(nom, style: titre(16)),
               if (sub.isNotEmpty) ...[const SizedBox(height: 3), Text(sub, style: texte(13.5, c: kG), maxLines: 2, overflow: TextOverflow.ellipsis)],
+              if (aventVautTuile(t.lien, nom)) const BadgeAvent(),
             ]),
           ),
           const Icon(Icons.chevron_right, color: kG, size: 20),
@@ -368,6 +370,7 @@ class PageFamille extends StatefulWidget {
 
 class _PageFamilleState extends State<PageFamille> {
   String filtre = 'Tout';
+  bool soloAvent = false;
 
   void _retour() {
     etat.famille = null;
@@ -381,7 +384,9 @@ class _PageFamilleState extends State<PageFamille> {
     bool va(Tuile t, List<String> mots) => mots.any((m) => t.nom.toLowerCase().contains(m));
     final puces = [for (final f in _filtres[k] ?? const <(String, List<String>)>[]) if (tout.any((t) => va(t, f.$2))) f];
     final mots = puces.where((f) => f.$1 == filtre).firstOrNull?.$2;
-    final liste = mots == null ? tout : tout.where((t) => va(t, mots)).toList();
+    final nbAvent = tout.where((t) => aventVautTuile(t.lien, t.nom)).length;
+    var liste = mots == null ? tout : tout.where((t) => va(t, mots)).toList();
+    if (soloAvent && nbAvent > 0) liste = liste.where((t) => aventVautTuile(t.lien, t.nom)).toList();
     final e = F.ecrans[k];
     return PopScope(
       canPop: false,
@@ -411,6 +416,7 @@ class _PageFamilleState extends State<PageFamille> {
         if ((e?.sub ?? '').isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 16, 0), child: Align(alignment: Alignment.centerLeft, child: Text(e!.sub, style: texte(13, c: kG)))),
         Expanded(
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 90), children: [
+            if (nbAvent > 0) CarteAventListe(nb: nbAvent, actif: soloAvent, onTap: () => setState(() => soloAvent = !soloAvent)),
             if (puces.isNotEmpty)
               SizedBox(
                 height: 40,
