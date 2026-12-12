@@ -333,7 +333,7 @@ class AnnonceAppli extends ChangeNotifier {
   AnnonceAppli._();
   String texte = '', coul = 'vert', lien = '';
   // Thème de saison (Paramétrage › Thèmes) : bande montrée quand aucune annonce n'est programmée
-  String themeCle = '', themeCourt = '', themeLien = '';
+  String themeCle = '', themeCourt = '', themeLien = '', themeCoul = '';
   DateTime? _lu;
   Future<void> charger() async {
     if (_lu != null && DateTime.now().difference(_lu!) < const Duration(minutes: 5)) return;
@@ -343,14 +343,15 @@ class AnnonceAppli extends ChangeNotifier {
     final t = '${a?['texte'] ?? ''}'.trim(), c = '${a?['coul'] ?? 'vert'}', l = '${a?['lien'] ?? ''}';
     final rt = await Api.get('/api/site/theme');
     final th = rt.ok && rt.m['theme'] is Map ? rt.m['theme'] as Map : null;
-    final tc = '${th?['cle'] ?? ''}', tt = '${th?['court'] ?? ''}'.trim(), tl = '${th?['lien'] ?? ''}';
-    if (t == texte && c == coul && l == lien && tc == themeCle && tt == themeCourt && tl == themeLien) return;
+    final tc = '${th?['cle'] ?? ''}', tt = '${th?['court'] ?? ''}'.trim(), tl = '${th?['lien'] ?? ''}', tco = '${th?['couleur'] ?? ''}';
+    if (t == texte && c == coul && l == lien && tc == themeCle && tt == themeCourt && tl == themeLien && tco == themeCoul) return;
     texte = t;
     coul = c;
     lien = l;
     themeCle = tc;
     themeCourt = tt;
     themeLien = tl;
+    themeCoul = tco;
     notifyListeners();
   }
 }
@@ -385,7 +386,7 @@ class LigneAnnonce extends StatelessWidget {
         // Bande de la saison toujours montrée quand un thème est actif (11/12/2026), l'annonce de l'atelier vient dessous
         final bande = (a.themeCle.isEmpty || a.themeCourt.isEmpty || !BandeSaison.styles.containsKey(a.themeCle))
             ? const SizedBox.shrink()
-            : GestureDetector(onTap: () => _ouvrir(context, a.themeLien), child: BandeSaison(a.themeCle, a.themeCourt + (a.themeLien.isEmpty ? '' : ' ›')));
+            : GestureDetector(onTap: () => _ouvrir(context, a.themeLien), child: BandeSaison(a.themeCle, a.themeCourt + (a.themeLien.isEmpty ? '' : ' ›'), couleur: a.themeCoul));
         if (a.texte.isEmpty) return bande;
         final fond = a.coul == 'noir' ? kN : a.coul == 'blanc' ? Colors.white : kV;
         final ecrit = a.coul == 'noir' ? kV : kN;
@@ -408,8 +409,8 @@ class LigneAnnonce extends StatelessWidget {
 
 /// Bande du thème de saison (maquette validée le 11/12/2026), mêmes motifs que sur le site
 class BandeSaison extends StatelessWidget {
-  final String cle, msg;
-  const BandeSaison(this.cle, this.msg, {super.key});
+  final String cle, msg, couleur;
+  const BandeSaison(this.cle, this.msg, {this.couleur = '', super.key});
   // fond, couleur du texte, fond de la pastille, texte de la pastille, bordure de la pastille
   static const styles = <String, List<Color?>>{
     'noel': [Color(0xFFB3263A), Colors.white, Color(0xFFB3263A), Colors.white, null],
@@ -423,7 +424,13 @@ class BandeSaison extends StatelessWidget {
   };
   @override
   Widget build(BuildContext context) {
-    final st = styles[cle]!;
+    var st = styles[cle]!;
+    final n = RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(couleur) ? int.parse(couleur.substring(1), radix: 16) : null;
+    if (n != null) {
+      // couleur choisie dans la Gestion : texte noir ou blanc selon la luminosité
+      final c = Color(0xFF000000 | n), clair = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.6;
+      st = [c, clair ? kN : Colors.white, c, clair ? kN : Colors.white, null];
+    }
     return SizedBox(
       height: 30,
       width: double.infinity,
