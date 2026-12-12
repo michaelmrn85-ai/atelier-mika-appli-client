@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'api.dart';
 import 'theme.dart';
 import 'accueil.dart';
 import 'familles.dart';
@@ -45,18 +46,43 @@ class _CoquilleState extends State<Coquille> {
   @override
   void initState() {
     super.initState();
-    Familles.i.charger();
     _lirePlace();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      () async {
-        if (!mounted) return;
-        await montrerEvenement(context);
-        if (!mounted) return;
-        await montrerAvent(context);
-        if (mounted) await montrerDevisAValider(context);
-        Compteurs.i.charger();
-      }();
-    });
+    _demarrer();
+  }
+
+  /// Écran « M » tant que la Gestion n'a pas répondu et que toutes les images de l'accueil (et du pop-up) ne sont pas chargées
+  bool _pret = false;
+  Future<void> _demarrer() async {
+    await Familles.i.charger();
+    if (!mounted) return;
+    if (Familles.i.hs) {
+      // « Service indisponible » avec Réessayer : on reprend ici dès que la Gestion répond
+      void reprise() {
+        if (Familles.i.hs) return;
+        Familles.i.removeListener(reprise);
+        if (mounted) _demarrer();
+      }
+      Familles.i.addListener(reprise);
+      return;
+    }
+    final evt = await Evenement.lire();
+    final urls = <String>[
+      for (final k in const ['impression', 'supports', 'creation', 'saison'])
+        if (Familles.i.photoFamille(k).isNotEmpty) '${Api.base}/accueil-photo/${Familles.i.photoFamille(k)}?v=${Api.vPhoto}',
+      if (evt != null) evt.photo,
+    ];
+    if (mounted) {
+      await Future.wait([for (final u in urls) precacheImage(NetworkImage(u), context).catchError((_) {})]).timeout(const Duration(seconds: 15), onTimeout: () => []);
+    }
+    if (!mounted) return;
+    setState(() => _pret = true);
+    await Future.delayed(const Duration(milliseconds: 500));
+    if (!mounted) return;
+    await montrerEvenement(context, evt);
+    if (!mounted) return;
+    await montrerAvent(context);
+    if (mounted) await montrerDevisAValider(context);
+    Compteurs.i.charger();
   }
 
   Widget _page(int i) {
@@ -109,7 +135,10 @@ class _CoquilleState extends State<Coquille> {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: Listenable.merge([etat, ChatFenetre.i, Familles.i]),
         builder: (_, __) {
-          if (Familles.i.hs) return const ServiceIndisponible();
+          if (Familles.i.hs) {
+            _pret = false;
+            return const ServiceIndisponible();
+          }
           // l'ancien onglet « Chat » ouvre maintenant la fenêtre du chat (bouton rond)
           if (etat.onglet == 3) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -147,7 +176,7 @@ class _CoquilleState extends State<Coquille> {
               : i == 0
                   ? const Haut()
                   : Haut(titreTxt: i == 2 ? 'Mon panier' : i == 4 ? 'Mon compte' : 'Imprimer', panier: i != 2);
-          return Scaffold(
+          final coque = Scaffold(
             appBar: appBar,
             // Chat en fenêtre (maquette validée le 11/12/2026) : voile sur l'écran, fenêtre au-dessus du bouton rond
             body: Stack(children: [
@@ -241,6 +270,7 @@ class _CoquilleState extends State<Coquille> {
               ),
             ]),
           );
+          return Stack(children: [Positioned.fill(child: coque), if (!_pret) const Positioned.fill(child: EcranChargement())]);
         },
       );
 }
