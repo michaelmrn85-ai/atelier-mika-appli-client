@@ -387,9 +387,6 @@ class LigneAnnonce extends StatelessWidget {
         final bande = (a.themeCle.isEmpty || a.themeCourt.isEmpty)
             ? const SizedBox.shrink()
             : GestureDetector(onTap: () => _ouvrir(context, a.themeLien), child: BandeSaison(a.themeCle, a.themeCourt + (a.themeLien.isEmpty ? '' : ' ›'), couleur: a.themeCoul));
-        // Plus de ligne verte d'annonce (décidé le 12/12/2026) : seul le thème en ligne décore l'en-tête et la bande
-        return bande;
-        // ignore: dead_code
         if (a.texte.isEmpty) return bande;
         final fond = a.coul == 'noir' ? kN : a.coul == 'blanc' ? Colors.white : kV;
         final ecrit = a.coul == 'noir' ? kV : kN;
