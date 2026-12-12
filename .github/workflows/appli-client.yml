@@ -6,6 +6,9 @@ on:
     paths: ['appli/**', '.github/workflows/appli-client.yml', '.github/scripts/sdk36.sh', '.github/scripts/manifeste.sh', '.github/scripts/notif.sh', '.github/scripts/firebase.sh']
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   construire:
     runs-on: ubuntu-latest
