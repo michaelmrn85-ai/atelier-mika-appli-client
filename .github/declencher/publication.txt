@@ -35,3 +35,4 @@ Fri Dec 11 12:57:50 CET 2026
 3.0.25 reconstruction (code de version unique) - 2026-12-12-1314
 2026-12-12T12:37:08Z 3.0.26 banniere entiere
 2026-12-12T12:39:06Z 3.0.27 banniere appli dediee
+2026-12-12T12:45:57Z 3.0.27 relance
