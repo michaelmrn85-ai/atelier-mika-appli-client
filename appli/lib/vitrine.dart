@@ -30,7 +30,7 @@ class Vitrine extends ChangeNotifier {
     if (!r.ok || r.m['bannieres'] is! List) return;
     visuels = [
       for (final x in r.m['bannieres'] as List)
-        if (x is Map && '${x['cle'] ?? ''}'.trim().isNotEmpty) VisuelBan('${x['cle']}'.trim(), '', '', '', '', '', '')
+        if (x is Map && '${x['cle'] ?? ''}'.trim().isNotEmpty) VisuelBan('${x['cleApp'] ?? ''}'.trim().isNotEmpty ? '${x['cleApp']}'.trim() : '${x['cle']}'.trim(), '', '', '', '', '', '')
     ];
     delai = 6;
     notifyListeners();
