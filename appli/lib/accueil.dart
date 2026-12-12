@@ -384,7 +384,7 @@ class LigneAnnonce extends StatelessWidget {
       builder: (_, __) {
         final a = AnnonceAppli.i;
         // Bande de la saison toujours montrée quand un thème est actif (11/12/2026), l'annonce de l'atelier vient dessous
-        final bande = (a.themeCle.isEmpty || a.themeCourt.isEmpty || !BandeSaison.styles.containsKey(a.themeCle))
+        final bande = (a.themeCle.isEmpty || a.themeCourt.isEmpty)
             ? const SizedBox.shrink()
             : GestureDetector(onTap: () => _ouvrir(context, a.themeLien), child: BandeSaison(a.themeCle, a.themeCourt + (a.themeLien.isEmpty ? '' : ' ›'), couleur: a.themeCoul));
         // Plus de ligne verte d'annonce (décidé le 12/12/2026) : seul le thème en ligne décore l'en-tête et la bande
@@ -427,9 +427,9 @@ class BandeSaison extends StatelessWidget {
   };
   /// Fond du thème en cours (couleur choisie dans la Gestion, sinon celle du thème) ; null si aucun thème n'est en ligne
   static Color? fondTheme(String cle, String couleur) {
-    if (cle.isEmpty || !styles.containsKey(cle)) return null;
+    if (cle.isEmpty) return null;
     final n = RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(couleur) ? int.parse(couleur.substring(1), radix: 16) : null;
-    return n != null ? Color(0xFF000000 | n) : styles[cle]![0];
+    return n != null ? Color(0xFF000000 | n) : (styles[cle]?[0] ?? kN);
   }
 
   static bool estClair(Color c) => (0.299 * c.red + 0.587 * c.green + 0.114 * c.blue) / 255 > 0.6;
@@ -439,7 +439,7 @@ class BandeSaison extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    var st = styles[cle]!;
+    var st = styles[cle] ?? styles['nouvelan']!;   // thème inconnu de cette version de l'appli : bande unie à la couleur choisie dans la Gestion
     final n = RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(couleur) ? int.parse(couleur.substring(1), radix: 16) : null;
     if (n != null) {
       // couleur choisie dans la Gestion : texte noir ou blanc selon la luminosité
