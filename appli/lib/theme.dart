@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'etat.dart';
@@ -21,7 +22,7 @@ ThemeData theme() => ThemeData(
       textTheme: GoogleFonts.interTextTheme(),
     );
 
-/// Bouton vert principal (hauteur 54, comme sur la maquette)
+/// Bouton principal de la charte 2027 : pilule noire, texte vert fluo (maquette validée le 12/12/2026)
 class BoutonVert extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
@@ -32,8 +33,8 @@ class BoutonVert extends StatelessWidget {
         child: Container(
           height: 54,
           alignment: Alignment.center,
-          decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(14)),
-          child: Text(label, style: titre(16)),
+          decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(99)),
+          child: Text(label, style: titre(16, c: kV)),
         ),
       );
 }
@@ -51,8 +52,8 @@ class BoutonContour extends StatelessWidget {
           height: 52,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-              border: Border.all(color: noir ? kN : kT, width: 1.5), borderRadius: BorderRadius.circular(14)),
-          child: Text(label, style: texte(15, w: FontWeight.w700)),
+              border: Border.all(color: noir ? kN : kT, width: 1.5), borderRadius: BorderRadius.circular(99)),
+          child: Text(label, style: titre(15)),
         ),
       );
 }
@@ -140,41 +141,46 @@ class _DecoHaut extends CustomPainter {
   bool shouldRepaint(_DecoHaut o) => o.haut != haut;
 }
 
-/// Bandeau noir du haut (logo ou titre, flèche retour, panier)
+/// En-tête blanc de la charte 2027 (maquette validée le 12/12/2026).
+/// Accueil : logo noir et vert, panier, filet vert dessous. Autres pages : « ‹ / Titre 🛒 » sur une seule ligne (flèche retour, slash vert fluo, titre, panier).
 class Haut extends StatelessWidget implements PreferredSizeWidget {
   final String? titreTxt;
   final bool retour, panier;
   const Haut({super.key, this.titreTxt, this.retour = false, this.panier = true});
   @override
-  Size get preferredSize => const Size.fromHeight(60);
+  Size get preferredSize => Size.fromHeight(titreTxt == null ? 60 : 56);
   @override
   Widget build(BuildContext context) {
-    const fete = false; // 11/12/2026 : plus de guirlande ni de bonnet sur le logo, la saison est dans la bande sous l'en-tête
     final haut = MediaQuery.of(context).padding.top;
-    final h = (fete ? 68.0 : 60.0) + haut;
-    final barre = Container(
-      color: kN,
-      height: h,
-      padding: EdgeInsets.fromLTRB(retour ? 6 : 16, haut + (fete ? 8 : 0), 16, 0),
-      child: Row(children: [
-        if (retour) IconButton(onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.arrow_back, color: Colors.white)),
-        Expanded(child: titreTxt != null ? Text(titreTxt!, style: titre(18, c: Colors.white)) : const _Logo()),
-        if (panier)
-          GestureDetector(
-              onTap: () {
-                etat.aller(2);
-                Navigator.of(context).popUntil((r) => r.isFirst);
-              },
-              child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.shopping_cart_outlined, color: Colors.white, size: 24))),
-      ]),
-    );
-    if (!fete) return barre;
-    return SizedBox(
-      height: h,
-      child: Stack(children: [
-        barre,
-        Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _DecoHaut(haut)))),
-      ]),
+    final logo = titreTxt == null;
+    final h = (logo ? 60.0 : 56.0) + haut;
+    final panierBtn = GestureDetector(
+        onTap: () {
+          etat.aller(2);
+          Navigator.of(context).popUntil((r) => r.isFirst);
+        },
+        child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.shopping_cart_outlined, color: kN, size: 24)));
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent, statusBarIconBrightness: Brightness.dark, statusBarBrightness: Brightness.light),
+      child: Container(
+        height: h,
+        padding: EdgeInsets.fromLTRB(retour ? 6 : 16, haut, 10, 0),
+        decoration: BoxDecoration(color: Colors.white, border: logo ? const Border(bottom: BorderSide(color: kV, width: 4)) : null),
+        child: Row(children: [
+          if (retour) IconButton(onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.arrow_back, color: kN)),
+          if (logo)
+            const Expanded(child: _Logo())
+          else
+            Expanded(
+                child: Row(children: [
+              if (!retour) const SizedBox(width: 0),
+              Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 6, height: 24, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
+              const SizedBox(width: 10),
+              Expanded(child: Text(titreTxt!, maxLines: 1, overflow: TextOverflow.ellipsis, style: titre(19))),
+            ])),
+          if (panier) panierBtn,
+        ]),
+      ),
     );
   }
 }
@@ -191,7 +197,7 @@ class _Logo extends StatelessWidget {
           return Align(
             alignment: Alignment.centerLeft,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              SizedBox(height: 28, child: _svg('assets/logo/logo-complet-blanc-vert.svg')),
+              SizedBox(height: 28, child: _svg('assets/logo/logo-complet-noir-vert.svg')),
               if (badge != null) ...[
                 const SizedBox(width: 8),
                 Container(

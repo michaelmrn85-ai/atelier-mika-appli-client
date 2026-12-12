@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'theme.dart';
@@ -139,7 +140,8 @@ class _CompteState extends State<Compte> {
               Container(
                 padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                 decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(18)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                child: Stack(children: [
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     Text('Carte de fidélité', style: titre(18, c: kV)),
                     Text(cli, style: texte(12, c: const Color(0xFFC9D2C4), w: FontWeight.w600)),
@@ -172,12 +174,15 @@ class _CompteState extends State<Compte> {
                   ]),
                   if (prochain != null) ...[
                     const SizedBox(height: 10),
-                    Text.rich(TextSpan(style: texte(13.5, c: Colors.white), children: [
+                    Padding(padding: const EdgeInsets.only(right: 62), child: Text.rich(TextSpan(style: texte(13.5, c: Colors.white), children: [
                       const TextSpan(text: 'Plus que '),
                       TextSpan(text: euros(((prochain.$1 - achats) * 100).round()), style: texte(13.5, c: kV, w: FontWeight.w800)),
                       TextSpan(text: ' pour gagner ${prochain.$2} €'),
-                    ])),
+                    ]))),
                   ],
+                ]),
+                  // le M du logo, glissé sur la carte (maquette validée le 12/12/2026)
+                  Positioned(right: 0, bottom: 0, child: SvgPicture.asset('assets/logo/m-blanc-vert.svg', width: 52)),
                 ]),
               ),
               espace(14),

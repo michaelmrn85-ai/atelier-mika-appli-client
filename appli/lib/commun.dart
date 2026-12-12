@@ -210,7 +210,7 @@ String jolieDate(String s) {
 }
 
 
-/// En-tête des maquettes 2027 : flèche retour, logo complet « Atelier Mika », séparateur gris, titre et sous-titre, trait vert dessous
+/// En-tête des pages (charte 2027, maquette validée le 12/12/2026) : « ‹ / Titre » sur une ligne, phrase d'accroche en petit dessous
 class EnteteM extends StatelessWidget {
   final String titreTxt, sous;
   final bool retour;
@@ -218,18 +218,16 @@ class EnteteM extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         width: double.infinity,
-        padding: EdgeInsets.fromLTRB(retour ? 4 : 18, 10 + MediaQuery.of(context).padding.top, 18, 12),
-        decoration: const BoxDecoration(color: kN, border: Border(bottom: BorderSide(color: kV, width: 5))),
-        child: Row(children: [
-          if (retour && Navigator.of(context).canPop()) IconButton(onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.arrow_back, color: Colors.white)),
-          const LogoBlanc(h: 24),
-          Container(width: 1, height: 30, margin: const EdgeInsets.symmetric(horizontal: 12), color: const Color(0xFF4A514A)),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(titreTxt, style: titre(18, c: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
-              if (sous.isNotEmpty) Text(sous, style: texte(12, c: const Color(0xFFC9D2C4), w: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis),
-            ]),
-          ),
+        color: Colors.white,
+        padding: EdgeInsets.fromLTRB(retour ? 4 : 18, 6 + MediaQuery.of(context).padding.top, 18, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            if (retour && Navigator.of(context).canPop()) IconButton(onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.arrow_back, color: kN)),
+            Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 6, height: 24, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
+            const SizedBox(width: 10),
+            Expanded(child: Text(titreTxt, style: titre(19), maxLines: 1, overflow: TextOverflow.ellipsis)),
+          ]),
+          if (sous.isNotEmpty) Padding(padding: EdgeInsets.fromLTRB(retour && Navigator.of(context).canPop() ? 52 : 16, 0, 0, 0), child: Text(sous, style: texte(12.5, c: kG, w: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis)),
         ]),
       );
 }

@@ -71,28 +71,45 @@ class _ScanDocState extends State<ScanDoc> {
   Widget build(BuildContext context) => Scaffold(
         appBar: const Haut(titreTxt: 'Scanner un document', retour: true, panier: false),
         body: ListView(padding: const EdgeInsets.all(18), children: [
-          Text('Placez le document sur une table : les bords sont repérés automatiquement, la page est redressée et éclaircie comme avec un scanner.', style: texte(14, c: kG)),
-          const SizedBox(height: 16),
           if (pages.isEmpty)
             Container(
-              height: 170,
+              padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 16),
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(18), border: Border.all(color: kV, width: 2)),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.document_scanner_outlined, size: 40), const SizedBox(height: 8), Text('Aucune page scannée', style: titre(15))]),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kT, width: 2)),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.document_scanner_outlined, size: 40),
+                const SizedBox(height: 10),
+                Text('Aucune page scannée', style: titre(16)),
+                const SizedBox(height: 4),
+                Text('Placez le document sur une table : les bords sont repérés, la page est redressée et éclaircie. Vos pages deviennent un seul PDF.', textAlign: TextAlign.center, style: texte(13, c: kG)),
+              ]),
             )
-          else
-            Wrap(spacing: 10, runSpacing: 10, children: [
+          else ...[
+            Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: [
               for (var i = 0; i < pages.length; i++)
                 Stack(children: [
-                  ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.file(File(pages[i]), width: 100, height: 134, fit: BoxFit.cover)),
+                  Container(
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: kT, width: 2)),
+                      child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.file(File(pages[i]), width: 100, height: 134, fit: BoxFit.cover))),
                   Positioned(
-                      top: 2,
-                      right: 2,
+                      top: 4,
+                      right: 4,
                       child: GestureDetector(
                           onTap: () => setState(() => pages.removeAt(i)),
                           child: Container(decoration: const BoxDecoration(color: kN, shape: BoxShape.circle), padding: const EdgeInsets.all(3), child: const Icon(Icons.close, size: 14, color: Colors.white)))),
                 ]),
             ]),
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kT, width: 2)),
+              child: Column(children: [
+                Text('${pages.length} page${pages.length > 1 ? 's' : ''} scannée${pages.length > 1 ? 's' : ''}', style: titre(15)),
+                Text('Ajoutez-en d’autres ou terminez', style: texte(12.5, c: kG)),
+              ]),
+            ),
+          ],
           const SizedBox(height: 18),
           BoutonVert(pages.isEmpty ? 'Scanner une page' : 'Ajouter une page', _scan),
           if (pages.isNotEmpty) ...[

@@ -388,27 +388,26 @@ class _PageFamilleState extends State<PageFamille> {
         if (!fait) _retour();
       },
       child: Column(children: [
+        // En-tête blanc de la charte 2027 : « ‹ / Famille 🛒 » sur une ligne, puis la phrase d'accroche en petit
         Container(
           width: double.infinity,
-          padding: EdgeInsets.fromLTRB(4, 8 + MediaQuery.of(context).padding.top, 8, 10),
-          decoration: const BoxDecoration(color: kN, border: Border(bottom: BorderSide(color: kV, width: 5))),
+          color: Colors.white,
+          padding: EdgeInsets.fromLTRB(4, 6 + MediaQuery.of(context).padding.top, 8, 6),
           child: Row(children: [
-            IconButton(onPressed: _retour, icon: const Icon(Icons.chevron_left, color: Colors.white, size: 28)),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(F.nomFamille(k), style: titre(19, c: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
-                if ((e?.sub ?? '').isNotEmpty) Text(e!.sub, style: texte(12.5, c: const Color(0xFFC9D2C4)), maxLines: 1, overflow: TextOverflow.ellipsis),
-              ]),
-            ),
+            IconButton(onPressed: _retour, icon: const Icon(Icons.arrow_back, color: kN)),
+            Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 6, height: 24, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
+            const SizedBox(width: 10),
+            Expanded(child: Text(F.nomFamille(k), style: titre(19), maxLines: 1, overflow: TextOverflow.ellipsis)),
             IconButton(
               onPressed: () {
                 etat.famille = null;
                 etat.aller(2);
               },
-              icon: const Icon(Icons.shopping_cart_outlined, color: Colors.white),
+              icon: const Icon(Icons.shopping_cart_outlined, color: kN),
             ),
           ]),
         ),
+        if ((e?.sub ?? '').isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 16, 0), child: Align(alignment: Alignment.centerLeft, child: Text(e!.sub, style: texte(13, c: kG)))),
         Expanded(
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 90), children: [
             if (puces.isNotEmpty)

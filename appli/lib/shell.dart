@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'api.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'theme.dart';
 import 'accueil.dart';
 import 'familles.dart';
@@ -259,7 +260,7 @@ class _CoquilleState extends State<Coquille> {
                           padding: EdgeInsets.fromLTRB(0, 8, 0, 10 + MediaQuery.of(context).padding.bottom),
                           decoration: BoxDecoration(border: Border(top: BorderSide(color: t.$3 == i ? kV : Colors.transparent, width: 3))),
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            Icon(t.$1, size: 24, color: t.$3 == i ? kN : kG),
+                            t.$3 == -3 ? SvgPicture.asset('assets/logo/chalet-noel.svg', width: 30, height: 30) : Icon(t.$1, size: 24, color: t.$3 == i ? kN : kG),
                             const SizedBox(height: 2),
                             Text(t.$2, style: texte(12, c: t.$3 == i ? kN : kG, w: t.$3 == i ? FontWeight.w800 : FontWeight.w500)),
                           ]),
