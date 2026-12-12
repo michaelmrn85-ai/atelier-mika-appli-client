@@ -197,6 +197,8 @@ class Accueil extends StatelessWidget {
                                     Text(k == 'saison' && F.nomFamille(k).isNotEmpty ? F.nomFamille(k) : noms[k]!, style: titre(15)),
                                     const SizedBox(height: 2),
                                     Text(subs[k]!, maxLines: 2, overflow: TextOverflow.ellipsis, style: texte(12.5, c: kG)),
+                                    // l'offre du jour (calendrier de l'avent) concerne cette famille : on le voit dès l'accueil
+                                    if (F.tuiles(k).any((t) => aventVautTuile(t.lien, t.nom))) const BadgeAvent(),
                                   ]),
                                 ),
                               ]),
