@@ -24,13 +24,26 @@ class Vitrine extends ChangeNotifier {
   List<VisuelBan> visuels = [];
   int delai = 6;
 
+  /// Bannières de l'accueil : la liste réglée dans la Gestion (Paramétrage › Site), la même que sur le site ; vide = pas de bannière
+  Future<void> _bannieres() async {
+    final r = await Api.get('/api/site/bannieres', silencieux: true);
+    if (!r.ok || r.m['bannieres'] is! List) return;
+    visuels = [
+      for (final x in r.m['bannieres'] as List)
+        if (x is Map && '${x['cle'] ?? ''}'.trim().isNotEmpty) VisuelBan('${x['cle']}'.trim(), '', '', '', '', '', '')
+    ];
+    delai = 6;
+    notifyListeners();
+  }
+
   Future<void> charger() async {
     final r = await Api.get('/api/vitrine', silencieux: true);
+    await _bannieres();
     if (!r.ok) return;
     final a = r.m['appli'];
     if (a is! Map) return;
     final b = a['banniere'];
-    if (b is Map && b['images'] is List) {
+    if (false && b is Map && b['images'] is List) {
       final n = DateTime.now();
       final auj = '${n.year}-${n.month.toString().padLeft(2, '0')}-${n.day.toString().padLeft(2, '0')}';
       String t(Map m, String k) => '${m[k] ?? ''}'.trim();
