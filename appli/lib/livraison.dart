@@ -77,39 +77,43 @@ class _LivraisonState extends State<Livraison> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('CHOISIR MON CRÉNEAU', style: texte(13, c: kG, w: FontWeight.w700)),
       espace(8),
-      Row(children: [
-        for (var i = 0; i < dates.length; i++) ...[
-          if (i > 0) const SizedBox(width: 6),
-          Expanded(
-            child: GestureDetector(
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          for (var i = 0; i < dates.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            GestureDetector(
               onTap: () => setState(() {
                 etat.jour = i;
                 etat.creneau = 0;
                 _horaires();
               }),
               child: Container(
-                height: 54,
+                width: 62,
+                padding: const EdgeInsets.symmetric(vertical: 9),
                 decoration: BoxDecoration(
-                    color: i == etat.jour ? kN : null,
-                    border: i == etat.jour ? null : Border.all(color: kT, width: 1.5),
-                    borderRadius: BorderRadius.circular(12)),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Text(_sem[_d(dates[i]).weekday - 1], style: texte(12, c: i == etat.jour ? kV : kG, w: FontWeight.w500)),
-                  Text('${_d(dates[i]).day} ${_mois[_d(dates[i]).month - 1]}', style: titre(13.5, c: i == etat.jour ? kV : kN)),
+                    color: i == etat.jour ? kN : Colors.white,
+                    border: Border.all(color: i == etat.jour ? kN : kT, width: 1.5),
+                    borderRadius: BorderRadius.circular(14)),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(_sem[_d(dates[i]).weekday - 1].toUpperCase(), maxLines: 1, style: texte(11.5, c: i == etat.jour ? kV : kG, w: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text('${_d(dates[i]).day}', maxLines: 1, style: titre(22, c: i == etat.jour ? kV : kN)),
+                  Text(_mois[_d(dates[i]).month - 1], maxLines: 1, style: texte(11.5, c: i == etat.jour ? Colors.white : kG, w: FontWeight.w500)),
                 ]),
               ),
             ),
-          ),
-        ]
-      ]),
-      espace(8),
+          ]
+        ]),
+      ),
+      espace(14),
       GridView.count(
         crossAxisCount: 3,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         mainAxisSpacing: 8,
         crossAxisSpacing: 8,
-        childAspectRatio: 3.1,
+        childAspectRatio: 2.9,
         children: [
           for (var i = 0; i < cr.length; i++)
             GestureDetector(
@@ -120,10 +124,10 @@ class _LivraisonState extends State<Livraison> {
               child: Container(
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                    color: i == etat.creneau ? kV : null,
+                    color: i == etat.creneau ? kV : Colors.white,
                     border: Border.all(color: i == etat.creneau ? kN : kT, width: i == etat.creneau ? 2 : 1.5),
                     borderRadius: BorderRadius.circular(12)),
-                child: Text(cr[i].$1, style: texte(13.5, w: FontWeight.w700)),
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text(cr[i].$1.replaceAll(' – ', '–'), maxLines: 1, style: texte(14, w: FontWeight.w700))),
               ),
             ),
         ],
