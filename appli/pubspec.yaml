@@ -1,7 +1,7 @@
 name: app
 description: Appli Atelier Mika
 publish_to: none
-version: 3.0.33+177
+version: 3.0.34+178
 environment:
   sdk: ">=3.3.0 <4.0.0"
 dependencies:
