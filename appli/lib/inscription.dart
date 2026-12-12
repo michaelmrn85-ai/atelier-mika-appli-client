@@ -3,6 +3,7 @@ import 'api.dart';
 import 'theme.dart';
 import 'commun.dart';
 import 'session.dart';
+import 'turnstile.dart';
 
 Widget _pied(String t, VoidCallback? onTap, {bool occupe = false}) => Builder(
       builder: (context) => Container(
@@ -30,7 +31,10 @@ class _DemandeCodeState extends State<DemandeCode> {
     final e = email.text.trim().toLowerCase();
     if (!e.contains('@') || !e.contains('.')) return _msg(context, 'Adresse e-mail invalide.');
     setState(() => occupe = true);
-    final r = await Api.post('/api/compte/mdp-oublie', {'email': e});
+    final jeton = await verifierRobot(context);
+    if (jeton == null) return _msg(context, 'Vérification de sécurité non validée. Réessayez.');
+    if (!mounted) return;
+    final r = await Api.post('/api/compte/mdp-oublie', {'email': e, 'turnstile': jeton});
     if (!mounted) return;
     setState(() => occupe = false);
     if (!r.ok) return _msg(context, r.erreur);
@@ -117,8 +121,16 @@ class _ProfilState extends State<Profil> {
     if (!cgv) return _msg(context, 'Cochez la case d’acceptation des conditions.');
     final em = mail.text.trim().toLowerCase();
     if (!widget.google && (!em.contains('@') || !em.contains('.'))) return _msg(context, 'Adresse e-mail invalide.');
+    String jeton = '';
+    if (!widget.google) {
+      final j = await verifierRobot(context);
+      if (j == null) return _msg(context, 'Vérification de sécurité non validée. Réessayez.');
+      jeton = j;
+    }
+    if (!mounted) return;
     setState(() => occupe = true);
     final r = await Api.post(widget.google ? '/api/compte/inscription' : '/api/compte/inscrire', {
+      if (!widget.google) 'turnstile': jeton,
       if (widget.google) 'preuve': widget.preuve else 'email': em,
       'type': types[type],
       'prenom': parts.first,

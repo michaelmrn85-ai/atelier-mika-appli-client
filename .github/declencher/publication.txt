@@ -31,3 +31,4 @@ Fri Dec 11 12:57:50 CET 2026
 2026-12-12T10:25:31Z 3.0.22 loupe de recherche, plus de ligne verte
 3.0.23 connexion e-mail + mot de passe, lien de confirmation, plus de code - 2026-12-12-1242
 3.0.24 telephone obligatoire a la creation - 2026-12-12-1249
+3.0.25 verification Cloudflare dans l'appli - 2026-12-12-1251

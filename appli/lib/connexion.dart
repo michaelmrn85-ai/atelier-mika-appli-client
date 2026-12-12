@@ -8,6 +8,7 @@ import 'api.dart';
 import 'session.dart';
 import 'inscription.dart';
 import 'commun.dart';
+import 'turnstile.dart';
 
 class Connexion extends StatefulWidget {
   const Connexion({super.key});
@@ -25,8 +26,10 @@ class _ConnexionState extends State<Connexion> {
 
   Future<void> _connecter() async {
     if (!email.text.contains('@') || mdp.text.isEmpty) return _msg('Indiquez votre adresse e-mail et votre mot de passe.');
+    final jeton = await verifierRobot(context);
+    if (jeton == null) return _msg('Vérification de sécurité non validée. Réessayez.');
     setState(() => occupe = true);
-    final r = await Api.post('/api/compte/connexion', {'email': email.text.trim().toLowerCase(), 'mdp': mdp.text});
+    final r = await Api.post('/api/compte/connexion', {'email': email.text.trim().toLowerCase(), 'mdp': mdp.text, 'turnstile': jeton});
     if (!mounted) return;
     setState(() => occupe = false);
     if (!r.ok) return _msg(r.erreur);
