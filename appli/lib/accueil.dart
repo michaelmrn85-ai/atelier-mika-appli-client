@@ -336,7 +336,7 @@ class AnnonceAppli extends ChangeNotifier {
   String themeCle = '', themeCourt = '', themeLien = '', themeCoul = '';
   DateTime? _lu;
   Future<void> charger() async {
-    if (_lu != null && DateTime.now().difference(_lu!) < const Duration(minutes: 5)) return;
+    if (_lu != null && DateTime.now().difference(_lu!) < const Duration(seconds: 20)) return;
     _lu = DateTime.now();
     final r = await Api.get('/api/appli/annonce');
     final a = r.ok && r.m['annonce'] is Map ? r.m['annonce'] as Map : null;
@@ -387,6 +387,9 @@ class LigneAnnonce extends StatelessWidget {
         final bande = (a.themeCle.isEmpty || a.themeCourt.isEmpty || !BandeSaison.styles.containsKey(a.themeCle))
             ? const SizedBox.shrink()
             : GestureDetector(onTap: () => _ouvrir(context, a.themeLien), child: BandeSaison(a.themeCle, a.themeCourt + (a.themeLien.isEmpty ? '' : ' ›'), couleur: a.themeCoul));
+        // Plus de ligne verte d'annonce (décidé le 12/12/2026) : seul le thème en ligne décore l'en-tête et la bande
+        return bande;
+        // ignore: dead_code
         if (a.texte.isEmpty) return bande;
         final fond = a.coul == 'noir' ? kN : a.coul == 'blanc' ? Colors.white : kV;
         final ecrit = a.coul == 'noir' ? kV : kN;
