@@ -24,7 +24,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final m = _i(0.0, 0.25), txt = _i(0.3, 0.5), barre = _i(0.5, 1.0);
     return Scaffold(
-      backgroundColor: kN,
+      backgroundColor: Colors.white,
       body: AnimatedBuilder(
         animation: _c,
         builder: (_, __) => Stack(children: [
@@ -35,7 +35,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
                 opacity: m.value,
                 child: Transform.scale(
                     scale: 0.85 + 0.15 * m.value,
-                    child: SvgPicture.asset('assets/logo/m-blanc-vert.svg', width: 170, height: 91)),
+                    child: SvgPicture.asset('assets/logo/m-noir-vert.svg', width: 170, height: 91)),
               ),
               const SizedBox(height: 20),
               Opacity(
@@ -51,7 +51,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
                           left: -172,
                           top: 0,
                           width: 392,
-                          child: SvgPicture.asset('assets/logo/logo-complet-blanc-vert.svg', fit: BoxFit.fitWidth)),
+                          child: SvgPicture.asset('assets/logo/logo-complet-noir-vert.svg', fit: BoxFit.fitWidth)),
                     ]),
                   ),
                 ),
@@ -66,7 +66,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
               child: Container(
                 width: 180,
                 height: 6,
-                decoration: BoxDecoration(color: const Color(0xFF2F342F), borderRadius: BorderRadius.circular(3)),
+                decoration: BoxDecoration(color: const Color(0xFFE6EAE0), borderRadius: BorderRadius.circular(3)),
                 alignment: Alignment.centerLeft,
                 child: FractionallySizedBox(
                   widthFactor: barre.value,

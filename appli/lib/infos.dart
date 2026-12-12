@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'horaires.dart';
 import 'theme.dart';
 import 'commun.dart';
 import 'pages_appli.dart';
@@ -170,7 +171,7 @@ class MenuInfos extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(14)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('L’atelier', style: titre(16)),
+                Text('Atelier Mika', style: titre(16)),
                 const SizedBox(height: 4),
                 Text('3 rue de la Fragonnette, 85140 Chauché', style: texte(13.5)),
                 Wrap(children: [
@@ -178,13 +179,14 @@ class MenuInfos extends StatelessWidget {
                   Text(' · ', style: texte(13.5)),
                   GestureDetector(onTap: () => launchUrl(Uri.parse('mailto:contact@atelier-mika.fr')), child: Text('contact@atelier-mika.fr', style: texte(13.5))),
                 ]),
-                const SizedBox(height: 4),
-                GestureDetector(
-                  onTap: () {
-                    Navigator.pop(context);
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PageWeb('Horaires d’ouverture', '$_site/#horaires')));
-                  },
-                  child: Text('Horaires d’ouverture', style: texte(13.5, c: const Color(0xFF2F7A06), w: FontWeight.w700).copyWith(decoration: TextDecoration.underline)),
+                const SizedBox(height: 8),
+                Text('Horaires d’ouverture', style: titre(14)),
+                const SizedBox(height: 2),
+                ListenableBuilder(
+                  listenable: Horaires.i,
+                  builder: (_, __) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    for (final l in Horaires.i.texteAtelier.split(' · ')) Text(l, style: texte(13.5)),
+                  ]),
                 ),
               ]),
             ),
