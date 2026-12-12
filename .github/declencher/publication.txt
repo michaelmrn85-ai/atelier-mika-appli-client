@@ -16,3 +16,4 @@ Fri Dec 11 12:57:50 CET 2026
 2026-12-12T00:09:59Z version 3.0.8
 2026-12-12T00:25:07Z version 3.0.9 maquette charte 2027
 2026-12-12T00:38:03Z version 3.0.10 ecran M partout
+2026-12-12T00:39:16Z version 3.0.11 creneaux
