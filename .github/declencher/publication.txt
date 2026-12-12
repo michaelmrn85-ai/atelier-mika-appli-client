@@ -25,3 +25,4 @@ Fri Dec 11 12:57:50 CET 2026
 2026-12-12T04:10:34Z 3.0.16 plus de ligne verte, thème rafraîchi toutes les 20 s
 2026-12-12T04:15:12Z 3.0.17 bannières de l'accueil = liste de la Gestion
 2026-12-12T04:17:22Z 3.0.18 thèmes inconnus tolérés
+2026-12-12T04:18:38Z 3.0.19 plus de filet vert sous l'en-tête du thème

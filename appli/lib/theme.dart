@@ -181,7 +181,7 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
               statusBarBrightness: sombre ? Brightness.dark : Brightness.light),
           child: Container(
             height: h,
-            decoration: BoxDecoration(color: fondT ?? Colors.white, border: logo ? const Border(bottom: BorderSide(color: kV, width: 4)) : null),
+            decoration: BoxDecoration(color: fondT ?? Colors.white, border: logo && fondT == null ? const Border(bottom: BorderSide(color: kV, width: 4)) : null),   // le filet vert n'existe que sur l'en-tête blanc : avec un thème, la couleur du thème suffit
             child: Stack(children: [
               if (fondT != null) Positioned.fill(child: BandeSaison.motifs(AnnonceAppli.i.themeCle, fondT)),
               Padding(
