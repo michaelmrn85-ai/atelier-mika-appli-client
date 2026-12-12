@@ -38,6 +38,7 @@ Future<void> montrerEvenement(BuildContext context, Evenement? e) async {
   final marque = '${e.id}|${_jour()}';
   try {
     final p = await SharedPreferences.getInstance();
+    if (p.getString('mkEvtNon') == e.id) return;
     if (p.getString('mkEvtVu') == marque) return;
     await p.setString('mkEvtVu', marque);
   } catch (_) {}
@@ -58,6 +59,16 @@ class _PopupEvenementState extends State<_PopupEvenement> with SingleTickerProvi
       if (s == AnimationStatus.completed && mounted) Navigator.of(context).maybePop();
     })
     ..forward();
+
+  bool _non = false;
+
+  Future<void> _nePlus(bool v) async {
+    setState(() => _non = v);
+    try {
+      final p = await SharedPreferences.getInstance();
+      if (v) { await p.setString('mkEvtNon', widget.e.id); } else if (p.getString('mkEvtNon') == widget.e.id) { await p.remove('mkEvtNon'); }
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -123,7 +134,17 @@ class _PopupEvenementState extends State<_PopupEvenement> with SingleTickerProvi
                   ),
                 ),
               ),
-            const SizedBox(height: 14),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 6, 18, 0),
+              child: InkWell(
+                onTap: () => _nePlus(!_non),
+                child: Row(children: [
+                  Checkbox(value: _non, activeColor: kN, checkColor: kV, onChanged: (v) => _nePlus(v ?? false)),
+                  Expanded(child: Text('Ne plus afficher ce message', style: texte(13, c: kG, w: FontWeight.w600))),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 4),
             AnimatedBuilder(
               animation: _c,
               builder: (_, __) => Align(alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: 1 - _c.value, child: Container(height: 5, color: kV))),
