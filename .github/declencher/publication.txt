@@ -21,3 +21,4 @@ Fri Dec 11 12:57:50 CET 2026
 2026-12-12T02:32:43Z version 3.0.12 infos horaires splash blanc
 2026-12-12T03:04:08Z 3.0.13 couleur des thèmes
 2026-12-12T03:28:55Z 3.0.14 en-tête aux couleurs du thème
+2026-12-12T03:35:32Z 3.0.15 chargement M sans clignotement

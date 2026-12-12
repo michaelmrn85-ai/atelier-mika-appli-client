@@ -127,12 +127,15 @@ int centimes(dynamic v) => ((v is num ? v.toDouble() : double.tryParse('$v') ?? 
 
 
 /// Chargement en cours : compte les lectures du serveur et les photos en train d'arriver.
-/// L'écran « M » apparaît si ça dure plus de 0,15 s et reste au moins 0,4 s (pas de clignotement).
+/// L'écran « M » apparaît si ça dure plus de 0,04 s (la page ne se découvre jamais sans ses photos) et reste au moins 0,4 s (pas de clignotement).
 class Charge extends ChangeNotifier {
   static final Charge i = Charge._();
   Charge._();
   int _n = 0;
   bool visible = false;
+  /// Tant que le lancement n'est pas terminé (animation, puis écran « M » de l'accueil), l'écran « M » général ne se montre pas : un seul écran de chargement à la fois
+  bool bloque = false;
+  bool get occupe => _n > 0;
   Timer? _t, _garde;
   DateTime? _depuis;
 
@@ -140,8 +143,8 @@ class Charge extends ChangeNotifier {
     _n++;
     if (_n == 1 && !visible) {
       _t?.cancel();
-      _t = Timer(const Duration(milliseconds: 150), () {
-        if (_n > 0 && !visible) {
+      _t = Timer(const Duration(milliseconds: 40), () {
+        if (_n > 0 && !visible && !bloque) {
           visible = true;
           _depuis = DateTime.now();
           notifyListeners();

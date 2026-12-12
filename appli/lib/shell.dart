@@ -64,6 +64,7 @@ class _CoquilleState extends State<Coquille> {
         if (mounted) _demarrer();
       }
       Familles.i.addListener(reprise);
+      Charge.i.bloque = false;
       return;
     }
     final evt = await Evenement.lire();
@@ -75,7 +76,13 @@ class _CoquilleState extends State<Coquille> {
     if (mounted) {
       await Future.wait([for (final u in urls) precacheImage(NetworkImage(u), context).catchError((_) {})]).timeout(const Duration(seconds: 15), onTimeout: () => []);
     }
+    // les photos de l'accueil (déjà en train d'arriver sous l'écran « M ») finissent de se charger avant qu'on découvre l'accueil
+    for (var k = 0; k < 30 && Charge.i.occupe && mounted; k++) {
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
+    await Future.delayed(const Duration(milliseconds: 250));
     if (!mounted) return;
+    Charge.i.bloque = false;
     setState(() => _pret = true);
     await Future.delayed(const Duration(milliseconds: 500));
     if (!mounted) return;

@@ -53,6 +53,7 @@ class _DemarrageState extends State<Demarrage> {
   @override
   void initState() {
     super.initState();
+    Charge.i.bloque = true;
     _suite();
   }
 
@@ -67,6 +68,7 @@ class _DemarrageState extends State<Demarrage> {
     await Future.delayed(const Duration(milliseconds: 4600));
     if (!mounted) return;
     final deja = prefs.getBool('acces') ?? false;
+    if (!deja) Charge.i.bloque = false;
     Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => deja ? const Coquille() : const Connexion()));
   }
