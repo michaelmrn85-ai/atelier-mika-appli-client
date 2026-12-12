@@ -251,15 +251,16 @@ class EnteteM extends StatelessWidget {
 /// Carte du prix des maquettes 2027 : total TTC à gauche, bouton noir à droite
 class CartePrix extends StatelessWidget {
   final String total, label;
+  final String? barre; // prix plein barré quand une offre est déduite
   final VoidCallback? onTap;
-  const CartePrix(this.total, this.label, this.onTap, {super.key});
+  const CartePrix(this.total, this.label, this.onTap, {this.barre, super.key});
   @override
   Widget build(BuildContext context) => Container(
         margin: EdgeInsets.fromLTRB(16, 8, 16, 12 + MediaQuery.of(context).padding.bottom),
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text.rich(TextSpan(children: [TextSpan(text: total, style: titre(20)), TextSpan(text: ' TTC', style: texte(12, c: kG))])),
+          Text.rich(TextSpan(children: [if (barre != null) TextSpan(text: '$barre ', style: texte(13.5, c: kG).copyWith(decoration: TextDecoration.lineThrough)), TextSpan(text: total, style: titre(20)), TextSpan(text: ' TTC', style: texte(12, c: kG))])),
           GestureDetector(
             onTap: onTap,
             child: Container(

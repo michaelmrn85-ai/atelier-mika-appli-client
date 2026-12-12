@@ -19,25 +19,29 @@ const _fond = Color(0xFF8F1A24), _carte = Color(0xFFA31F2A), _or = Color(0xFFF2C
 /// Offres réglées dans la Gestion (Promos > Calendrier de l'avent) : texte et remise de chaque jour, lus sur le serveur
 Map<int, String> _offres = Map.of(_offresOrigine);
 Map<int, String> _pcts = {};
-bool _actif = true;
+Map<int, String> _fams = {};
+bool _actif = true, _chargeFait = false;
 Future<void> chargerAvent() async {
   final r = await Api.get('/api/avent', silencieux: true);
   if (!r.ok) return;
   _actif = r.m['actif'] != false;
   final j = r.m['jours'];
   if (j is Map) {
-    final o = <int, String>{}, p = <int, String>{};
+    final o = <int, String>{}, p = <int, String>{}, fm = <int, String>{};
     j.forEach((k, v) {
       final n = int.tryParse('$k');
       if (n != null && v is Map) {
         o[n] = '${v['txt'] ?? ''}';
+        fm[n] = '${v['f'] ?? ''}';
         final pc = v['pct'];
         p[n] = pc is num ? (pc == pc.roundToDouble() ? '${pc.toInt()}' : '$pc'.replaceAll('.', ',')) : '20';
       }
     });
     _offres = o;
     _pcts = p;
+    _fams = fm;
   }
+  _chargeFait = true;
 }
 
 DateTime _paris() => DateTime.now().toUtc().add(const Duration(hours: 1));
@@ -56,6 +60,76 @@ Future<void> montrerAvent(BuildContext context) async {
   } catch (_) {}
   if (!context.mounted) return;
   await showDialog(context: context, barrierDismissible: false, barrierColor: Colors.black87, builder: (_) => GratterAvent(jour: d.day));
+}
+
+/// L'offre du jour concerne-t-elle une de ces familles (photo_10x15, photo_13x18, photo_a4, doc, plastif, reliure, affiche, menu, flyer, set…) ?
+bool aventVaut(List<String> cats) {
+  if (!aventOuvert()) return false;
+  final f = _fams[_paris().day];
+  if (f == null || f.isEmpty) return false;
+  return cats.any((c) => f == 'tout' || f == c || (f == 'photo_tous' && c.startsWith('photo_')));
+}
+
+(Color, Color) _couleursJour(int j) {
+  const t = <int, (int, int)>{
+    1: (0xFF8F1226, 0xFFF2C94C), 2: (0xFF0F5A3A, 0xFFE0A100), 3: (0xFF1B2A55, 0xFFC9A227), 4: (0xFFA3122A, 0xFFF2C94C), 5: (0xFF14532D, 0xFFF2C94C), 6: (0xFFC0392B, 0xFFF2C94C), 7: (0xFF264A8F, 0xFFF2C94C),
+    8: (0xFF8F1226, 0xFFF2C94C), 9: (0xFF0F5A3A, 0xFFD4A017), 10: (0xFF1B2A55, 0xFFC9A227), 11: (0xFFC0392B, 0xFFF2C94C), 12: (0xFF5B2A86, 0xFFE0A100), 13: (0xFF14532D, 0xFFF2C94C), 14: (0xFF1D6F8F, 0xFFFFD24D),
+    15: (0xFFA3122A, 0xFFE0A100), 16: (0xFFC8651A, 0xFFFFE08A), 17: (0xFF0E3B43, 0xFFC9A227), 18: (0xFF7A1220, 0xFF2E9B5F), 19: (0xFF0F5A3A, 0xFFE0A100), 20: (0xFFB3122A, 0xFFE0A100), 21: (0xFF264A8F, 0xFFF2C94C),
+    22: (0xFF3A1A5A, 0xFFE0A100), 23: (0xFF0B3B2E, 0xFFD4A017),
+  };
+  final x = t[j] ?? t[8]!;
+  return (Color(x.$1), Color(x.$2));
+}
+
+/// Bandeau de l'offre du jour en haut d'une fiche produit, aux couleurs du jour (rien si l'offre ne concerne pas le produit)
+class BandeauAvent extends StatefulWidget {
+  final List<String> cats;
+  const BandeauAvent(this.cats, {super.key});
+  @override
+  State<BandeauAvent> createState() => _BandeauAventState();
+}
+
+class _BandeauAventState extends State<BandeauAvent> {
+  @override
+  void initState() {
+    super.initState();
+    if (!_chargeFait) {
+      chargerAvent().then((_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!aventVaut(widget.cats)) return const SizedBox.shrink();
+    final j = _paris().day;
+    final (fond, accent) = _couleursJour(j);
+    final txt = (_offres[j] ?? '').replaceAll(RegExp(r' \(.*\)$'), '');
+    final pct = _pcts[j] ?? '20';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(color: fond, borderRadius: BorderRadius.circular(18), border: Border.all(color: accent, width: 2)),
+      child: Row(children: [
+        Text('−$pct %', style: titre(32, c: accent)),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(99)),
+              child: Text('AVENT · JOUR $j', style: texte(10.5, c: const Color(0xFF1A1020), w: FontWeight.w800)),
+            ),
+            const SizedBox(height: 6),
+            Text(txt, style: titre(15.5, c: Colors.white)),
+            const SizedBox(height: 2),
+            Text('Aujourd’hui seulement · déduit dans votre total', style: texte(12, c: Colors.white70, w: FontWeight.w600)),
+          ]),
+        ),
+      ]),
+    );
+  }
 }
 
 /// Rouvre la carte du jour depuis l'accueil (du 1er au 23 décembre)

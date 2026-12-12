@@ -8,6 +8,7 @@ import 'api.dart';
 import 'tarifs.dart';
 import 'commun.dart';
 import 'ajuster.dart';
+import 'avent.dart';
 import 'supports_data.dart';
 
 /// Écran « Mes fichiers » commun à tous les produits (maquettes I2 à I5) :
@@ -40,6 +41,8 @@ abstract class Prod {
   List<(String, String)> notes(Map<String, dynamic> c) => [if (note(c) != null) note(c)!];
   /// Corps de la demande de prix « avec les offres du moment » au serveur (null : on garde le prix indicatif de l'appli)
   Map<String, dynamic>? corpsEstimation(Map<String, dynamic> c, int pages) => null;
+  /// Familles de l'offre du calendrier de l'avent qui concernent ce produit (bandeau en haut de la fiche)
+  List<String> catsAvent(Map<String, dynamic> c) => [RegExp('menu', caseSensitive: false).hasMatch(libelle) ? 'menu' : RegExp('flyer', caseSensitive: false).hasMatch(libelle) ? 'flyer' : RegExp('sets? de table', caseSensitive: false).hasMatch(libelle) ? 'set' : 'support'];
   /// Taille et fond perdu du produit pour l'éditeur « Ajuster mon fichier » (null : pas d'éditeur)
   Zone? zone(Map<String, dynamic> c) => null;
   Future<Rep> envoyer(Fic f);
@@ -231,6 +234,8 @@ class ProdImpression extends Prod {
     return Zone(t[i].$1, t[i].$2, 2, false, '${type == 'plans' ? 'Plan' : 'Affiche'} ${formats[i]}');
   }
   bool get grand => type != 'documents';
+  @override
+  List<String> catsAvent(Map<String, dynamic> c) => grand ? ['affiche'] : ['doc', 'plastif', 'reliure'];
   List<String> get formats => grand ? const ['A3', 'A2', 'A1'] : const ['A5', 'A4', 'A3'];
   @override
   String get libelle => type == 'plans' ? 'Mon plan' : type == 'affiches' ? 'Mon affiche' : 'Déposer mon fichier';
@@ -629,6 +634,8 @@ class ProdPhoto extends Prod {
   @override
   int prix(Map<String, dynamic> c, int pages) => Tarifs.photo(c['taille'], c['qte']);
   @override
+  List<String> catsAvent(Map<String, dynamic> c) => ['photo_${['10x15', '13x18', 'a4'][(c['taille'] as int).clamp(0, 2)]}'];
+  @override
   String resume(Map<String, dynamic> c, int pages) => '${tailles[c['taille']]} brillant · ${c['marge'] == 0 ? 'avec marge' : 'sans marge'} · × ${c['qte']}';
   @override
   (String, String)? note(Map<String, dynamic> c) => c['marge'] == 0
@@ -785,7 +792,7 @@ class _MesFichiersState extends State<MesFichiers> {
   final fics = <Fic>[];
   bool envoi = false;
   Prod get p => widget.prod;
-  final _srv = <String, int>{}, _enCours = <String>{};
+  final _srv = <String, int>{}, _brut = <String, int>{}, _enCours = <String>{};
   final _dernier = <Fic, int>{};
 
   /// Prix du fichier : celui du serveur (avec les offres du moment) dès qu'il est arrivé, sinon le prix indicatif de l'appli
@@ -799,6 +806,7 @@ class _MesFichiersState extends State<MesFichiers> {
         _enCours.remove(k);
         if (r.ok && r.m['net'] != null) {
           _srv[k] = centimes(r.m['net']);
+          if (r.m['brut'] != null) _brut[k] = centimes(r.m['brut']);
           if (mounted) setState(() {});
         } else {
           // Pas de réponse : on réessaie un peu plus tard, le prix se met alors à jour tout seul
@@ -916,7 +924,7 @@ class _MesFichiersState extends State<MesFichiers> {
         return;
       }
       final est = (r.m['estimation'] is Map) ? r.m['estimation'] as Map : {};
-      final net = est['net'] != null ? centimes(est['net']) : p.prix(f.c, f.pages);
+      final net = (r.m['lignes'] is List && r.m['total'] != null) ? centimes(r.m['total']) : est['net'] != null ? centimes(est['net']) : p.prix(f.c, f.pages);
       etat.ajouter(p.ligne(f, net, r.m['id'].toString()));
       fics.remove(f); // déjà au panier : on ne le renvoie pas si un autre fichier échoue
     }
@@ -1030,11 +1038,20 @@ class _MesFichiersState extends State<MesFichiers> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [carte, for (final n in lesNotes) Padding(padding: const EdgeInsets.only(bottom: 12), child: noteBord(n.$1, n.$2))]);
   }
 
+  /// Prix plein (avant l'offre du jour) du fichier : sert à barrer l'ancien prix quand la remise de l'avent est déduite
+  int _brutDe(Fic f) {
+    final net = _px(f), corps = p.corpsEstimation(f.c, f.pages);
+    if (corps == null) return net;
+    final b = _brut[jsonEncode(corps)];
+    return b != null && b > net ? b : net;
+  }
+
   @override
   Widget build(BuildContext context) {
     final n = fics.length;
     final nOk = fics.where((f) => f.ok).length;
     final total = fics.fold<int>(0, (a, f) => a + _px(f));
+    final totalBrut = fics.fold<int>(0, (a, f) => a + _brutDe(f));
     final premier = fics.where((x) => !x.ok).isEmpty ? null : fics.firstWhere((x) => !x.ok);
     final String labelBouton = envoi ? 'Envoi…' : n == 0 ? 'Choisir mes fichiers' : nOk == n ? 'Ajouter au panier' : 'Valider';
     final VoidCallback? actionBouton = envoi ? null : n == 0 ? _choisir : nOk == n ? _ajouter : (premier == null ? null : () => _valider(premier));
@@ -1057,6 +1074,7 @@ class _MesFichiersState extends State<MesFichiers> {
             Text('Délai : ${p.delai}', style: texte(13.5, w: FontWeight.w700)),
           ]),
         ),
+        BandeauAvent(p.catsAvent(fics.isNotEmpty ? fics.first.c : p.defaut(1))),
         if (n == 0)
           GestureDetector(
             onTap: _choisir,
@@ -1089,7 +1107,7 @@ class _MesFichiersState extends State<MesFichiers> {
           ),
       ])),
       ]),
-      bottomNavigationBar: CartePrix(n == 0 ? '—' : euros(total), labelBouton, actionBouton),
+      bottomNavigationBar: CartePrix(n == 0 ? '—' : euros(total), labelBouton, actionBouton, barre: n > 0 && totalBrut > total ? euros(totalBrut) : null),
     );
   }
 }
