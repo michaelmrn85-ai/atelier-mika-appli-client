@@ -113,6 +113,7 @@ class _ProfilState extends State<Profil> {
   Future<void> _creer() async {
     final parts = nom.text.trim().split(RegExp(r'\s+'));
     if (parts.length < 2) return _msg(context, 'Indiquez votre prénom et votre nom.');
+    if (tel.text.replaceAll(RegExp(r'\D'), '').length < 9) return _msg(context, 'Indiquez un numéro de téléphone valide.');
     if (!cgv) return _msg(context, 'Cochez la case d’acceptation des conditions.');
     final em = mail.text.trim().toLowerCase();
     if (!widget.google && (!em.contains('@') || !em.contains('.'))) return _msg(context, 'Adresse e-mail invalide.');
@@ -154,7 +155,7 @@ class _ProfilState extends State<Profil> {
             Champ('E-mail', mail, requis: true, type: TextInputType.emailAddress),
             espace(14),
           ],
-          Champ('Téléphone (facultatif)', tel, type: TextInputType.phone),
+          Champ('Téléphone', tel, requis: true, type: TextInputType.phone),
           if (type > 0) ...[
             espace(14),
             Champ('Nom de la structure', structure),
