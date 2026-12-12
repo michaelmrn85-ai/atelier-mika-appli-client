@@ -260,7 +260,7 @@ class _BanniereVitrineState extends State<BanniereVitrine> {
         if (p != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => FicheProduit(p)));
       },
       child: Stack(fit: StackFit.expand, children: [
-        ImgSrv('${Api.base}/accueil-photo/${im.cle}?v=${Api.vPhoto}', fit: BoxFit.contain, errorBuilder: (_, __, ___) => Container(color: const Color(0xFFEEF1EA))),
+        ImgSrv('${Api.base}/accueil-photo/${im.cle}?v=${Api.vPhoto}', fit: im.dediee ? BoxFit.cover : BoxFit.contain, errorBuilder: (_, __, ___) => Container(color: const Color(0xFFEEF1EA))),
         if (aTexte)
           Align(
             alignment: im.pos == 'd' ? Alignment.centerRight : im.pos == 'c' ? Alignment.center : Alignment.centerLeft,

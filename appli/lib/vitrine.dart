@@ -12,7 +12,8 @@ class CarteVitrine {
 /// Un visuel de la bannière (Vitrine) : image seule, texte facultatif sur un cadre plein, lien facultatif vers un produit
 class VisuelBan {
   final String cle, titre, sous, bouton, pos, coul, ref;
-  const VisuelBan(this.cle, this.titre, this.sous, this.bouton, this.pos, this.coul, this.ref);
+  final bool dediee; // image fabriquée pour l'appli (même format que le cadre) : remplit le cadre
+  const VisuelBan(this.cle, this.titre, this.sous, this.bouton, this.pos, this.coul, this.ref, {this.dediee = false});
 }
 
 class Vitrine extends ChangeNotifier {
@@ -30,7 +31,7 @@ class Vitrine extends ChangeNotifier {
     if (!r.ok || r.m['bannieres'] is! List) return;
     visuels = [
       for (final x in r.m['bannieres'] as List)
-        if (x is Map && '${x['cle'] ?? ''}'.trim().isNotEmpty) VisuelBan('${x['cleApp'] ?? ''}'.trim().isNotEmpty ? '${x['cleApp']}'.trim() : '${x['cle']}'.trim(), '', '', '', '', '', '')
+        if (x is Map && '${x['cle'] ?? ''}'.trim().isNotEmpty) VisuelBan('${x['cleApp'] ?? ''}'.trim().isNotEmpty ? '${x['cleApp']}'.trim() : '${x['cle']}'.trim(), '', '', '', '', '', '', dediee: '${x['cleApp'] ?? ''}'.trim().isNotEmpty)
     ];
     delai = 6;
     notifyListeners();
