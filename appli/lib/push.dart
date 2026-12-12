@@ -4,6 +4,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
+import 'etat.dart';
+import 'chat.dart';
 
 /// Notifications instantanées (Firebase) : le serveur envoie directement, même appli fermée.
 /// Sans Firebase (fichier absent), l'appli continue avec la vérification toutes les 15 minutes.
@@ -21,7 +23,7 @@ class Push {
       // Toucher d'une notification dont le lien est la fiche Google Play : on l'ouvre (appli ouverte, en arrière-plan ou fermée)
       FirebaseMessaging.onMessageOpenedApp.listen(_ouvrir);
       final premier = await FirebaseMessaging.instance.getInitialMessage();
-      if (premier != null) _ouvrir(premier);
+      if (premier != null) Future.delayed(const Duration(milliseconds: 1500), () => _ouvrir(premier));
       await FirebaseMessaging.instance.requestPermission();
       FirebaseMessaging.instance.onTokenRefresh.listen((_) => enregistrer());
       await enregistrer();
@@ -32,6 +34,20 @@ class Push {
     final u = '${m.data['url'] ?? ''}';
     if (u.startsWith('https://play.google.com/store/apps/details?id=fr.ateliermika.app')) {
       launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+      return;
+    }
+    // Toucher d'une notification : on ouvre directement la page concernée (compte, messagerie, accueil)
+    final nav = navCle.currentState;
+    if (nav == null) return;
+    if (u.startsWith('/mon-compte')) {
+      nav.popUntil((r) => r.isFirst);
+      etat.aller(4);
+    } else if (u.startsWith('/contact')) {
+      nav.popUntil((r) => r.isFirst);
+      nav.push(MaterialPageRoute(builder: (_) => const Chat()));
+    } else {
+      nav.popUntil((r) => r.isFirst);
+      etat.aller(0);
     }
   }
 
