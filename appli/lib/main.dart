@@ -12,14 +12,12 @@ import 'vitrine.dart';
 import 'horaires.dart';
 import 'notif.dart';
 import 'push.dart';
-import 'miseajour.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   Notif.demarrer();
   runApp(const AtelierMika());
   Mesure.demarrer();
-  Future.delayed(const Duration(seconds: 4), () => MiseAJour.verifier(() => navCle.currentContext, 'd’Atelier Mika'));
 }
 
 class AtelierMika extends StatelessWidget {
