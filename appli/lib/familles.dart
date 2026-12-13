@@ -466,6 +466,17 @@ class _FicheProduitState extends State<FicheProduit> {
   String? tailleSel;
   final lc = TextEditingController(), hc = TextEditingController();
   Map? prixSel;
+  // Choix du client : impression couleur ou noir et blanc (prix automatique) ; enveloppe facultative
+  String impression = 'couleur';
+  bool avecEnv = false;
+  bool get auto => creation != null && creation!['calculAuto'] == true;
+  Map? get envOpt {
+    final e = creation?['enveloppe'];
+    if (e is! Map || e['actif'] != true) return null;
+    final m = e['modeles'] is Map ? (e['modeles'] as Map)['$tailleSel'] : null;
+    final r = m is Map ? m : e['defaut'];
+    return r is Map ? r : null;
+  }
   bool get aTailles => creation != null && creation!['modele'] == 2 && creation!['tailles'] is List && (creation!['tailles'] as List).isNotEmpty;
   bool get persoActif => aTailles && creation!['perso'] is Map && (creation!['perso'] as Map)['actif'] == true;
 
@@ -494,7 +505,7 @@ class _FicheProduitState extends State<FicheProduit> {
       setState(() { prixSel = null; erreur = null; });
       return;
     }
-    final q = {'ref': '${p['ref']}', 'taille': tailleSel!, 'quantite': '$qte', if (perso) 'largeur': '${_cm(lc) * 10}', if (perso) 'hauteur': '${_cm(hc) * 10}'};
+    final q = {'ref': '${p['ref']}', 'taille': tailleSel!, 'quantite': '$qte', if (auto) 'impression': impression, if (avecEnv && envOpt != null) 'enveloppe': 'avec', if (perso) 'largeur': '${_cm(lc) * 10}', if (perso) 'hauteur': '${_cm(hc) * 10}'};
     final r = await Api.get('/api/produits-v2/creation-prix?${Uri(queryParameters: q).query}');
     if (!mounted) return;
     setState(() {
@@ -524,7 +535,7 @@ class _FicheProduitState extends State<FicheProduit> {
     setState(() { occupe = true; erreur = null; });
     final r = await Api.envoyer('/api/commande-v2/creer', {
       'lignes': jsonEncode([
-        {'ref': p['ref'], 'qte': qte, if (aTailles) 'taille': tailleSel, if (aTailles && tailleSel == 'perso') 'largeur': _cm(lc) * 10, if (aTailles && tailleSel == 'perso') 'hauteur': _cm(hc) * 10}
+        {'ref': p['ref'], 'qte': qte, if (aTailles) 'taille': tailleSel, if (aTailles && tailleSel == 'perso') 'largeur': _cm(lc) * 10, if (aTailles && tailleSel == 'perso') 'hauteur': _cm(hc) * 10, if (aTailles && auto) 'impression': impression, if (aTailles && avecEnv && envOpt != null) 'enveloppe': 'avec', if (aTailles && avecEnv && envOpt != null) 'enveloppeId': envOpt!['id']}
       ]),
       'panierId': await Api.panierId(),
       'canal': 'appli',
@@ -600,7 +611,7 @@ class _FicheProduitState extends State<FicheProduit> {
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final t in (creation!['tailles'] as List))
-              _pastille('${(t as Map)['nom']} · ${eurosDe((t['ttc'] as num).toDouble())}', tailleSel == '${t['nom']}', () {
+              _pastille('${(t as Map)['nom']}${t['ttc'] is num ? ' · ${eurosDe((t['ttc'] as num).toDouble())}' : ''}', tailleSel == '${t['nom']}', () {
                 tailleSel = '${t['nom']}';
                 _calculer();
               }),
@@ -624,10 +635,28 @@ class _FicheProduitState extends State<FicheProduit> {
                   style: texte(12.5, c: kG)),
             ),
           ],
+          if (auto) ...[
+            const SizedBox(height: 18),
+            const TitreSection('Impression', s: 17),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              _pastille('Couleur', impression == 'couleur', () { setState(() => impression = 'couleur'); _calculer(); }),
+              _pastille('Noir et blanc', impression == 'nb', () { setState(() => impression = 'nb'); _calculer(); }),
+            ]),
+          ],
+          if (envOpt != null) ...[
+            const SizedBox(height: 18),
+            const TitreSection('Enveloppe (facultatif)', s: 17),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              _pastille('Sans enveloppe', !avecEnv, () { setState(() => avecEnv = false); _calculer(); }),
+              _pastille('Avec enveloppe ${envOpt!['nom']} ${('${envOpt!['couleur']}').toLowerCase()} · + ${eurosDe((envOpt!['pv'] as num).toDouble())} l’unité', avecEnv, () { setState(() => avecEnv = true); _calculer(); }),
+            ]),
+          ],
           if (prixSel != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Text('${prixSel!['libelle']} · ${eurosDe((prixSel!['prixUnitaire'] as num).toDouble())} la pièce', style: texte(13.5, w: FontWeight.w700)),
+              child: Text('${prixSel!['libelle']} · ${eurosDe((prixSel!['prixUnitaire'] as num).toDouble())} la pièce${prixSel!['enveloppe'] is Map ? '\n${(prixSel!['enveloppe'] as Map)['quantite']} enveloppe(s) ${(prixSel!['enveloppe'] as Map)['nom']} : ${eurosDe(((prixSel!['enveloppe'] as Map)['total'] as num).toDouble())}' : ''}', style: texte(13.5, w: FontWeight.w700)),
             ),
         ],
         const SizedBox(height: 18),
