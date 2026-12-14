@@ -8,6 +8,7 @@ import 'api.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'commun.dart';
+import 'adresse.dart';
 
 String _dateFr(dynamic v) {
   final d = DateTime.tryParse('${v ?? ''}');
@@ -240,7 +241,7 @@ class InfosEcran extends StatefulWidget {
 
 class _InfosEcranState extends State<InfosEcran> {
   final prenom = TextEditingController(), nomF = TextEditingController(), nom = TextEditingController(), tel = TextEditingController();
-  final adr = TextEditingController(), cp = TextEditingController(), ville = TextEditingController(), siret = TextEditingController();
+  final adr = TextEditingController(), siret = TextEditingController();
   bool occupe = false, fait = false;
   String? erreur;
   Map<String, dynamic> get p => etat.profil ?? {};
@@ -254,8 +255,6 @@ class _InfosEcranState extends State<InfosEcran> {
     nom.text = '${p['nom'] ?? ''}';
     tel.text = '${p['telephone'] ?? ''}';
     adr.text = '${p['adresse'] ?? ''}';
-    cp.text = '${p['codePostal'] ?? ''}';
-    ville.text = '${p['ville'] ?? ''}';
     siret.text = '${p['siret'] ?? ''}';
   }
 
@@ -271,8 +270,6 @@ class _InfosEcranState extends State<InfosEcran> {
       'nom': particulier ? '${prenom.text.trim()} ${nomF.text.trim()}'.trim() : nom.text.trim(),
       'telephone': tel.text.trim(),
       'adresse': adr.text.trim(),
-      'codePostal': cp.text.trim(),
-      'ville': ville.text.trim(),
       'livraisonIdentique': (p['adresseLivraison'] ?? '').toString().isEmpty,
       if ((p['adresseLivraison'] ?? '').toString().isNotEmpty) 'adresseLivraison': p['adresseLivraison'],
       if (!particulier) 'siret': siret.text.trim(),
@@ -293,6 +290,12 @@ class _InfosEcranState extends State<InfosEcran> {
   Widget build(BuildContext context) => Scaffold(
         appBar: const Haut(titreTxt: 'Mes informations', retour: true, panier: false),
         body: ListView(padding: const EdgeInsets.all(16), children: [
+          Row(children: [
+            Transform(transform: Matrix4.skewX(-0.32), child: Container(width: 5, height: 20, color: kV)),
+            const SizedBox(width: 10),
+            Text('Mes coordonnées', style: texte(20, w: FontWeight.w800)),
+          ]),
+          espace(16),
           Text('E-mail', style: texte(13, c: kG, w: FontWeight.w700)),
           espace(4),
           Text('${p['email'] ?? ''}', style: texte(15.5, w: FontWeight.w700)),
@@ -302,13 +305,7 @@ class _InfosEcranState extends State<InfosEcran> {
           espace(12),
           Champ('Téléphone', tel, type: TextInputType.phone),
           espace(12),
-          Champ('Adresse', adr),
-          espace(12),
-          Row(children: [
-            SizedBox(width: 120, child: Champ('Code postal', cp, type: TextInputType.number)),
-            const SizedBox(width: 12),
-            Expanded(child: Champ('Ville', ville)),
-          ]),
+          AdresseTrois(adr, cpSecours: '${p['codePostal'] ?? ''}', villeSecours: '${p['ville'] ?? ''}'),
           if (p['majEnAttente'] == true) ...[espace(12), Note(const Text('Vos dernières modifications sont en cours de vérification par l’atelier.'))],
           if (!particulier) ...[espace(12), Note(const Text('Les changements de nom, d’adresse ou de SIRET d’une structure sont vérifiés par l’atelier.'))],
           if (erreur != null) ...[espace(12), Text(erreur!, style: texte(13, c: const Color(0xFFB3261E), w: FontWeight.w700))],

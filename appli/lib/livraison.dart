@@ -5,6 +5,7 @@ import 'api.dart';
 import 'commun.dart';
 import 'paiement.dart';
 import 'horaires.dart';
+import 'adresse.dart';
 
 /// Étape 1 : retrait à l'atelier (créneaux réels du serveur), livraison par l'atelier ou Mondial Relay (adresse obligatoire)
 class Livraison extends StatefulWidget {
@@ -195,7 +196,11 @@ class _LivraisonState extends State<Livraison> {
 
   Widget _adresse() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         espace(12),
-        Champ('Adresse de livraison (numéro, rue, code postal, ville)', adresse, requis: true, type: TextInputType.streetAddress, onFin: _calculer),
+        Text('Adresse de livraison *', style: texte(15, w: FontWeight.w800)),
+        espace(8),
+        AdresseTrois(adresse, onFin: () {
+          if (mounted && adresse.text.trim().length >= 8 && adresse.text.trim() != etat.adresse) _calculer();
+        }),
         espace(8),
         if (calcul) Text('Calcul de la livraison…', style: texte(13, c: kG)),
         if (!calcul && opt != null && opt!['mode'] == null) Text((opt!['erreur'] ?? 'Livraison impossible pour cette adresse : vérifiez-la.').toString(), style: texte(13, c: const Color(0xFFB3261E), w: FontWeight.w700)),
