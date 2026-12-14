@@ -26,6 +26,7 @@ class AtelierMika extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
         title: 'Atelier Mika',
         navigatorKey: navCle,
+        navigatorObservers: [Mesure.observateur],
         debugShowCheckedModeBanner: false,
         theme: theme(),
         home: const Demarrage(),
