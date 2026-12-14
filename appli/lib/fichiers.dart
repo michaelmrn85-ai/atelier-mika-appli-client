@@ -8,6 +8,7 @@ import 'api.dart';
 import 'tarifs.dart';
 import 'commun.dart';
 import 'ajuster.dart';
+import 'voir_fichier.dart';
 import 'avent.dart';
 import 'supports_data.dart';
 
@@ -970,6 +971,15 @@ class _MesFichiersState extends State<MesFichiers> {
         ),
       );
 
+  Widget _boutonVoir(Fic f) => GestureDetector(
+        onTap: () => voirFichier(context, f.chemin, f.nom, f.pages),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(color: Colors.white, border: Border.all(color: kN, width: 1.5), borderRadius: BorderRadius.circular(99)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.visibility_outlined, size: 16, color: kN), const SizedBox(width: 6), Text('Voir mon fichier', style: titre(12.5))]),
+        ),
+      );
+
   Widget _carte(Fic f) {
     void maj() => setState(() {
           f.ok = false;
@@ -981,6 +991,8 @@ class _MesFichiersState extends State<MesFichiers> {
           }
         });
     final lesNotes = f.ouvert ? p.notes(f.c) : const <(String, String)>[];
+    // « Voir mon fichier » : impression de documents (maquette du 14/12/2026)
+    final voir = p is ProdImpression && (p as ProdImpression).type == 'documents';
     final carte = Container(
       margin: EdgeInsets.only(bottom: lesNotes.isEmpty ? 12 : 12),
       decoration: BoxDecoration(color: Colors.white, border: Border.all(color: f.ouvert ? kN : kT, width: f.ouvert ? 2 : 1.5), borderRadius: BorderRadius.circular(18)),
@@ -989,7 +1001,7 @@ class _MesFichiersState extends State<MesFichiers> {
           behavior: HitTestBehavior.opaque,
           onTap: () => _ouvrir(f),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(14, f.ouvert ? 12 : 11, 14, f.ouvert ? 6 : 11),
+            padding: EdgeInsets.fromLTRB(14, f.ouvert ? 12 : 11, 14, voir ? 0 : f.ouvert ? 6 : 11),
             child: Row(children: [
               Container(width: 40, height: 40, decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(12)), child: Icon(f.ok ? Icons.check : Icons.description_outlined, size: 22)),
               const SizedBox(width: 12),
@@ -1007,6 +1019,11 @@ class _MesFichiersState extends State<MesFichiers> {
             ]),
           ),
         ),
+        if (voir)
+          Padding(
+            padding: EdgeInsets.fromLTRB(66, 8, 14, f.ouvert ? 8 : 12),
+            child: Align(alignment: Alignment.centerLeft, child: _boutonVoir(f)),
+          ),
         if (f.ouvert)
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
