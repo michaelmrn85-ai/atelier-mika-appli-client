@@ -140,6 +140,7 @@ class Accueil extends StatelessWidget {
 
   Widget _liste(BuildContext context) {
     Familles.i.charger();
+    if (!Vitrine.i.bansLues) Vitrine.i.bannieres(); // le premier essai a échoué : on redemande
     return ListView(padding: const EdgeInsets.all(16), children: [
         ListenableBuilder(listenable: Vitrine.i, builder: (_, __) => Vitrine.i.visuels.isEmpty ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 14), child: BanniereVitrine(Vitrine.i.visuels, Vitrine.i.delai))),
         const SizedBox(height: 14),
@@ -262,7 +263,7 @@ class _BanniereVitrineState extends State<BanniereVitrine> {
         if (p != null) Navigator.of(context).push(MaterialPageRoute(builder: (_) => FicheProduit(p)));
       },
       child: Stack(fit: StackFit.expand, children: [
-        ImgSrv('${Api.base}/accueil-photo/${im.cle}?v=${Api.vPhoto}', fit: im.dediee ? BoxFit.cover : BoxFit.contain, errorBuilder: (_, __, ___) => Container(color: const Color(0xFFEEF1EA))),
+        ImgSrv('${Api.base}/accueil-photo/${im.cle}?v=${Vitrine.i.vBan}', fit: im.dediee ? BoxFit.cover : BoxFit.contain, errorBuilder: (_, __, ___) => Container(color: const Color(0xFFEEF1EA))),
         if (aTexte)
           Align(
             alignment: im.pos == 'd' ? Alignment.centerRight : im.pos == 'c' ? Alignment.center : Alignment.centerLeft,

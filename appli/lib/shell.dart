@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'theme.dart';
 import 'accueil.dart';
 import 'familles.dart';
+import 'vitrine.dart';
 import 'infos.dart';
 import 'documents.dart';
 import 'panier.dart';
@@ -69,7 +70,10 @@ class _CoquilleState extends State<Coquille> {
       return;
     }
     final evt = await Evenement.lire();
+    // les offres de l'accueil sont lues et leurs images chargées avant de découvrir l'accueil
+    if (!Vitrine.i.bansLues) await Vitrine.i.bannieres().timeout(const Duration(seconds: 10), onTimeout: () {});
     final urls = <String>[
+      for (final b in Vitrine.i.visuels) '${Api.base}/accueil-photo/${b.cle}?v=${Vitrine.i.vBan}',
       for (final k in const ['impression', 'supports', 'creation', 'saison'])
         if (Familles.i.photoFamille(k).isNotEmpty) '${Api.base}/accueil-photo/${Familles.i.photoFamille(k)}?v=${Api.vPhoto}',
       if (evt != null) evt.photo,

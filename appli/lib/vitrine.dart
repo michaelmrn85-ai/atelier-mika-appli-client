@@ -26,9 +26,17 @@ class Vitrine extends ChangeNotifier {
   int delai = 6;
 
   /// Bannières de l'accueil : la liste réglée dans la Gestion (Paramétrage › Site), la même que sur le site ; vide = pas de bannière
+  bool bansLues = false;
+  String vBan = ''; // même adresse d'image entre le préchargement et l'affichage
+  Future<void>? _bansEnCours;
+  /// Demande les bannières ; un seul appel à la fois, et on recommencera tant qu'elles n'ont pas été lues
+  Future<void> bannieres() => _bansEnCours ??= _bannieres().whenComplete(() => _bansEnCours = null);
+
   Future<void> _bannieres() async {
     final r = await Api.get('/api/site/bannieres', silencieux: true);
     if (!r.ok || r.m['bannieres'] is! List) return;
+    bansLues = true;
+    vBan = Api.vPhoto;
     visuels = [
       for (final x in r.m['bannieres'] as List)
         if (x is Map && '${x['cle'] ?? ''}'.trim().isNotEmpty) VisuelBan('${x['cleApp'] ?? ''}'.trim().isNotEmpty ? '${x['cleApp']}'.trim() : '${x['cle']}'.trim(), '', '', '', '', '', '', dediee: '${x['cleApp'] ?? ''}'.trim().isNotEmpty)
@@ -38,8 +46,9 @@ class Vitrine extends ChangeNotifier {
   }
 
   Future<void> charger() async {
+    final bans = bannieres(); // en même temps que la vitrine : les offres n'attendent plus
     final r = await Api.get('/api/vitrine', silencieux: true);
-    await _bannieres();
+    await bans;
     if (!r.ok) return;
     final a = r.m['appli'];
     if (a is! Map) return;
