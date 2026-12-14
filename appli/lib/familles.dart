@@ -605,6 +605,17 @@ class _FicheProduitState extends State<FicheProduit> {
           const TitreSection('Description', s: 17),
           Padding(padding: const EdgeInsets.only(top: 8), child: Text(desc, style: texte(14.5, c: kG))),
         ],
+        // Maquette validée le 14/12/2026 : flocage sur papier transfert
+        if (aTailles && creation!['papierCle'] == 'transfert_clair')
+          Container(
+            margin: const EdgeInsets.only(top: 18),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(color: const Color(0xFFF1FFE5), borderRadius: BorderRadius.circular(12)),
+            child: Text.rich(TextSpan(style: texte(14, c: kN), children: const [
+              TextSpan(text: 'Tee-shirt non fourni. ', style: TextStyle(fontWeight: FontWeight.w800)),
+              TextSpan(text: 'Vous recevez votre motif imprimé et découpé ; vous le posez vous-même au fer, chez vous. Textile blanc ou clair uniquement.'),
+            ])),
+          ),
         if (aTailles) ...[
           const SizedBox(height: 18),
           const TitreSection('Taille', s: 17),
