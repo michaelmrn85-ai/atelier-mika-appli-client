@@ -50,3 +50,4 @@ Fri Dec 11 12:57:50 CET 2026
 2026-12-14T07:09:06Z 3.0.41 voir mon fichier
 2026-12-14T09:14:18Z 3.0.42 adresse en trois cases
 2026-12-14T10:16:33Z 3.0.43 offres affichées dès l'ouverture
+2026-12-14T12:17:03Z 3.0.44 écrans et client connecté visibles dans la Gestion
