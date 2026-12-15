@@ -429,24 +429,31 @@ class _TresorierEcranState extends State<TresorierEcran> {
   // En retard (maquette K validée le 15/12/2026) : bord et pastille rouges
   Widget _facture(Map f) {
     final r = f['retard'] == true, j = (f['jours'] is num) ? (f['jours'] as num).round() : 1;
+    final pn = f['penalites'] is Map ? f['penalites'] as Map : null;   // facture de pénalités de retard (maquette L validée le 15/12/2026)
     return Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         decoration: BoxDecoration(color: r ? Colors.white : kD, borderRadius: BorderRadius.circular(16), border: Border.all(color: r ? kRougeRetard : kV, width: 2)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4), decoration: BoxDecoration(color: r ? kRougeRetard : kN, borderRadius: BorderRadius.circular(8)), child: Text(r ? 'EN RETARD' : 'À PAYER', style: texte(11.5, c: r ? Colors.white : kV, w: FontWeight.w800).copyWith(letterSpacing: 0.6))),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4), decoration: BoxDecoration(color: r ? kRougeRetard : kN, borderRadius: BorderRadius.circular(8)), child: Text(r ? 'EN RETARD' : 'À PAYER', style: texte(11.5, c: r ? Colors.white : kV, w: FontWeight.w800).copyWith(letterSpacing: 0.6))),
+            if (pn != null) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: kN, width: 1.5)), child: Text('PÉNALITÉS DE RETARD', style: texte(11.5, w: FontWeight.w800).copyWith(letterSpacing: 0.6))),
+          ]),
           const SizedBox(height: 8),
-          Text('${f['ref'] ?? ''} · ${f['moisLib'] ?? ''}', style: texte(12.5, c: kG)),
+          Text(pn != null ? '${f['ref'] ?? ''} · retard de la facture ${pn['facture'] ?? ''}' : '${f['ref'] ?? ''} · ${f['moisLib'] ?? ''}', style: texte(12.5, c: kG)),
           const SizedBox(height: 2),
           Text(_eur(f['reste']), style: titre(30).copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 2),
           Text.rich(TextSpan(style: texte(12.5), children: r
               ? [const TextSpan(text: 'À payer depuis le '), TextSpan(text: _limite(f['echeance']).replaceAll(' inclus', ''), style: texte(12.5, w: FontWeight.w700)), TextSpan(text: ' · $j jour${j > 1 ? 's' : ''} de retard')]
               : [const TextSpan(text: 'À payer jusqu’au '), TextSpan(text: _limite(f['echeance']), style: texte(12.5, w: FontWeight.w700))])),
+          if (pn != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text('Pénalités ${_eur(pn['penalites']).replaceAll(' ', '\u00a0')} + indemnité de recouvrement ${_eur(pn['indemnite']).replaceAll(' ', '\u00a0')} · sans TVA', style: texte(12, c: kG))),
           const SizedBox(height: 14),
           _bouton('Payer ${_eur(f['reste'])}', () => _payer(f)),
           const SizedBox(height: 10),
-          _bouton('Justificatif de commande', () => ouvrirPdf(context, '/api/compte/differe/tresorier/${Uri.encodeComponent('${f['id']}')}/justificatif', 'justificatif-${f['ref'] ?? ''}.pdf'), vert: false),
+          pn != null
+              ? _bouton('Voir la facture (PDF)', () => ouvrirPdf(context, '/api/compte/differe/tresorier/${Uri.encodeComponent('${f['id']}')}/pdf', '${f['ref'] ?? 'facture'}.pdf'), vert: false)
+              : _bouton('Justificatif de commande', () => ouvrirPdf(context, '/api/compte/differe/tresorier/${Uri.encodeComponent('${f['id']}')}/justificatif', 'justificatif-${f['ref'] ?? ''}.pdf'), vert: false),
         ]),
       );
   }
