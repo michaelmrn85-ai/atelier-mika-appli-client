@@ -21,6 +21,8 @@ Map<int, String> _offres = Map.of(_offresOrigine);
 Map<int, String> _pcts = {};
 Map<int, String> _fams = {};
 bool _actif = true, _chargeFait = false;
+/// Prévient l'accueil quand les offres du jour sont lues (badges « Calendrier de l'avent » sur les familles dès le premier affichage)
+final aventLu = ValueNotifier<int>(0);
 Future<void> chargerAvent() async {
   final r = await Api.get('/api/avent', silencieux: true);
   if (!r.ok) return;
@@ -42,6 +44,7 @@ Future<void> chargerAvent() async {
     _fams = fm;
   }
   _chargeFait = true;
+  aventLu.value++;
 }
 
 DateTime _paris() => DateTime.now().toUtc().add(const Duration(hours: 1));

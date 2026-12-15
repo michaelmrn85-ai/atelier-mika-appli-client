@@ -169,7 +169,7 @@ class Accueil extends StatelessWidget {
                   )),
         // Accueil de la maquette validée (11/12/2026) : « Que voulez-vous faire ? » et les 4 familles
         ListenableBuilder(
-            listenable: Listenable.merge([Familles.i, etat]),
+            listenable: Listenable.merge([Familles.i, etat, aventLu]),
             builder: (_, __) {
               final F = Familles.i;
               final prenom = '${etat.profil?['prenom'] ?? ''}'.trim();

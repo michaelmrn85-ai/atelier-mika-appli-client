@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'theme.dart';
 import 'accueil.dart';
+import 'photo_disque.dart';
 
 /// Carte noire en bas : lignes de total + bouton
 /// Barre du bas avec le seul bouton (écrans après le panier : pas de tarif en bas, pour alléger l'écran)
@@ -333,7 +334,7 @@ class _ImgSrvState extends State<ImgSrv> {
       if (compte) Charge.i.fin();
     }
 
-    final flux = NetworkImage(widget.url).resolve(ImageConfiguration.empty);
+    final flux = PhotoDisque(widget.url).resolve(ImageConfiguration.empty);
     _l = ImageStreamListener((_, __) => fin(), onError: (_, __) => fin());
     _flux = flux;
     flux.addListener(_l!);
@@ -354,5 +355,5 @@ class _ImgSrvState extends State<ImgSrv> {
   }
 
   @override
-  Widget build(BuildContext context) => Image.network(widget.url, width: widget.width, height: widget.height, fit: widget.fit, errorBuilder: widget.errorBuilder);
+  Widget build(BuildContext context) => Image(image: PhotoDisque(widget.url), width: widget.width, height: widget.height, fit: widget.fit, gaplessPlayback: true, errorBuilder: widget.errorBuilder);
 }

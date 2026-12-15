@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'photo_disque.dart';
 import 'api.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'theme.dart';
@@ -333,6 +334,7 @@ class Preparation {
     final lus = await Future.wait<Object?>([
       Familles.i.charger(silencieux: true),
       Evenement.lireTous(),
+      chargerAvent().timeout(const Duration(seconds: 8), onTimeout: () {}), // offres du calendrier de l'avent : visibles dès le premier affichage de l'accueil
       if (!Vitrine.i.bansLues) Vitrine.i.bannieres().timeout(const Duration(seconds: 10), onTimeout: () {}),
     ]);
     final evts = lus[1] as List<Evenement>;
@@ -344,13 +346,30 @@ class Preparation {
       for (final x in evts) x.photo,
     };
     await Future.wait([for (final u in urls) _photo(u)]).timeout(const Duration(seconds: 8), onTimeout: () => []);
+    _photosFamilles(); // ensuite, sans attendre : les photos des familles, pour qu'elles s'affichent d'un coup à l'ouverture d'une famille
     return evts;
+  }
+
+  /// Photos de toutes les familles, 3 à la fois, en arrière-plan (elles restent ensuite sur le téléphone)
+  static Future<void> _photosFamilles() async {
+    final urls = <String>[
+      for (final k in const ['impression', 'supports', 'creation', 'saison'])
+        for (final t in Familles.i.tuiles(k)) urlTuile(t),
+    ].where((u) => u.isNotEmpty).toSet().toList();
+    var i = 0;
+    Future<void> suite() async {
+      while (i < urls.length) {
+        await _photo(urls[i++]).timeout(const Duration(seconds: 30), onTimeout: () {});
+      }
+    }
+
+    await Future.wait([suite(), suite(), suite()]);
   }
 
   /// Télécharge une photo et la garde en mémoire (même rôle que precacheImage, sans dépendre d'un écran)
   static Future<void> _photo(String u) {
     final c = Completer<void>();
-    final flux = NetworkImage(u).resolve(ImageConfiguration.empty);
+    final flux = PhotoDisque(u).resolve(ImageConfiguration.empty);
     late final ImageStreamListener l;
     void fin() {
       if (!c.isCompleted) c.complete();

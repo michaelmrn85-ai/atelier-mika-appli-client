@@ -229,20 +229,20 @@ Widget prixProduit(Map p, TextStyle st) {
       overflow: TextOverflow.ellipsis);
 }
 
-Widget visuelTuile(Tuile t, double l, double h, {double r = 14, Color fond = kD}) {
+/// Adresse de la photo d'une tuile (photo de la tuile, du groupe, ou du produit), vide si elle n'en a pas
+String urlTuile(Tuile t) {
   final p = t.ref.isNotEmpty ? Familles.i.produit(t.ref) : null;
-  Widget picto() => Container(width: l, height: h, color: fond, child: Icon(iconeDe(t.nom, t.icone), size: h * 0.4, color: fond == kN ? kV : kN));
-  Widget w;
   final gp = Familles.i.photoGroupe(t);
-  if (t.photo.isNotEmpty) {
-    w = ImgSrv('${Api.base}/accueil-photo/${t.photo}?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
-  } else if (gp.isNotEmpty) {
-    w = ImgSrv('${Api.base}/accueil-photo/$gp?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
-  } else if (p != null && '${p['photoUrl'] ?? ''}'.startsWith('/')) {
-    w = ImgSrv('${Api.base}${p['photoUrl']}?v=${Api.vPhoto}', width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
-  } else {
-    w = picto();
-  }
+  if (t.photo.isNotEmpty) return '${Api.base}/accueil-photo/${t.photo}?v=${Api.vPhoto}';
+  if (gp.isNotEmpty) return '${Api.base}/accueil-photo/$gp?v=${Api.vPhoto}';
+  if (p != null && '${p['photoUrl'] ?? ''}'.startsWith('/')) return '${Api.base}${p['photoUrl']}?v=${Api.vPhoto}';
+  return '';
+}
+
+Widget visuelTuile(Tuile t, double l, double h, {double r = 14, Color fond = kD}) {
+  Widget picto() => Container(width: l, height: h, color: fond, child: Icon(iconeDe(t.nom, t.icone), size: h * 0.4, color: fond == kN ? kV : kN));
+  final u = urlTuile(t);
+  final w = u.isEmpty ? picto() : ImgSrv(u, width: l, height: h, fit: BoxFit.cover, errorBuilder: (_, __, ___) => picto());
   return ClipRRect(borderRadius: BorderRadius.circular(r), child: w);
 }
 
