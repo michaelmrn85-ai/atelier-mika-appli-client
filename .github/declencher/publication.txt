@@ -60,3 +60,4 @@ Fri Dec 11 12:57:50 CET 2026
 2026-12-15T18:24:47Z 3.0.51 compte differe (charte, tresorier, gestionnaire, collaborateur, badge PROS, proposition), offres et photos pretes des le demarrage
 2026-12-15T18:59:28Z 3.0.52 en-tete loupe bonhomme panier, facture en retard et compte differe suspendu
 2026-12-15T19:23:57Z 3.0.53 compte differe : facture de penalites de retard dans la carte du tresorier
+2026-12-15T23:37:56Z 3.0.54 cartouches et toners : famille, fiche, icones par type, flacons d'encre
