@@ -8,6 +8,7 @@ import 'commun.dart';
 import 'documents.dart';
 import 'compte_ecrans.dart';
 import 'connexion.dart';
+import 'differe.dart';
 
 class Compte extends StatefulWidget {
   const Compte({super.key});
@@ -16,11 +17,19 @@ class Compte extends StatefulWidget {
 }
 
 class _CompteState extends State<Compte> {
+  Map? differe;   // place de la personne dans un compte différé (charte 2027), sinon null
+
   @override
   void initState() {
     super.initState();
     etat.charger();
     Compteurs.i.charger();
+    _differe();
+  }
+
+  Future<void> _differe() async {
+    final x = await lireDiffere();
+    if (mounted) setState(() => differe = x);
   }
 
   Widget _rangee(String t, VoidCallback onTap, {bool bas = false}) => GestureDetector(
@@ -208,6 +217,7 @@ class _CompteState extends State<Compte> {
               Container(
                 decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
                 child: Column(children: [
+                  if (differe != null) _rangee('${(differe!['charte'] as Map?)?['etat'] == 'validee' ? 'Mon compte différé' : 'Charte 2027 · compte différé'}', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CharteEcran(donnees: differe))).then((_) => _differe()), bas: true),
                   _rangee('Mes commandes', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommandesEcran())), bas: true),
                   _rangee('Mes informations', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfosEcran())).then((_) => setState(() {})), bas: enqueteOuverte()),
                   if (enqueteOuverte()) _rangee('Donner mon avis', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EnqueteEcran()))),
