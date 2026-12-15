@@ -1,3 +1,4 @@
+import 'legal_data.dart';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'theme.dart';
@@ -27,12 +28,11 @@ class _LegalEcranState extends State<LegalEcran> {
   }
 
   Future<void> _charger() async {
-    final r = await Api.get('/api/appli/legal/${widget.slug}');
-    if (!mounted) return;
+    final l = legalPages[widget.slug];
     setState(() {
-      if (r.ok && r.m['blocs'] is List) {
-        blocs = r.m['blocs'] as List;
-        maj = '${r.m['maj'] ?? ''}';
+      if (l != null) {
+        blocs = l;
+        maj = legalMaj;
       } else {
         erreur = true;
       }
