@@ -15,6 +15,7 @@ import 'compte.dart';
 import 'etat.dart';
 import 'commun.dart';
 import 'avent.dart';
+import 'differe.dart';
 import 'evenement.dart';
 import 'miseajour.dart';
 import 'devis_valider.dart';
@@ -86,6 +87,7 @@ class _CoquilleState extends State<Coquille> {
     if (!mounted) return;
     await montrerAvent(context);
     if (mounted) await montrerDevisAValider(context);
+    if (mounted) await proposerDiffere(context);
     // en dernier : après l'écran de chargement, le pop-up d'événement, l'avent et le devis à valider
     if (mounted) MiseAJour.verifier(() => navCle.currentContext, 'd’Atelier Mika');
     Compteurs.i.charger();

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
+import 'etat.dart';
 import 'theme.dart';
 import 'documents.dart';
 
@@ -912,6 +913,185 @@ class _CollaborateurEcranState extends State<CollaborateurEcran> {
                     ),
         ),
       ]),
+    );
+  }
+}
+
+// ------------------------------------------------------------ Proposition à l'ouverture de l'appli (maquette H validée le 15/12/2026)
+
+/// « Plus tard » : la fenêtre revient à la prochaine ouverture de l'appli (rien n'est gardé sur le téléphone)
+bool _plusTard = false;
+
+/// Pastille noire « PROS » au texte vert (en-tête et fenêtre)
+class PastillePros extends StatelessWidget {
+  final bool entoure;
+  const PastillePros({super.key, this.entoure = false});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(8), border: entoure ? Border.all(color: kV, width: 2) : null),
+        child: Text('PROS', style: titre(12.5, c: kV).copyWith(fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+      );
+}
+
+/// Appui sur le badge PROS : Mon compte différé (ou la charte si elle n'est pas signée) ; sans compte différé, Mon compte
+Future<void> ouvrirPros(BuildContext context) async {
+  final x = await lireDiffere();
+  if (!context.mounted) return;
+  if (x != null) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => CharteEcran(donnees: x)));
+  } else {
+    etat.aller(4);
+    Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+}
+
+/// Au lancement, pour le trésorier, le comptable ou le gestionnaire d'un compte à qui l'atelier propose le compte différé
+Future<void> proposerDiffere(BuildContext context) async {
+  if (_plusTard || !Api.connecte) return;
+  final d = await lireDiffere();
+  if (d == null || d['proposer'] != true || !context.mounted) return;
+  final oui = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    barrierColor: const Color(0x8C0D0F0D),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (_) => _Proposition(d),
+  );
+  if (oui == null) _plusTard = true;
+  if (oui == true && context.mounted) {
+    final d2 = await lireDiffere();
+    if (context.mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => CharteEcran(donnees: d2)));
+  }
+}
+
+class _Proposition extends StatefulWidget {
+  final Map d;
+  const _Proposition(this.d);
+  @override
+  State<_Proposition> createState() => _PropositionState();
+}
+
+class _PropositionState extends State<_Proposition> {
+  bool envoi = false, note = false;
+  String erreur = '';
+
+  Future<void> _repondre(String r) async {
+    setState(() {
+      envoi = true;
+      erreur = '';
+    });
+    final x = await Api.post('/api/compte/differe/reponse', {'reponse': r});
+    if (!mounted) return;
+    if (!x.ok) {
+      setState(() {
+        envoi = false;
+        erreur = '${x.m['erreur'] ?? 'Réponse non enregistrée, réessayez.'}';
+      });
+      return;
+    }
+    if (r == 'oui') {
+      Navigator.pop(context, true);
+    } else {
+      setState(() => note = true);
+    }
+  }
+
+  Widget _titre(String t) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 6, height: 24, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2))))),
+        const SizedBox(width: 12),
+        Expanded(child: Text(t, style: titre(22).copyWith(fontWeight: FontWeight.w800))),
+      ]);
+
+  Widget _note(List<InlineSpan> s) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(14), border: Border.all(color: kV, width: 1.5)),
+        child: Text.rich(TextSpan(children: s), style: texte(13, c: _kGrisTxt).copyWith(height: 1.5)),
+      );
+
+  Widget _bouton(String t, VoidCallback? f, {bool vert = true}) => GestureDetector(
+        onTap: envoi ? null : f,
+        child: Container(
+          height: 46,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: vert ? kV : Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: kN, width: 1.5)),
+          child: Text(t, style: titre(15).copyWith(fontWeight: FontWeight.w800)),
+        ),
+      );
+
+  Widget _point(List<InlineSpan> s) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(color: kV, shape: BoxShape.circle, border: Border.all(color: kN, width: 1.5)),
+              child: const Icon(Icons.check, size: 14, color: kN)),
+          const SizedBox(width: 12),
+          Expanded(child: Text.rich(TextSpan(children: s), style: texte(14).copyWith(height: 1.45))),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    const b = TextStyle(fontWeight: FontWeight.w700);
+    final nomCompte = '${(widget.d['compte'] as Map?)?['nom'] ?? ''}';
+    final List<Widget> corps = note
+        ? [
+            _titre('C’est noté'),
+            const SizedBox(height: 10),
+            Text.rich(const TextSpan(children: [TextSpan(text: 'Vous continuez à '), TextSpan(text: 'payer à la commande', style: b), TextSpan(text: ', comme aujourd’hui.')]), style: texte(15).copyWith(height: 1.5)),
+            const SizedBox(height: 16),
+            _note(const [
+              TextSpan(text: 'Vous changez d’avis ? Appelez l’atelier au '),
+              TextSpan(text: '02 59 15 42 75', style: TextStyle(fontWeight: FontWeight.w700, color: kN)),
+              TextSpan(text: ' : nous vous proposerons à nouveau le compte différé.'),
+            ]),
+            const SizedBox(height: 16),
+            _bouton('J’ai compris', () => Navigator.pop(context, false)),
+          ]
+        : [
+            _titre('Voulez-vous ouvrir un compte différé ?'),
+            const SizedBox(height: 4),
+            Text.rich(TextSpan(children: [const TextSpan(text: 'Pour '), TextSpan(text: nomCompte, style: const TextStyle(fontWeight: FontWeight.w700, color: kN)), const TextSpan(text: ' · à partir du 1er janvier 2027')]),
+                style: texte(13.5, c: kG)),
+            const SizedBox(height: 16),
+            _point(const [TextSpan(text: 'Vous commandez maintenant, vous payez '), TextSpan(text: 'une fois par mois', style: b), TextSpan(text: ', à la facture.')]),
+            _point(const [TextSpan(text: 'Remise différée de 10 %', style: b), TextSpan(text: ' sur chaque facture du mois.')]),
+            _point(const [TextSpan(text: 'Plafond de '), TextSpan(text: '1 000 € TTC', style: b), TextSpan(text: ' de commandes par mois.')]),
+            _point(const [TextSpan(text: 'Facture le 1er du mois, à payer '), TextSpan(text: 'jusqu’au 3 inclus', style: b), TextSpan(text: ', par carte ou virement.')]),
+            const SizedBox(height: 4),
+            _note(const [
+              TextSpan(text: 'Si vous dites oui, chaque personne du compte lit et signe la '),
+              TextSpan(text: 'charte 2027', style: TextStyle(fontWeight: FontWeight.w700, color: kN)),
+              TextSpan(text: '. L’accès s’ouvre quand l’atelier a validé.'),
+            ]),
+            const SizedBox(height: 14),
+            _bouton('Oui, ouvrir mon compte différé', () => _repondre('oui')),
+            const SizedBox(height: 8),
+            _bouton('Non, je paie à la commande', () => _repondre('non'), vert: false),
+            if (erreur.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(erreur, style: texte(12.5, c: kRouge))),
+            const SizedBox(height: 4),
+            Center(
+              child: TextButton(
+                onPressed: envoi ? null : () => Navigator.pop(context),
+                child: Text('Plus tard', style: texte(14, c: kG, w: FontWeight.w600).copyWith(decoration: TextDecoration.underline, decorationColor: kG)),
+              ),
+            ),
+          ];
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 12),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const PastillePros(),
+          const SizedBox(height: 14),
+          ...corps,
+        ]),
+      ),
     );
   }
 }

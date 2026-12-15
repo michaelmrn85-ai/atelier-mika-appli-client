@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'etat.dart';
 import 'accueil.dart';
 import 'recherche.dart';
+import 'differe.dart';
 
 const kV = Color(0xFF79FF22);
 const kN = Color(0xFF0D0F0D);
@@ -163,7 +164,7 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
         },
         child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.shopping_cart_outlined, color: kN, size: 24)));
     return ListenableBuilder(
-      listenable: AnnonceAppli.i,
+      listenable: Listenable.merge([AnnonceAppli.i, etat]),
       builder: (_, __) {
         // L'en-tête prend la couleur et les motifs du thème en ligne (Gestion → Thèmes), texte et logo adaptés à la luminosité
         final fondT = BandeSaison.fondTheme(AnnonceAppli.i.themeCle, AnnonceAppli.i.themeCoul);
@@ -219,6 +220,8 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
                       const SizedBox(width: 10),
                       Expanded(child: Text(titreTxt!, maxLines: 1, overflow: TextOverflow.ellipsis, style: titre(19, c: enc))),
                     ])),
+                  // Badge PROS pour tous les comptes pros (maquette H validée le 15/12/2026)
+                  if (logo && _pro()) GestureDetector(onTap: () => ouvrirPros(context), child: const Padding(padding: EdgeInsets.only(right: 4), child: PastillePros())),
                   if (panier) ...[panierBtn, loupe],
                 ]),
               ),
@@ -230,6 +233,9 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
+/// Compte professionnel, association ou administration : le badge PROS s'affiche dans l'en-tête
+bool _pro() => (etat.profil?['type'] ?? 'particulier').toString().toLowerCase() != 'particulier';
+
 class _Logo extends StatelessWidget {
   final bool clair;
   const _Logo({this.clair = false});
@@ -237,21 +243,10 @@ class _Logo extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: etat,
         builder: (_, __) {
-          // Badge à droite du logo pour les comptes professionnels, associations et administrations
-          final t = (etat.profil?['type'] ?? 'particulier').toString().toLowerCase();
-          final badge = t == 'particulier' ? null : t.startsWith('asso') ? 'ASSO' : t.startsWith('admin') ? 'ADMIN' : 'PRO';
           return Align(
             alignment: Alignment.centerLeft,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               SizedBox(height: 28, child: _svg(clair ? 'assets/logo/logo-complet-blanc-vert.svg' : 'assets/logo/logo-complet-noir-vert.svg')),
-              if (badge != null) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(8)),
-                  child: Text(badge, style: texte(11.5, c: kN, w: FontWeight.w800)),
-                ),
-              ],
             ]),
           );
         },
