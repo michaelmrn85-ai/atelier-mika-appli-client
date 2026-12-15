@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'theme.dart';
 import 'commun.dart';
@@ -23,9 +24,11 @@ String dateFr(dynamic d) {
 /// Un document de l'historique : référence, date, montant, statut et chemin de son PDF sur le serveur
 class Doc {
   final String ref, date, statut, pdf;
-  final dynamic total;
+  final dynamic total, paye, reste;
   final bool avoir;
-  const Doc(this.ref, this.date, this.total, this.statut, this.pdf, {this.avoir = false});
+  /// Suivi Chorus Pro (factures des administrations), tel que le serveur l'envoie ; null sinon
+  final Map? chorus;
+  const Doc(this.ref, this.date, this.total, this.statut, this.pdf, {this.avoir = false, this.chorus, this.paye, this.reste});
 }
 
 Future<void> ouvrirPdf(BuildContext context, String chemin, String nom) async {
@@ -60,7 +63,9 @@ Widget pastille(String t) {
 /// Bouton « ↓ PDF » des historiques
 class BoutonPdf extends StatefulWidget {
   final String chemin, nom;
-  const BoutonPdf(this.chemin, this.nom, {super.key});
+  /// Sans l'icône ↓ (Mes factures, maquette D du 15/12/2026)
+  final bool simple;
+  const BoutonPdf(this.chemin, this.nom, {super.key, this.simple = false});
   @override
   State<BoutonPdf> createState() => _BoutonPdfState();
 }
@@ -82,26 +87,236 @@ class _BoutonPdfState extends State<BoutonPdf> {
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: kN, width: 1.5)),
           child: occupe
               ? const Center(child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: kN)))
-              : Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.download, size: 15), const SizedBox(width: 4), Text('PDF', style: texte(12.5, w: FontWeight.w800))]),
+              : Row(mainAxisSize: MainAxisSize.min, children: [if (!widget.simple) ...[const Icon(Icons.download, size: 15), const SizedBox(width: 4)], Text('PDF', style: texte(12.5, w: FontWeight.w800))]),
         ),
       );
 }
 
-/// Ligne d'historique : « REF · montant », date et pastille, bouton PDF
-Widget ligneDoc(Doc d, {bool fond = false}) => Container(
-      color: fond ? const Color(0xFFF7F8F6) : Colors.white,
-      padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${d.ref} · ${d.avoir ? '-' : ''}${eurosDe(d.total).replaceFirst('-', '')}', style: titre(15)),
-            const SizedBox(height: 3),
-            Row(children: [Text(dateFr(d.date), style: texte(12.5, c: kG)), if (d.statut.isNotEmpty) ...[const SizedBox(width: 8), pastille(d.statut)]]),
+/// Ligne d'historique : « REF · montant », date et pastille, bouton PDF.
+/// Facture Chorus Pro : pastille noire « Chorus Pro » + son état, chevron, et la ligne ouvre le détail (maquette D validée le 15/12/2026).
+Widget ligneDoc(Doc d, {bool fond = false, VoidCallback? onTap, bool pdfSimple = false}) {
+  final c = d.chorus;
+  final ligne = Container(
+    color: fond ? const Color(0xFFF7F8F6) : Colors.white,
+    padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
+    child: Row(children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${d.ref} · ${d.avoir ? '-' : ''}${eurosDe(d.total).replaceFirst('-', '')}', style: titre(15)),
+          const SizedBox(height: 3),
+          Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text(dateFr(d.date), style: texte(12.5, c: kG)),
+            if (c != null) ...[pastilleChorus(), pastilleEtatChorus(c)] else if (d.statut.isNotEmpty) pastille(d.statut),
+          ]),
+        ]),
+      ),
+      if (d.pdf.isNotEmpty) BoutonPdf(d.pdf, d.ref, simple: pdfSimple),
+      if (c != null && onTap != null) Padding(padding: const EdgeInsets.only(left: 10), child: Text('›', style: titre(18).copyWith(fontWeight: FontWeight.w800))),
+    ]),
+  );
+  return c != null && onTap != null ? GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: ligne) : ligne;
+}
+
+// ---------------------------------------------------------------- Chorus Pro (administrations)
+
+const _kRougeFond = Color(0xFFFFE1E0), _kRouge = Color(0xFFA3161B), _kTrait = Color(0xFFC9D0C4), _kGrisClair = Color(0xFF8A9285);
+const _etapesChorus = ['Déposée', 'Reçue par le service', 'Service fait', 'Mise en paiement', 'Payée'];
+
+int etapeChorus(Map c) => (c['etape'] is num) ? (c['etape'] as num).toInt() : 0;
+
+Widget _pa(String t, Color fond, Color c) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(color: fond, borderRadius: BorderRadius.circular(99)),
+      child: Text(t, style: texte(11.5, c: c, w: FontWeight.w700)),
+    );
+
+Widget pastilleChorus() => _pa('Chorus Pro', kN, kV);
+
+Widget pastilleEtatChorus(Map c) {
+  final n = etapeChorus(c);
+  if (c['rejetee'] == true) return _pa('Rejetée', _kRougeFond, _kRouge);
+  if (n >= 5) return _pa('Payée', kD, const Color(0xFF2F7A06));
+  return _pa(n == 0 ? 'À déposer' : _etapesChorus[n - 1], const Color(0xFFFFF4C2), const Color(0xFF7A5B00));
+}
+
+Future<void> ouvrirChorusPro() => launchUrl(Uri.parse('https://chorus-pro.gouv.fr'), mode: LaunchMode.externalApplication);
+
+Future<void> ouvrirDetailChorus(BuildContext context, Doc d) => showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => FractionallySizedBox(heightFactor: 0.9, child: DetailChorus(d)),
+    );
+
+/// Détail d'une facture Chorus Pro : totaux, codes, suivi en 5 étapes datées, « Ouvrir Chorus Pro » et le PDF. Rien ne se paie dans l'appli.
+class DetailChorus extends StatefulWidget {
+  final Doc d;
+  const DetailChorus(this.d, {super.key});
+  @override
+  State<DetailChorus> createState() => _DetailChorusState();
+}
+
+class _DetailChorusState extends State<DetailChorus> {
+  bool occupe = false;
+
+  static const _textes = [
+    'L’atelier dépose la facture sur Chorus Pro : vous la retrouverez ensuite sur la plateforme.',
+    'La facture est sur Chorus Pro : votre service va la recevoir puis la valider (« service fait »).',
+    'Votre service a reçu la facture : il doit maintenant la valider (« service fait ») sur Chorus Pro.',
+    'Le comptable public va mettre la facture en paiement : le virement arrive ensuite à l’atelier.',
+    'Le comptable public a mis la facture en paiement : le virement arrive à l’atelier dans les prochains jours.',
+  ];
+
+  Widget _ligneTotal(String a, String b, {bool gras = false}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(children: [
+          Expanded(child: Text(a, style: texte(14, w: gras ? FontWeight.w800 : FontWeight.w400))),
+          Text(b, style: texte(14, w: gras ? FontWeight.w800 : FontWeight.w400)),
+        ]),
+      );
+
+  Widget _etape(int i, int n, Map dates) {
+    final fait = i < n, cours = i == n, num = i + 1;
+    final date = '${dates['$num'] ?? ''}';
+    final sous = fait ? (date.isEmpty ? '' : dateFr(date)) : cours ? 'en cours' : '';
+    return IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          width: 22,
+          child: Column(children: [
+            Container(
+              width: 22,
+              height: 22,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: fait ? kN : cours ? kV : Colors.white,
+                border: Border.all(color: fait || cours ? kN : _kTrait, width: 2),
+              ),
+              child: fait ? const Icon(Icons.check, size: 12, color: kV) : Text('$num', style: titre(11, c: cours ? kN : _kGrisClair).copyWith(fontWeight: FontWeight.w800)),
+            ),
+            if (i < 4) Expanded(child: Container(width: 2, color: fait ? kN : _kTrait)),
           ]),
         ),
-        if (d.pdf.isNotEmpty) BoutonPdf(d.pdf, d.ref),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(bottom: i < 4 ? 12 : 0),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_etapesChorus[i], style: texte(14, c: fait || cours ? kN : _kGrisClair, w: fait || cours ? FontWeight.w700 : FontWeight.w600)),
+              if (sous.isNotEmpty) Text(sous, style: texte(12, c: kG)),
+            ]),
+          ),
+        ),
       ]),
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.d, c = d.chorus ?? const {};
+    final n = etapeChorus(c), rejet = c['rejetee'] == true;
+    final dates = c['dates'] is Map ? c['dates'] as Map : const {};
+    final depot = '${c['depotLe'] ?? ''}';
+    final motif = '${c['motif'] ?? ''}';
+    final bord = rejet ? const Color(0xFFD8262C) : kV;
+    return Column(children: [
+      const SizedBox(height: 10),
+      Container(width: 40, height: 4, decoration: BoxDecoration(color: kT, borderRadius: BorderRadius.circular(2))),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 8, 4),
+        child: Row(children: [Expanded(child: TitreSection('Facture ${d.ref}', s: 22)), IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close))]),
+      ),
+      Expanded(
+        child: ListView(padding: const EdgeInsets.fromLTRB(18, 6, 18, 24), children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
+            child: Column(children: [
+              _ligneTotal('Total TTC', eurosDe(d.total)),
+              _ligneTotal('Déjà payé', eurosDe(d.paye)),
+              const Padding(padding: EdgeInsets.only(top: 4, bottom: 4), child: Divider(height: 1, color: kT)),
+              _ligneTotal('Reste à payer', eurosDe(d.reste), gras: true),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: rejet ? const Color(0xFFFFF1F0) : kD, borderRadius: BorderRadius.circular(16), border: Border.all(color: bord, width: 2)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 6, height: 19, decoration: BoxDecoration(color: rejet ? const Color(0xFFD8262C) : kV, borderRadius: BorderRadius.circular(2)))),
+                const SizedBox(width: 10),
+                Expanded(child: Text(rejet ? 'Rejetée par Chorus Pro' : 'Paiement via Chorus Pro', style: titre(17))),
+              ]),
+              const SizedBox(height: 6),
+              Text.rich(
+                TextSpan(style: texte(13, c: const Color(0xFF4A4F4A)).copyWith(height: 1.5), children: [
+                  TextSpan(text: depot.isEmpty ? 'Pas encore déposée\n' : 'Déposée le ${dateFr(depot)}\n'),
+                  const TextSpan(text: 'Code service '),
+                  TextSpan(text: '${c['service'] ?? ''}'.isEmpty ? '—' : '${c['service']}', style: texte(13, w: FontWeight.w700)),
+                  const TextSpan(text: ' · N° d’engagement '),
+                  TextSpan(text: '${c['engagement'] ?? ''}'.isEmpty ? '—' : '${c['engagement']}', style: texte(13, w: FontWeight.w700)),
+                ]),
+              ),
+              if (rejet) ...[
+                if (motif.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text.rich(TextSpan(style: texte(13.5).copyWith(height: 1.5), children: [TextSpan(text: 'Motif : ', style: texte(13.5, w: FontWeight.w700)), TextSpan(text: motif)])),
+                ],
+                const SizedBox(height: 8),
+                Text.rich(TextSpan(style: texte(13.5).copyWith(height: 1.5), children: [
+                  const TextSpan(text: 'L’atelier a été prévenu : il corrige la facture et la dépose à nouveau. Vous n’avez rien à faire. Si le code service a changé, indiquez-le dans '),
+                  TextSpan(text: 'Mon compte', style: texte(13.5, w: FontWeight.w700)),
+                  const TextSpan(text: '.'),
+                ])),
+              ] else ...[
+                const SizedBox(height: 12),
+                for (var i = 0; i < 5; i++) _etape(i, n, dates),
+                const SizedBox(height: 12),
+                if (n < 5)
+                  Text.rich(TextSpan(style: texte(13.5).copyWith(height: 1.5), children: [
+                    TextSpan(text: '${_textes[n.clamp(0, 4)]} '),
+                    TextSpan(text: 'Rien à payer dans l’appli.', style: texte(13.5, w: FontWeight.w700)),
+                  ]))
+                else
+                  Text('Payée via Chorus Pro${'${c['payeeLe'] ?? ''}'.isEmpty ? '' : ' le ${dateFr(c['payeeLe'])}'} (virement reçu par l’atelier).', style: texte(13.5).copyWith(height: 1.5)),
+              ],
+            ]),
+          ),
+          if (!rejet && depot.isNotEmpty && n < 5) ...[
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: ouvrirChorusPro,
+              child: Container(height: 48, alignment: Alignment.center, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(14)), child: Text('Ouvrir Chorus Pro ↗', style: titre(15).copyWith(fontWeight: FontWeight.w800))),
+            ),
+          ],
+          if (d.pdf.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            GestureDetector(
+              onTap: occupe
+                  ? null
+                  : () async {
+                      setState(() => occupe = true);
+                      await ouvrirPdf(context, d.pdf, d.ref);
+                      if (mounted) setState(() => occupe = false);
+                    },
+              child: Container(
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: kN, width: 2)),
+                child: occupe
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: kN))
+                    : Text('Voir la facture (PDF)', style: titre(15).copyWith(fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ],
+        ]),
+      ),
+    ]);
+  }
+}
 
 Widget cadreListe(List<Widget> l) => Container(
       clipBehavior: Clip.antiAlias,
@@ -538,7 +753,8 @@ class _MesFacturesState extends State<MesFactures> {
     for (final f in (v2.ok && v2.m['factures'] is List ? v2.m['factures'] as List : const [])) {
       if (f is! Map) continue;
       final av = f['type'] == 'avoir';
-      L.add(Doc('${f['ref'] ?? ''}', '${f['date'] ?? ''}', f['ttc'], av ? 'Avoir' : st(f), '/api/compte/v2/factures/${f['id']}/pdf', avoir: av));
+      L.add(Doc('${f['ref'] ?? ''}', '${f['date'] ?? ''}', f['ttc'], av ? 'Avoir' : st(f), '/api/compte/v2/factures/${f['id']}/pdf',
+          avoir: av, chorus: !av && f['chorus'] is Map && f['statut'] != 'annulee' ? f['chorus'] as Map : null, paye: f['paye'], reste: f['reste']));
     }
     for (final f in (auto.ok && auto.m['factures'] is List ? auto.m['factures'] as List : const [])) {
       if (f is Map) L.add(Doc('${f['ref'] ?? ''}', '${f['date'] ?? ''}', f['ttc'], st(f), '/api/compte/facture-auto/${Uri.encodeComponent('${f['cle']}')}/pdf'));
@@ -575,7 +791,7 @@ class _MesFacturesState extends State<MesFactures> {
             : RefreshIndicator(
                 onRefresh: _charger,
                 child: ListView(padding: const EdgeInsets.fromLTRB(18, 6, 18, 24), children: [
-                  if (filtres.length > 2) ...[
+                  if (filtres.length > 1) ...[
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       for (final f in filtres)
                         GestureDetector(
@@ -592,11 +808,15 @@ class _MesFacturesState extends State<MesFactures> {
                   ],
                   const TitreSection('À régler', s: 17),
                   const SizedBox(height: 10),
-                  if (aRegler.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('Aucune facture à régler pour le moment.', style: texte(14, c: kG))) else ...[cadreListe([for (final (i, d) in aRegler.indexed) ligneDoc(d, fond: i.isOdd)]), const SizedBox(height: 12)],
+                  if (aRegler.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('Aucune facture à régler pour le moment.', style: texte(14, c: kG))) else ...[cadreListe([for (final (i, d) in aRegler.indexed) ligneDoc(d, fond: i.isOdd, onTap: () => ouvrirDetailChorus(context, d), pdfSimple: true)]), const SizedBox(height: 12)],
                   const SizedBox(height: 8),
                   const TitreSection('Historique', s: 17),
                   const SizedBox(height: 10),
-                  if (histo.isEmpty) Text('Vos factures s’afficheront ici.', style: texte(14, c: kG)) else cadreListe([for (final (i, d) in histo.indexed) ligneDoc(d, fond: i.isOdd)]),
+                  if (histo.isEmpty) Text('Vos factures s’afficheront ici.', style: texte(14, c: kG)) else cadreListe([for (final (i, d) in histo.indexed) ligneDoc(d, fond: i.isOdd, onTap: () => ouvrirDetailChorus(context, d), pdfSimple: true)]),
+                  if (docs.any((d) => d.chorus != null)) ...[
+                    const SizedBox(height: 12),
+                    Text('Les factures déposées sur Chorus Pro se règlent par votre administration sur la plateforme : touchez une facture pour suivre où elle en est.', style: texte(12.5, c: kG).copyWith(height: 1.45)),
+                  ],
                 ]),
               ),
       ),
