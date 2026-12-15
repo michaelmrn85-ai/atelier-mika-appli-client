@@ -55,7 +55,13 @@ class PanierEcran extends StatelessWidget {
               ]),
             ),
             BarreTotal([('Total HT', euros(htDe(etat.sousTotal))), ('TVA 20 %', euros(tvaDe(etat.sousTotal)))], euros(etat.sousTotal),
-                BoutonVert('Passer commande', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Livraison())))),
+                compact: true,
+                SizedBox(
+                    height: 40,
+                    child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(backgroundColor: kV, foregroundColor: kN, elevation: 0, padding: const EdgeInsets.symmetric(horizontal: 22), shape: const StadiumBorder(), textStyle: titre(15)),
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Livraison())),
+                        child: const Text('Commander')))),
           ]);
         },
       );

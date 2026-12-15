@@ -190,7 +190,7 @@ class _CoquilleState extends State<Coquille> {
               ? null
               : i == 0
                   ? const Haut()
-                  : Haut(titreTxt: i == 2 ? 'Mon panier' : i == 4 ? 'Mon compte' : 'Imprimer', panier: i != 2);
+                  : Haut(titreTxt: i == 2 ? 'Mon panier' : i == 4 ? 'Mon compte' : 'Imprimer', panier: true);
           final coque = Scaffold(
             appBar: appBar,
             // Chat en fenêtre (maquette validée le 11/12/2026) : voile sur l'écran, fenêtre au-dessus du bouton rond

@@ -170,12 +170,32 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
         final sombre = fondT != null && !BandeSaison.estClair(fondT);
         final enc = fondT == null ? kN : (sombre ? Colors.white : kN);
         final loupe = GestureDetector(onTap: () => ouvrirRecherche(context), child: Padding(padding: const EdgeInsets.all(8), child: Icon(Icons.search, color: enc, size: 26)));
+        // Chariot avec pastille : nombre d'articles du panier (maquette validée le 15/12/2026)
         final panierBtn = GestureDetector(
             onTap: () {
               etat.aller(2);
               Navigator.of(context).popUntil((r) => r.isFirst);
             },
-            child: Padding(padding: const EdgeInsets.all(8), child: Icon(Icons.shopping_cart_outlined, color: enc, size: 24)));
+            child: ListenableBuilder(
+                listenable: etat,
+                builder: (_, __) {
+                  final n = etat.lignes.length;
+                  return Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Stack(clipBehavior: Clip.none, children: [
+                        Icon(Icons.shopping_cart_outlined, color: enc, size: 24),
+                        if (n > 0)
+                          Positioned(
+                              right: -8,
+                              top: -7,
+                              child: Container(
+                                  constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(99), border: Border.all(color: fondT ?? Colors.white, width: 1.5)),
+                                  child: Text('$n', style: titre(11, c: kV)))),
+                      ]));
+                }));
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: SystemUiOverlayStyle.dark.copyWith(
               statusBarColor: Colors.transparent,

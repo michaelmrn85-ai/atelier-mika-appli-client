@@ -20,12 +20,27 @@ class BarreTotal extends StatelessWidget {
   final List<(String, String)> lignes;
   final String total;
   final Widget bouton;
-  const BarreTotal(this.lignes, this.total, this.bouton, {super.key});
+  final bool compact;   // barre compacte du panier : total à gauche, petit bouton à droite (maquette B validée le 15/12/2026)
+  const BarreTotal(this.lignes, this.total, this.bouton, {super.key, this.compact = false});
   @override
   Widget build(BuildContext context) => Container(
         padding: EdgeInsets.fromLTRB(18, 14, 18, 18 + MediaQuery.of(context).padding.bottom),
         decoration: const BoxDecoration(color: kN, borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: compact
+            ? Row(children: [
+                Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                    Text('Total TTC', style: texte(15, c: Colors.white)),
+                    const SizedBox(width: 10),
+                    Text(total, style: titre(26, c: Colors.white)),
+                  ]),
+                  for (final l in lignes.skip(1)) Text('dont ${l.$1} : ${l.$2}', style: texte(12, c: const Color(0xFFB9C0B5))),
+                ])),
+                const SizedBox(width: 12),
+                bouton,
+              ])
+            : Column(mainAxisSize: MainAxisSize.min, children: [
           for (final l in lignes)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 7),
