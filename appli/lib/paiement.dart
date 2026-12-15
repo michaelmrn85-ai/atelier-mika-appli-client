@@ -5,6 +5,7 @@ import 'theme.dart';
 import 'etat.dart';
 import 'commun.dart';
 import 'confirmation.dart';
+import 'differe.dart' show BandeauSuspendu;
 
 /// Étape 2 : avant le paiement. La commande est créée sur le serveur (elle arrive dans la Gestion) puis le paiement en ligne sécurisé du site s'ouvre.
 class Paiement extends StatefulWidget {
@@ -165,6 +166,9 @@ class _PaiementState extends State<Paiement> {
                   ]),
                 ])),
             espace(10),
+            // Compte différé suspendu (facture en retard, maquette K) : la commande se paie maintenant
+            if (etat.profil?['differeSuspendu'] is Map)
+              BandeauSuspendu('Cette commande se paie maintenant. Le compte différé revient dès que la facture de ${'${(etat.profil!['differeSuspendu'] as Map)['moisLib'] ?? ''}'.split(' ').first} est payée par le trésorier.'),
             Bloc('Moyen de paiement', Column(children: [
               for (final (k, t, s) in _moyens)
                 GestureDetector(

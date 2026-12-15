@@ -426,24 +426,30 @@ class _TresorierEcranState extends State<TresorierEcran> {
         ),
       );
 
-  Widget _facture(Map f) => Container(
+  // En retard (maquette K validée le 15/12/2026) : bord et pastille rouges
+  Widget _facture(Map f) {
+    final r = f['retard'] == true, j = (f['jours'] is num) ? (f['jours'] as num).round() : 1;
+    return Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-        decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(16), border: Border.all(color: kV, width: 2)),
+        decoration: BoxDecoration(color: r ? Colors.white : kD, borderRadius: BorderRadius.circular(16), border: Border.all(color: r ? kRougeRetard : kV, width: 2)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4), decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(8)), child: Text('À PAYER', style: texte(11.5, c: kV, w: FontWeight.w800).copyWith(letterSpacing: 0.6))),
+          Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4), decoration: BoxDecoration(color: r ? kRougeRetard : kN, borderRadius: BorderRadius.circular(8)), child: Text(r ? 'EN RETARD' : 'À PAYER', style: texte(11.5, c: r ? Colors.white : kV, w: FontWeight.w800).copyWith(letterSpacing: 0.6))),
           const SizedBox(height: 8),
           Text('${f['ref'] ?? ''} · ${f['moisLib'] ?? ''}', style: texte(12.5, c: kG)),
           const SizedBox(height: 2),
           Text(_eur(f['reste']), style: titre(30).copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 2),
-          Text.rich(TextSpan(style: texte(12.5), children: [const TextSpan(text: 'À payer jusqu’au '), TextSpan(text: _limite(f['echeance']), style: texte(12.5, w: FontWeight.w700))])),
+          Text.rich(TextSpan(style: texte(12.5), children: r
+              ? [const TextSpan(text: 'À payer depuis le '), TextSpan(text: _limite(f['echeance']).replaceAll(' inclus', ''), style: texte(12.5, w: FontWeight.w700)), TextSpan(text: ' · $j jour${j > 1 ? 's' : ''} de retard')]
+              : [const TextSpan(text: 'À payer jusqu’au '), TextSpan(text: _limite(f['echeance']), style: texte(12.5, w: FontWeight.w700))])),
           const SizedBox(height: 14),
           _bouton('Payer ${_eur(f['reste'])}', () => _payer(f)),
           const SizedBox(height: 10),
           _bouton('Justificatif de commande', () => ouvrirPdf(context, '/api/compte/differe/tresorier/${Uri.encodeComponent('${f['id']}')}/justificatif', 'justificatif-${f['ref'] ?? ''}.pdf'), vert: false),
         ]),
       );
+  }
 
   Future<void> _carte(Map f) async {
     final r = await Api.post('/api/compte/differe/tresorier/${f['id']}/payer-cb', {});
@@ -557,6 +563,7 @@ class _TresorierEcranState extends State<TresorierEcran> {
                   : RefreshIndicator(
                       onRefresh: _charger,
                       child: ListView(padding: const EdgeInsets.fromLTRB(18, 16, 18, 40), children: [
+                        if (d!['suspendu'] is Map) BandeauSuspendu('La facture de ${'${(d!['suspendu'] as Map)['moisLib'] ?? ''}'.split(' ').first} n’est pas payée. En attendant, les commandes se paient à la commande. Le différé revient dès le paiement.'),
                         _titre('Factures différées'),
                         if (aPayer.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('Aucune facture à payer pour le moment.', style: texte(13.5, c: kG))) else for (final f in aPayer) _facture(f),
                         const SizedBox(height: 8),
@@ -1094,4 +1101,24 @@ class _PropositionState extends State<_Proposition> {
       ),
     );
   }
+}
+
+// ------------------------------------------------------------ Compte suspendu (maquette K validée le 15/12/2026)
+const kRougeRetard = Color(0xFFB3261E);
+
+class BandeauSuspendu extends StatelessWidget {
+  final String texteB;
+  const BandeauSuspendu(this.texteB, {super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(color: const Color(0xFFFFF1F0), borderRadius: BorderRadius.circular(14), border: Border.all(color: kRougeRetard, width: 1.5)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Compte différé suspendu', style: titre(15, c: kRougeRetard).copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 3),
+          Text(texteB, style: texte(13, c: const Color(0xFF5C1410)).copyWith(height: 1.5)),
+        ]),
+      );
 }
