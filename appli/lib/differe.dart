@@ -318,12 +318,13 @@ class _CharteEcranState extends State<CharteEcran> {
     final role = '${moi['role'] ?? ''}';
     void voir() {
       if (role == 'tresorier' || role == 'comptable') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TresorierEcran()));
+      if (role == 'gestionnaire') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GestionnaireEcran()));
     }
     final lignes = <Widget>[
       _ligne('Votre rôle', '${moi['roleLib'] ?? ''}', droite: 'Actif'),
       if (role == 'gestionnaire') ...[
-        _ligne('Liste des personnes', 'Demandes validées par l’atelier', fleche: true),
-        _ligne('Commandes à valider', 'Celles de vos collaborateurs', fleche: true, bas: false),
+        GestureDetector(behavior: HitTestBehavior.opaque, onTap: voir, child: _ligne('Liste des personnes', 'Demandes validées par l’atelier', fleche: true)),
+        GestureDetector(behavior: HitTestBehavior.opaque, onTap: voir, child: _ligne('Commandes à valider', 'Celles de vos collaborateurs', fleche: true, bas: false)),
       ] else if (role == 'tresorier') ...[
         GestureDetector(behavior: HitTestBehavior.opaque, onTap: voir, child: _ligne('Factures différées', 'La facture du mois, à payer jusqu’au 3 inclus', fleche: true)),
         GestureDetector(behavior: HitTestBehavior.opaque, onTap: voir, child: _ligne('Justificatifs de commande', 'Le détail de chaque commande', fleche: true, bas: false)),
@@ -557,6 +558,186 @@ class _TresorierEcranState extends State<TresorierEcran> {
                         if (aPayer.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('Aucune facture à payer pour le moment.', style: texte(13.5, c: kG))) else for (final f in aPayer) _facture(f),
                         const SizedBox(height: 8),
                         if (enCours != null) ...[_titre('${_maj('${enCours['moisLib'] ?? ''}')} · en cours'), _enCours(enCours)],
+                      ]),
+                    ),
+        ),
+      ]),
+    );
+  }
+}
+
+
+// ================================================================ Gestionnaire (maquette validée le 15/12/2026)
+// Les commandes des collaborateurs à valider ou refuser (avant la Production), puis l'équipe du compte.
+
+class GestionnaireEcran extends StatefulWidget {
+  const GestionnaireEcran({super.key});
+  @override
+  State<GestionnaireEcran> createState() => _GestionnaireEcranState();
+}
+
+class _GestionnaireEcranState extends State<GestionnaireEcran> {
+  Map? d;
+  String erreur = '';
+  bool charge = false;
+  final Set<String> enCours = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger({bool silencieux = false}) async {
+    final r = await Api.get('/api/compte/differe/gestionnaire', silencieux: silencieux);
+    if (!mounted) return;
+    setState(() {
+      charge = true;
+      d = r.ok ? r.m : null;
+      erreur = r.ok ? '' : (r.statut == 0 ? r.erreur : '${r.m['erreur'] ?? 'Indisponible pour le moment.'}');
+    });
+  }
+
+  Future<void> _decider(Map c, bool valider) async {
+    final id = '${c['id']}';
+    if (!valider) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (x) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          title: Text('Refuser la commande ${c['ref'] ?? ''} ?', style: titre(17)),
+          content: Text('Un message prévient ${c['qui'] ?? 'la personne'}. La commande ne sera pas réalisée.', style: texte(13.5, c: kG).copyWith(height: 1.45)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(x, false), child: Text('Annuler', style: texte(14, w: FontWeight.w700))),
+            TextButton(onPressed: () => Navigator.pop(x, true), child: Text('Refuser', style: texte(14, c: kRougeTxt, w: FontWeight.w700))),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    setState(() => enCours.add(id));
+    final r = await Api.post('/api/compte/differe/commandes/${Uri.encodeComponent(id)}/decision', {'decision': valider ? 'valider' : 'refuser'});
+    if (!mounted) return;
+    setState(() => enCours.remove(id));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(r.ok ? '${c['ref'] ?? 'Commande'} ${valider ? 'validée : l’atelier la prépare' : 'refusée'}' : (r.statut == 0 ? r.erreur : '${r.m['erreur'] ?? 'Un problème est survenu. Réessayez.'}'))));
+    await _charger(silencieux: true);
+  }
+
+  Widget _titre(String t, [int? n]) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(children: [
+          Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 5, height: 18, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
+          const SizedBox(width: 9),
+          Text(t, style: titre(17)),
+          if (n != null) ...[
+            const SizedBox(width: 10),
+            Container(
+              constraints: const BoxConstraints(minWidth: 26),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(99)),
+              child: Text('$n', style: titre(13)),
+            ),
+          ],
+        ]),
+      );
+
+  Widget _bouton(String t, VoidCallback? onTap, {bool vert = true}) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: vert ? kV : Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: kN, width: 1.5)),
+          child: Text(t, style: titre(14)),
+        ),
+      );
+
+  Widget _commande(Map c) {
+    final occupe = enCours.contains('${c['id']}');
+    final libelle = '${c['libelle'] ?? ''}'.trim();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kN, width: 2)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Text('${c['qui'] ?? ''}', style: texte(14.5, w: FontWeight.w700))),
+          Text(_eur(c['montant']), style: texte(14.5, w: FontWeight.w800)),
+        ]),
+        const SizedBox(height: 2),
+        Text('${c['ref'] ?? ''} · ${_jourHeure(c['le'])}', style: texte(12, c: kG)),
+        if (libelle.isNotEmpty) Text(libelle, style: texte(12, c: kG), maxLines: 2, overflow: TextOverflow.ellipsis),
+        const SizedBox(height: 12),
+        Opacity(
+          opacity: occupe ? 0.5 : 1,
+          child: Row(children: [
+            Expanded(child: _bouton('Valider', occupe ? null : () => _decider(c, true))),
+            const SizedBox(width: 12),
+            Expanded(child: _bouton('Refuser', occupe ? null : () => _decider(c, false), vert: false)),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _pastille(bool autorise, bool fem) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: autorise ? kV : const Color(0xFFFFF8E8),
+          borderRadius: BorderRadius.circular(99),
+          border: autorise ? null : Border.all(color: const Color(0xFFD9B25A), width: 1.2),
+        ),
+        child: Text(autorise ? (fem ? 'Autorisée' : 'Autorisé') : 'En attente', style: texte(12, c: autorise ? kN : const Color(0xFF7A5A12), w: FontWeight.w700)),
+      );
+
+  Widget _equipe(List<Map> eq) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
+        child: Column(children: [
+          if (eq.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: Text('Personne d’autre sur le compte pour le moment.', style: texte(13, c: kG))),
+          for (var i = 0; i < eq.length; i++)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              decoration: BoxDecoration(border: i == 0 ? null : const Border(top: BorderSide(color: kT, width: 1))),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${eq[i]['nom'] ?? ''}', style: texte(14, w: FontWeight.w700)),
+                    Text('${eq[i]['roleLib'] ?? ''}', style: texte(12, c: kG)),
+                  ]),
+                ),
+                _pastille(eq[i]['etat'] == 'autorise', eq[i]['fem'] == true),
+              ]),
+            ),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final aValider = (d?['aValider'] as List? ?? const []).whereType<Map>().toList();
+    final eq = (d?['equipe'] as List? ?? const []).whereType<Map>().toList();
+    final plafond = (d?['plafond'] is num) ? (d!['plafond'] as num).round() : 1000;
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: const Haut(retour: true, panier: false),
+      body: Column(children: [
+        Container(height: 1.5, color: kV),
+        Expanded(
+          child: !charge
+              ? const Center(child: CircularProgressIndicator(color: kN))
+              : d == null
+                  ? Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(erreur, style: texte(14.5, c: kG), textAlign: TextAlign.center)))
+                  : RefreshIndicator(
+                      onRefresh: () => _charger(silencieux: true),
+                      child: ListView(padding: const EdgeInsets.fromLTRB(18, 16, 18, 40), children: [
+                        _titre('À valider', aValider.length),
+                        if (aValider.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text('Aucune commande à valider pour le moment.', style: texte(13.5, c: kG))) else for (final c in aValider) _commande(c),
+                        Text('Au-delà de ${plafond.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ')} € TTC, l’atelier valide aussi la commande.', style: texte(12, c: kG).copyWith(height: 1.4)),
+                        const SizedBox(height: 22),
+                        _titre('Mon équipe'),
+                        _equipe(eq),
                       ]),
                     ),
         ),
