@@ -14,9 +14,9 @@ class Tarifs {
   static double bacheM2 = 0;
   static List<Map> supportsGestion = [];
   static bool _produitsLus = false;
-  static Future<void> chargerBache() async {
+  static Future<void> chargerBache({bool silencieux = false}) async {
     if (_produitsLus) return;
-    final r = await Api.get('/api/produits-v2');
+    final r = await Api.get('/api/produits-v2', silencieux: silencieux);
     if (r.ok && r.m['produits'] is List) {
       for (final p in r.m['produits'] as List) {
         if (p is Map && p['famille'] == 'bache' && p['actifAppli'] != false && p['ttc'] is num) bacheM2 = (p['ttc'] as num).toDouble();
@@ -28,9 +28,9 @@ class Tarifs {
     }
   }
 
-  static Future<void> charger() async {
+  static Future<void> charger({bool silencieux = false}) async {
     if (lu) return;
-    final r = await Api.get('/api/tarifs');
+    final r = await Api.get('/api/tarifs', silencieux: silencieux);
     if (r.ok && r.m['prix'] is Map) {
       _prix = Map<String, dynamic>.from(r.m['prix'] as Map);
       lu = true;

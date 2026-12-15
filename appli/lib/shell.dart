@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -56,7 +57,7 @@ class _CoquilleState extends State<Coquille> {
   /// Écran « M » tant que la Gestion n'a pas répondu et que toutes les images de l'accueil (et du pop-up) ne sont pas chargées
   bool _pret = false;
   Future<void> _demarrer() async {
-    await Familles.i.charger();
+    final evts = await Preparation.lancer();
     if (!mounted) return;
     if (Familles.i.hs) {
       // « Service indisponible » avec Réessayer : on reprend ici dès que la Gestion répond
@@ -70,23 +71,10 @@ class _CoquilleState extends State<Coquille> {
       Charge.i.imagesDuLancement = false;
       return;
     }
-    final evts = await Evenement.lireTous();
-    // les offres de l'accueil sont lues et leurs images chargées avant de découvrir l'accueil
-    if (!Vitrine.i.bansLues) await Vitrine.i.bannieres().timeout(const Duration(seconds: 10), onTimeout: () {});
-    final urls = <String>[
-      for (final b in Vitrine.i.visuels) '${Api.base}/accueil-photo/${b.cle}?v=${Vitrine.i.vBan}',
-      for (final k in const ['impression', 'supports', 'creation', 'saison'])
-        if (Familles.i.photoFamille(k).isNotEmpty) '${Api.base}/accueil-photo/${Familles.i.photoFamille(k)}?v=${Api.vPhoto}',
-      for (final x in evts) x.photo,
-    ];
-    if (mounted) {
-      await Future.wait([for (final u in urls) precacheImage(NetworkImage(u), context).catchError((_) {})]).timeout(const Duration(seconds: 15), onTimeout: () => []);
-    }
     // les photos de l'accueil (déjà en train d'arriver sous l'écran « M ») finissent de se charger avant qu'on découvre l'accueil
-    for (var k = 0; k < 30 && Charge.i.occupe && mounted; k++) {
+    for (var k = 0; k < 20 && Charge.i.occupe && mounted; k++) {
       await Future.delayed(const Duration(milliseconds: 100));
     }
-    await Future.delayed(const Duration(milliseconds: 250));
     if (!mounted) return;
     Charge.i.bloque = false;
     Charge.i.imagesDuLancement = false;
@@ -329,4 +317,47 @@ class _ServiceIndisponibleState extends State<ServiceIndisponible> {
           ),
         ),
       );
+}
+
+
+/// Préparation de l'accueil (Gestion, offres, événements et leurs photos), lancée dès l'animation de démarrage :
+/// quand l'animation se termine, l'accueil est déjà prêt (avant, tout se chargeait après l'animation).
+class Preparation {
+  static Future<List<Evenement>>? _f;
+  static Future<List<Evenement>> lancer() => _f ??= _faire().then((e) {
+        if (Familles.i.hs) _f = null; // Gestion injoignable : on recommencera
+        return e;
+      });
+
+  static Future<List<Evenement>> _faire() async {
+    final lus = await Future.wait<Object?>([
+      Familles.i.charger(silencieux: true),
+      Evenement.lireTous(),
+      if (!Vitrine.i.bansLues) Vitrine.i.bannieres().timeout(const Duration(seconds: 10), onTimeout: () {}),
+    ]);
+    final evts = lus[1] as List<Evenement>;
+    if (Familles.i.hs) return evts;
+    final urls = <String>{
+      for (final b in Vitrine.i.visuels) '${Api.base}/accueil-photo/${b.cle}?v=${Vitrine.i.vBan}',
+      for (final k in const ['impression', 'supports', 'creation', 'saison'])
+        if (Familles.i.photoFamille(k).isNotEmpty) '${Api.base}/accueil-photo/${Familles.i.photoFamille(k)}?v=${Api.vPhoto}',
+      for (final x in evts) x.photo,
+    };
+    await Future.wait([for (final u in urls) _photo(u)]).timeout(const Duration(seconds: 8), onTimeout: () => []);
+    return evts;
+  }
+
+  /// Télécharge une photo et la garde en mémoire (même rôle que precacheImage, sans dépendre d'un écran)
+  static Future<void> _photo(String u) {
+    final c = Completer<void>();
+    final flux = NetworkImage(u).resolve(ImageConfiguration.empty);
+    late final ImageStreamListener l;
+    void fin() {
+      if (!c.isCompleted) c.complete();
+      flux.removeListener(l);
+    }
+    l = ImageStreamListener((_, __) => fin(), onError: (_, __) => fin());
+    flux.addListener(l);
+    return c.future;
+  }
 }

@@ -62,6 +62,7 @@ class _DemarrageState extends State<Demarrage> {
     etat.charger();
     Horaires.i.charger();
     Vitrine.i.charger();
+    Preparation.lancer(); // l'accueil se prépare pendant l'animation
     Notif.autoriser();
     Push.demarrer();
     await Future.delayed(const Duration(milliseconds: 4600));

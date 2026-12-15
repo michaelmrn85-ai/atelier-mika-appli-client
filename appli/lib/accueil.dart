@@ -330,10 +330,10 @@ class AnnonceAppli extends ChangeNotifier {
   Future<void> charger() async {
     if (_lu != null && DateTime.now().difference(_lu!) < const Duration(seconds: 20)) return;
     _lu = DateTime.now();
-    final r = await Api.get('/api/appli/annonce');
+    final lus = await Future.wait([Api.get('/api/appli/annonce', silencieux: true), Api.get('/api/site/theme', silencieux: true)]);
+    final r = lus[0], rt = lus[1];
     final a = r.ok && r.m['annonce'] is Map ? r.m['annonce'] as Map : null;
     final t = '${a?['texte'] ?? ''}'.trim(), c = '${a?['coul'] ?? 'vert'}', l = '${a?['lien'] ?? ''}';
-    final rt = await Api.get('/api/site/theme');
     final th = rt.ok && rt.m['theme'] is Map ? rt.m['theme'] as Map : null;
     final tc = '${th?['cle'] ?? ''}', tt = '${th?['court'] ?? ''}'.trim(), tl = '${th?['lien'] ?? ''}', tco = '${th?['couleur'] ?? ''}';
     if (t == texte && c == coul && l == lien && tc == themeCle && tt == themeCourt && tl == themeLien && tco == themeCoul) return;

@@ -306,6 +306,7 @@ class _ImgSrvState extends State<ImgSrv> {
   ImageStream? _flux;
   ImageStreamListener? _l;
   bool _fini = false;
+  bool _compte = false; // cette photo compte-t-elle pour l'écran « M » ?
 
   @override
   void initState() {
@@ -324,7 +325,7 @@ class _ImgSrvState extends State<ImgSrv> {
 
   void _suivre() {
     _fini = false;
-    final compte = Charge.i.imagesDuLancement;
+    final compte = _compte = Charge.i.imagesDuLancement;
     if (compte) Charge.i.debut();
     void fin() {
       if (_fini) return;
@@ -342,7 +343,7 @@ class _ImgSrvState extends State<ImgSrv> {
     if (_l != null) _flux?.removeListener(_l!);
     if (!_fini) {
       _fini = true;
-      Charge.i.fin();
+      if (_compte) Charge.i.fin(); // seulement si elle avait été comptée (sinon on fermait le chargement d'une autre lecture)
     }
   }
 

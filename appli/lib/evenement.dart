@@ -15,7 +15,7 @@ class Evenement {
   /// Tous les événements actifs du moment, dans l'ordre donné par la Gestion (par date d'événement)
   static Future<List<Evenement>> lireTous() async {
     try {
-      final r = await Api.get('/api/appli/evenement');
+      final r = await Api.get('/api/appli/evenement', silencieux: true);
       if (!r.ok) return [];
       final liste = r.m['evenements'] is List ? r.m['evenements'] as List : (r.m['evenement'] is Map ? [r.m['evenement']] : const []);
       final out = <Evenement>[];

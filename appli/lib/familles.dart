@@ -115,13 +115,23 @@ class Familles extends ChangeNotifier {
   }
 
   Future<void>? _enCours;
-  Future<void> charger({bool force = false}) {
+  bool _dejaLu = false;
+  /// `silencieux` : sans l'écran « M » (lancement : l'accueil a déjà le sien ; rechargements une fois l'appli lancée)
+  Future<void> charger({bool force = false, bool silencieux = false}) {
     if (_lu && !force) return Future.value();
-    return _enCours ??= _lire().whenComplete(() => _enCours = null);
+    return _enCours ??= _lire(silencieux || _dejaLu).whenComplete(() => _enCours = null);
   }
 
-  Future<void> _lire() async {
-    final r = await Api.get('/api/vitrine');
+  Future<void> _lire(bool sil) async {
+    // tout part en même temps (avant : 5 lectures l'une après l'autre)
+    final lus = await Future.wait<Object?>([
+      Api.get('/api/vitrine', silencieux: sil),
+      Api.get('/api/produits-v2/visuels', silencieux: sil),
+      Api.get('/api/produits-v2', silencieux: sil),
+      Tarifs.chargerBache(silencieux: sil),
+      Tarifs.charger(silencieux: sil),
+    ]);
+    final r = lus[0] as Rep, v = lus[1] as Rep, p = lus[2] as Rep;
     if (r.ok && r.m['appli'] is Map && (r.m['appli'] as Map)['ecrans'] is Map) {
       final e = (r.m['appli'] as Map)['ecrans'] as Map;
       final n = Map.of(ecransOrigine);
@@ -134,20 +144,17 @@ class Familles extends ChangeNotifier {
       }
       ecrans = n;
     }
-    final v = await Api.get('/api/produits-v2/visuels');
     if (v.ok) {
       familleVis = v.m['familles'] is Map ? v.m['familles'] as Map : {};
       groupeVis = v.m['groupes'] is Map ? v.m['groupes'] as Map : {};
     }
-    await Tarifs.chargerBache();
-    await Tarifs.charger();
-    final p = await Api.get('/api/produits-v2');
     final ok = p.ok && p.m['produits'] is List;
     if (ok) {
       produits = [for (final x in p.m['produits'] as List) if (x is Map && x['actifAppli'] != false) x];
     }
     hs = !ok || !Tarifs.lu;
     _lu = !hs;
+    if (_lu) _dejaLu = true;
     notifyListeners();
   }
 
