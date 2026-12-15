@@ -114,8 +114,13 @@ class Familles extends ChangeNotifier {
     return v;
   }
 
-  Future<void> charger({bool force = false}) async {
-    if (_lu && !force) return;
+  Future<void>? _enCours;
+  Future<void> charger({bool force = false}) {
+    if (_lu && !force) return Future.value();
+    return _enCours ??= _lire().whenComplete(() => _enCours = null);
+  }
+
+  Future<void> _lire() async {
     final r = await Api.get('/api/vitrine');
     if (r.ok && r.m['appli'] is Map && (r.m['appli'] as Map)['ecrans'] is Map) {
       final e = (r.m['appli'] as Map)['ecrans'] as Map;
@@ -202,6 +207,21 @@ IconData iconeDe(String nom, String icone) {
 }
 
 /// Visuel d'une tuile : photo envoyée dans la Gestion, image de l'appli, photo du produit, sinon pictogramme sur fond vert pâle
+/// Prix d'un produit de la Gestion : l'ancien prix est barré quand une promo est en cours, le prix promo est affiché à côté
+Widget prixProduit(Map p, TextStyle st) {
+  final t = (p['ttc'] as num).toDouble();
+  final pr = p['promo'] is Map && (p['promo'] as Map)['ttc'] is num ? ((p['promo'] as Map)['ttc'] as num).toDouble() : t;
+  if (pr >= t) return Text(eurosDe(t), style: st, maxLines: 1, overflow: TextOverflow.ellipsis);
+  return Text.rich(
+      TextSpan(children: [
+        TextSpan(text: eurosDe(pr), style: st.copyWith(fontWeight: FontWeight.w800)),
+        const TextSpan(text: '  '),
+        TextSpan(text: eurosDe(t), style: st.copyWith(decoration: TextDecoration.lineThrough, color: kG)),
+      ]),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis);
+}
+
 Widget visuelTuile(Tuile t, double l, double h, {double r = 14, Color fond = kD}) {
   final p = t.ref.isNotEmpty ? Familles.i.produit(t.ref) : null;
   Widget picto() => Container(width: l, height: h, color: fond, child: Icon(iconeDe(t.nom, t.icone), size: h * 0.4, color: fond == kN ? kV : kN));
@@ -342,7 +362,8 @@ class LigneProduit extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(nom, style: titre(16)),
-              if (sub.isNotEmpty) ...[const SizedBox(height: 3), Text(sub, style: texte(13.5, c: kG), maxLines: 2, overflow: TextOverflow.ellipsis)],
+              if (t.sub.isEmpty && p != null && p['ttc'] is num) ...[const SizedBox(height: 3), prixProduit(p, texte(13.5, c: kG))]
+              else if (sub.isNotEmpty) ...[const SizedBox(height: 3), Text(sub, style: texte(13.5, c: kG), maxLines: 2, overflow: TextOverflow.ellipsis)],
               if (aventVautTuile(t.lien, nom)) const BadgeAvent(),
             ]),
           ),
@@ -506,7 +527,7 @@ class _FicheProduitState extends State<FicheProduit> {
       return;
     }
     final q = {'ref': '${p['ref']}', 'taille': tailleSel!, 'quantite': '$qte', if (auto) 'impression': impression, if (avecEnv && envOpt != null) 'enveloppe': 'avec', if (perso) 'largeur': '${_cm(lc) * 10}', if (perso) 'hauteur': '${_cm(hc) * 10}'};
-    final r = await Api.get('/api/produits-v2/creation-prix?${Uri(queryParameters: q).query}');
+    final r = await Api.get('/api/produits-v2/creation-prix?${Uri(queryParameters: q).query}', silencieux: true);
     if (!mounted) return;
     setState(() {
       if (r.ok) {
@@ -590,7 +611,7 @@ class _FicheProduitState extends State<FicheProduit> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${p['nom']}', style: titre(19)),
               const SizedBox(height: 8),
-              Text.rich(TextSpan(children: [TextSpan(text: eurosDe(unite / 100), style: titre(24)), TextSpan(text: aTailles ? ' TTC la pièce · à partir de' : c != null ? ' TTC le lot' : ' TTC', style: texte(12, c: kG))])),
+              Text.rich(TextSpan(children: [TextSpan(text: eurosDe(unite / 100), style: titre(24)), if (unite < ((p['ttc'] as num).toDouble() * 100).round()) TextSpan(text: '  ${eurosDe(p['ttc'])}', style: texte(15, c: kG).copyWith(decoration: TextDecoration.lineThrough)), TextSpan(text: aTailles ? ' TTC la pièce · à partir de' : c != null ? ' TTC le lot' : ' TTC', style: texte(12, c: kG))])),
               if (eco > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('dont éco-participation ${eurosDe(eco)}', style: texte(12, c: kG))),
               if (p['delai'] is num)
                 Padding(

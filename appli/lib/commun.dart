@@ -324,11 +324,12 @@ class _ImgSrvState extends State<ImgSrv> {
 
   void _suivre() {
     _fini = false;
-    Charge.i.debut();
+    final compte = Charge.i.imagesDuLancement;
+    if (compte) Charge.i.debut();
     void fin() {
       if (_fini) return;
       _fini = true;
-      Charge.i.fin();
+      if (compte) Charge.i.fin();
     }
 
     final flux = NetworkImage(widget.url).resolve(ImageConfiguration.empty);

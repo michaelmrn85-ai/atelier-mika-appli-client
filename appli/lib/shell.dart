@@ -67,6 +67,7 @@ class _CoquilleState extends State<Coquille> {
       }
       Familles.i.addListener(reprise);
       Charge.i.bloque = false;
+      Charge.i.imagesDuLancement = false;
       return;
     }
     final evts = await Evenement.lireTous();
@@ -88,6 +89,7 @@ class _CoquilleState extends State<Coquille> {
     await Future.delayed(const Duration(milliseconds: 250));
     if (!mounted) return;
     Charge.i.bloque = false;
+    Charge.i.imagesDuLancement = false;
     setState(() => _pret = true);
     await Future.delayed(const Duration(milliseconds: 500));
     if (!mounted) return;

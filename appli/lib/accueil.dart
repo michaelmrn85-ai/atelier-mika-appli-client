@@ -124,7 +124,7 @@ class Accueil extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(nom, style: titre(14), maxLines: 2, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 2),
-              Text(bas, style: texte(12.5, c: kG), maxLines: 1, overflow: TextOverflow.ellipsis),
+              if (p != null && p['ttc'] is num) prixProduit(p, texte(12.5, c: kG)) else Text(bas, style: texte(12.5, c: kG), maxLines: 1, overflow: TextOverflow.ellipsis),
             ]),
           ),
         ]),

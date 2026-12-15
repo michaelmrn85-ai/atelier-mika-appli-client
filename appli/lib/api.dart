@@ -137,6 +137,8 @@ class Charge extends ChangeNotifier {
   bool visible = false;
   /// Tant que le lancement n'est pas terminé (animation, puis écran « M » de l'accueil), l'écran « M » général ne se montre pas : un seul écran de chargement à la fois
   bool bloque = false;
+  /// Les photos comptent pour l'écran « M » seulement au lancement (tout est chargé une fois au début) ; ensuite, une photo qui arrive en défilant ne recouvre plus l'appli
+  bool imagesDuLancement = true;
   bool get occupe => _n > 0;
   Timer? _t, _garde;
   DateTime? _depuis;
