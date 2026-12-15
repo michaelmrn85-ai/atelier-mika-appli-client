@@ -1,3 +1,4 @@
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -319,6 +320,7 @@ class _CharteEcranState extends State<CharteEcran> {
     void voir() {
       if (role == 'tresorier' || role == 'comptable') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TresorierEcran()));
       if (role == 'gestionnaire') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GestionnaireEcran()));
+      if (role == 'collaborateur') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollaborateurEcran()));
     }
     final lignes = <Widget>[
       _ligne('Votre rôle', '${moi['roleLib'] ?? ''}', droite: 'Actif'),
@@ -329,7 +331,7 @@ class _CharteEcranState extends State<CharteEcran> {
         GestureDetector(behavior: HitTestBehavior.opaque, onTap: voir, child: _ligne('Factures différées', 'La facture du mois, à payer jusqu’au 3 inclus', fleche: true)),
         GestureDetector(behavior: HitTestBehavior.opaque, onTap: voir, child: _ligne('Justificatifs de commande', 'Le détail de chaque commande', fleche: true, bas: false)),
       ] else
-        _ligne('Mes commandes', 'Validées par votre gestionnaire', fleche: true, bas: false),
+        GestureDetector(behavior: HitTestBehavior.opaque, onTap: voir, child: _ligne('Mes commandes', 'Validées par votre gestionnaire', fleche: true, bas: false)),
     ];
     return ListView(padding: const EdgeInsets.fromLTRB(18, 64, 18, 40), children: [
       Center(child: _rond(Text('M', style: titre(26).copyWith(fontWeight: FontWeight.w800)))),
@@ -738,6 +740,168 @@ class _GestionnaireEcranState extends State<GestionnaireEcran> {
                         const SizedBox(height: 22),
                         _titre('Mon équipe'),
                         _equipe(eq),
+                      ]),
+                    ),
+        ),
+      ]),
+    );
+  }
+}
+
+
+// ================================================================ Collaborateur (maquette validée le 15/12/2026)
+// La commande prête avec son QR code (obligatoire au retrait : il signe la remise au nom du collaborateur), puis mes commandes.
+
+class CollaborateurEcran extends StatefulWidget {
+  const CollaborateurEcran({super.key});
+  @override
+  State<CollaborateurEcran> createState() => _CollaborateurEcranState();
+}
+
+class _CollaborateurEcranState extends State<CollaborateurEcran> {
+  Map? d;
+  String erreur = '';
+  bool charge = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger({bool silencieux = false}) async {
+    final r = await Api.get('/api/compte/differe/mes-commandes', silencieux: silencieux);
+    if (!mounted) return;
+    setState(() {
+      charge = true;
+      d = r.ok ? r.m : null;
+      erreur = r.ok ? '' : (r.statut == 0 ? r.erreur : '${r.m['erreur'] ?? 'Indisponible pour le moment.'}');
+    });
+  }
+
+  Widget _titre(String t) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(children: [
+          Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 5, height: 18, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
+          const SizedBox(width: 9),
+          Expanded(child: Text(t, style: titre(17))),
+        ]),
+      );
+
+  Widget _prete(Map c) {
+    final lib = '${c['libelle'] ?? ''}'.trim();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kN, width: 2)),
+      child: Column(children: [
+        Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(8)), child: Text('QR CODE OBLIGATOIRE', style: texte(11.5, c: kV, w: FontWeight.w800).copyWith(letterSpacing: 0.4))),
+        const SizedBox(height: 8),
+        Text('${c['ref'] ?? ''}${lib.isEmpty ? '' : ' · $lib'}', style: titre(15.5), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
+        const SizedBox(height: 2),
+        Text('À présenter au retrait ou à la livraison', style: texte(12.5, c: kG), textAlign: TextAlign.center),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: kN, width: 1.5)),
+          child: QrImageView(data: '${c['qr'] ?? ''}', size: 172, padding: EdgeInsets.zero, eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: kN), dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: kN)),
+        ),
+        const SizedBox(height: 12),
+        Text.rich(
+          TextSpan(style: texte(12.5).copyWith(height: 1.5), children: [
+            const TextSpan(text: 'Il signe la commande au nom de '),
+            TextSpan(text: '${d?['moi'] ?? ''}', style: texte(12.5, w: FontWeight.w700)),
+            const TextSpan(text: '.\nSans lui, elle ne peut pas être remise.'),
+          ]),
+          textAlign: TextAlign.center,
+        ),
+      ]),
+    );
+  }
+
+  Widget _pastille(Map c) {
+    final e = '${c['etat'] ?? ''}';
+    String t;
+    Color fond = Colors.white, bord = kT, ecrit = kG;
+    switch (e) {
+      case 'a_valider':
+        t = 'À valider';
+        fond = const Color(0xFFFFF8E8);
+        bord = const Color(0xFFD9B25A);
+        ecrit = const Color(0xFF7A5A12);
+        break;
+      case 'refusee':
+        t = 'Refusée';
+        fond = const Color(0xFFFDECEC);
+        bord = kRougeTxt;
+        ecrit = kRougeTxt;
+        break;
+      case 'prete':
+        t = 'Prête';
+        fond = kN;
+        bord = kN;
+        ecrit = kV;
+        break;
+      case 'retiree':
+        final j = DateTime.tryParse('${c['retireLe'] ?? ''}')?.toLocal();
+        t = j == null ? 'Retirée' : 'Retirée ${j.day.toString().padLeft(2, '0')}/${j.month.toString().padLeft(2, '0')}';
+        fond = kV;
+        bord = kV;
+        ecrit = kN;
+        break;
+      default:
+        t = 'En préparation';
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+      decoration: BoxDecoration(color: fond, borderRadius: BorderRadius.circular(99), border: Border.all(color: bord, width: 1.2)),
+      child: Text(t, style: texte(12, c: ecrit, w: FontWeight.w700)),
+    );
+  }
+
+  Widget _liste(List<Map> cs) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
+        child: Column(children: [
+          if (cs.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 14), child: Text('Aucune commande sur le compte différé pour le moment.', style: texte(13, c: kG))),
+          for (var i = 0; i < cs.length; i++)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              decoration: BoxDecoration(border: i == 0 ? null : const Border(top: BorderSide(color: kT, width: 1))),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${cs[i]['ref'] ?? ''}', style: texte(14, w: FontWeight.w700)),
+                    Text([_jourHeure(cs[i]['le']).split(' · ').first, '${cs[i]['libelle'] ?? ''}'.trim()].where((x) => x.isNotEmpty).join(' · '), style: texte(12, c: kG), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ]),
+                ),
+                const SizedBox(width: 8),
+                _pastille(cs[i]),
+              ]),
+            ),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final pretes = (d?['pretes'] as List? ?? const []).whereType<Map>().toList();
+    final cs = (d?['commandes'] as List? ?? const []).whereType<Map>().where((c) => c['etat'] != 'prete').toList();
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: const Haut(retour: true, panier: false),
+      body: Column(children: [
+        Container(height: 1.5, color: kV),
+        Expanded(
+          child: !charge
+              ? const Center(child: CircularProgressIndicator(color: kN))
+              : d == null
+                  ? Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(erreur, style: texte(14.5, c: kG), textAlign: TextAlign.center)))
+                  : RefreshIndicator(
+                      onRefresh: () => _charger(silencieux: true),
+                      child: ListView(padding: const EdgeInsets.fromLTRB(18, 16, 18, 40), children: [
+                        if (pretes.isNotEmpty) ...[_titre(pretes.length > 1 ? 'Mes commandes sont prêtes' : 'Ma commande est prête'), for (final c in pretes) _prete(c), const SizedBox(height: 8)],
+                        _titre('Mes commandes'),
+                        _liste(cs),
                       ]),
                     ),
         ),
