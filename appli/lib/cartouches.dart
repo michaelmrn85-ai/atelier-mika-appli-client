@@ -1,0 +1,457 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'api.dart';
+import 'commun.dart';
+import 'theme.dart';
+import 'etat.dart';
+import 'documents.dart' show eurosDe;
+
+/// Famille « Cartouches et toners » (maquette O validée le 15/12/2026, écrans 4 et 5).
+/// Tout vient du serveur (tarif importé dans la Gestion) : /api/cartouches/v2/liste et /api/cartouches/v2/fiche/<id>.
+/// Le prix est relu par le serveur à l'ajout au panier (remise pro comprise) ; le panier est le même que pour les impressions.
+
+const _tri = SweepGradient(colors: [Color(0xFF00A6E0), Color(0xFF00A6E0), Color(0xFFE0007A), Color(0xFFE0007A), Color(0xFFFFD400), Color(0xFFFFD400)], stops: [0, .33, .33, .66, .66, 1]);
+const _coul = <String, Color>{
+  'n': kN, 'p': Color(0xFF3A3F3A), 'a': Color(0xFF2B2B2B), 'c': Color(0xFF00A6E0), 'm': Color(0xFFE0007A), 'j': Color(0xFFFFD400), 'q': Color(0xFF7FD3F2), 's': Color(0xFFF08CC4),
+  'g': Color(0xFF8A8F8A), 'l': Color(0xFFC4C8C4), 'd': Color(0xFF5A5E5A), 'r': Color(0xFFD62020), 'v': Color(0xFF1E9E3A), 'b': Color(0xFF2A55C9),
+};
+BoxDecoration _fond(String code, double r) => code == 't' ? BoxDecoration(gradient: _tri, borderRadius: BorderRadius.circular(r)) : BoxDecoration(color: _coul[code] ?? const Color(0xFF6B6F6B), borderRadius: BorderRadius.circular(r));
+
+/// Icône propre à chaque produit (maquette P, mêmes dessins que le site : cartouches-icones.js) :
+/// cartouche jet d'encre, flacon, toner (cartouche laser allongée), tambour, bac de récupération
+const _hex = {'n': '#0d0f0d', 'p': '#3a3f3a', 'a': '#2b2b2b', 'c': '#00a6e0', 'm': '#e0007a', 'j': '#ffd400', 't': 'url(#mkTri)', 'q': '#7fd3f2', 's': '#f08cc4', 'g': '#8a8f8a', 'l': '#c4c8c4', 'd': '#5a5e5a', 'r': '#d62020', 'v': '#1e9e3a', 'b': '#2a55c9'};
+const _triSvg = '<linearGradient id="mkTri" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00a6e0"/><stop offset=".33" stop-color="#00a6e0"/><stop offset=".33" stop-color="#e0007a"/><stop offset=".66" stop-color="#e0007a"/><stop offset=".66" stop-color="#ffd400"/><stop offset="1" stop-color="#ffd400"/></linearGradient>';
+const _s = 'stroke="#0d0f0d" stroke-width="3" stroke-linejoin="round"';
+String _c(String k) => _hex[k] ?? '#0d0f0d';
+final _pieces = <String, (double, double, String Function(String))>{
+  'encre': (40, 62, (c) => '<rect x="11" y="1.5" width="18" height="7" rx="2" fill="#0d0f0d"/><rect x="2.5" y="7.5" width="35" height="47" rx="6" fill="#fff" $_s/><rect x="8" y="14" width="24" height="5" rx="2" fill="#dfe4db"/><rect x="8" y="25" width="24" height="24" rx="3.5" fill="${_c(c)}"/><rect x="14" y="54" width="12" height="6" rx="1.5" fill="#0d0f0d"/>'),
+  'flacon': (38, 66, (c) => '<rect x="12" y="1.5" width="14" height="11" rx="2.5" fill="#0d0f0d"/><rect x="14.5" y="12" width="9" height="6" fill="#fff" $_s/><path d="M8 18h22a6 6 0 0 1 6 6v34a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V24a6 6 0 0 1 6-6z" fill="#fff" $_s/><rect x="7" y="34" width="24" height="25" rx="4" fill="${_c(c)}"/><rect x="7" y="24" width="24" height="5" rx="2" fill="#dfe4db"/>'),
+  'toner': (100, 42, (c) => '<path d="M14 9V5a3 3 0 0 1 3-3h20a3 3 0 0 1 3 3v4" fill="none" $_s/><rect x="2.5" y="9" width="86" height="28" rx="6" fill="#fff" $_s/><rect x="8" y="27" width="75" height="6" rx="3" fill="${_c(c)}"/><rect x="8" y="15" width="40" height="5" rx="2" fill="#dfe4db"/><rect x="88" y="13" width="9" height="20" rx="2.5" fill="#0d0f0d"/>'),
+  'tambour': (100, 42, (c) => '<rect x="2.5" y="5" width="95" height="32" rx="7" fill="#fff" $_s/><rect x="10" y="13" width="80" height="16" rx="8" fill="#2f7a0c" stroke="#0d0f0d" stroke-width="2.5"/><rect x="14" y="17" width="72" height="3" rx="1.5" fill="#79ff22" opacity=".7"/>'),
+  'bac': (80, 46, (c) => '<path d="M4 10h72l-6 32H10z" fill="#fff" $_s/><rect x="14" y="26" width="52" height="10" rx="3" fill="#3a3f3a"/><rect x="2.5" y="4" width="75" height="8" rx="3" fill="#0d0f0d"/>'),
+};
+
+/// Icône d'un produit : plusieurs couleurs côte à côte (cartouches, flacons) ou en grille 2 × 2 (toners)
+Widget iconeCartouche(String sorte, List codes, {double h = 90}) {
+  final f = sorte == 'tete' ? 'encre' : sorte == 'bacLaser' ? 'bac' : _pieces.containsKey(sorte) ? sorte : 'encre';
+  final p = _pieces[f]!;
+  var L = [for (final x in codes) '$x'].where((x) => x.isNotEmpty).take(4).toList();
+  if (L.isEmpty || f == 'tambour' || f == 'bac') L = [f == 'tambour' || f == 'bac' ? '' : 'n'];
+  final grille = f == 'toner' && L.length > 1, n = L.length, col = grille ? 2 : n, lig = (n / col).ceil();
+  const g = 10.0;
+  final w = col * p.$1 + (col - 1) * g, hh = lig * p.$2 + (lig - 1) * g;
+  final corps = StringBuffer();
+  for (var i = 0; i < n; i++) {
+    corps.write('<g transform="translate(${(i % col) * (p.$1 + g)} ${(i ~/ col) * (p.$2 + g)})">${p.$3(L[i])}</g>');
+  }
+  final haut = f == 'encre' || f == 'flacon' ? h : h * (grille ? .95 : .5);
+  return SvgPicture.string('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${w + 4} ${hh + 4}"><defs>$_triSvg</defs>$corps</svg>', height: haut);
+}
+
+Widget dessinCartouches(List pastilles, String sorte, {double l = 30, double h = 62}) => iconeCartouche(sorte, pastilles, h: h);
+
+/// Les 4 types de produits (maquette P) : [clé, libellé, icône]
+const typesCartouches = [('encre', 'Cartouches jet d’encre'), ('flacon', 'Flacons d’encre'), ('toner', 'Toners laser'), ('tambour', 'Tambours et bacs')];
+
+Widget _pastilleCoul(String code, {double t = 14, Color bord = kN}) => Container(width: t, height: t, decoration: (code == 't' ? const BoxDecoration(gradient: _tri, shape: BoxShape.circle) : BoxDecoration(color: _coul[code] ?? const Color(0xFFCCCCCC), shape: BoxShape.circle)).copyWith(border: Border.all(color: bord, width: 1.5)));
+
+// ---------------------------------------------------------------- page famille (écran 4)
+
+class PageCartouches extends StatefulWidget {
+  const PageCartouches({super.key});
+  @override
+  State<PageCartouches> createState() => _PageCartouchesState();
+}
+
+class _PageCartouchesState extends State<PageCartouches> {
+  final q = TextEditingController();
+  String marque = '', imprimante = '', type = '';
+  bool charge = false;
+  String? erreur;
+  Map? res;
+  static const marques = ['HP', 'Canon', 'Epson', 'Brother', 'Samsung', 'Lexmark', 'Kyocera', 'Xerox'];
+
+  @override
+  void dispose() {
+    q.dispose();
+    super.dispose();
+  }
+
+  Future<void> _chercher() async {
+    final t = q.text.trim();
+    if (t.length < 2 && marque.isEmpty && imprimante.isEmpty && type.isEmpty) {
+      setState(() => res = null);
+      return;
+    }
+    setState(() { charge = true; erreur = null; });
+    final p = {if (imprimante.isNotEmpty) 'imprimante': imprimante else if (t.length >= 2) 'q': t, if (marque.isNotEmpty) 'marque': marque, if (type.isNotEmpty) 'type': type};
+    final r = await Api.get('/api/cartouches/v2/liste?${Uri(queryParameters: p).query}', silencieux: true);
+    if (!mounted) return;
+    setState(() {
+      charge = false;
+      if (r.ok) { res = r.m; } else { res = null; erreur = r.erreur; }
+    });
+  }
+
+  String get _titre {
+    final m = res;
+    if (m == null) return '';
+    if (imprimante.isNotEmpty) return 'Pour la $imprimante';
+    final imps = m['imprimantes'] is List ? m['imprimantes'] as List : const [];
+    if (m['parImprimante'] == true && imps.length == 1) return 'Pour la ${(imps.first as Map)['aff']}';
+    if (q.text.trim().length >= 2) return 'Résultats pour « ${q.text.trim()} »';
+    final ty = typesCartouches.where((x) => x.$1 == type).firstOrNull?.$2;
+    return '${ty ?? 'Cartouches et toners'}${marque.isNotEmpty ? ' $marque' : ''}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fiches = res?['fiches'] is List ? res!['fiches'] as List : const [];
+    final imps = res?['imprimantes'] is List && res?['parImprimante'] == true && imprimante.isEmpty ? res!['imprimantes'] as List : const [];
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F5F2),
+      body: Column(children: [
+        const EnteteM('Cartouches et toners', ''),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 30), children: [
+            Container(
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(children: [
+                const Icon(Icons.search, size: 20, color: kN),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: q,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) { imprimante = ''; _chercher(); },
+                    style: texte(14.5),
+                    decoration: InputDecoration(border: InputBorder.none, isDense: true, contentPadding: const EdgeInsets.symmetric(vertical: 13), hintText: 'Modèle de l’imprimante ou référence', hintStyle: texte(14.5, c: kG)),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 10),
+            // type de produit, chacun avec son icône (maquette P)
+            SizedBox(
+              height: 40,
+              child: ListView(scrollDirection: Axis.horizontal, children: [
+                for (final ty in typesCartouches)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: GestureDetector(
+                      onTap: () { setState(() => type = type == ty.$1 ? '' : ty.$1); _chercher(); },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(color: type == ty.$1 ? kV : Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: type == ty.$1 ? kV : const Color(0xFFDFE4DB), width: 1.5)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [iconeCartouche(ty.$1, const ['n'], h: 22), const SizedBox(width: 7), Text(ty.$2, style: titre(13))]),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 34,
+              child: ListView(scrollDirection: Axis.horizontal, children: [
+                for (final m in marques)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: GestureDetector(
+                      onTap: () { setState(() => marque = marque == m ? '' : m); imprimante = ''; _chercher(); },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: marque == m ? kV : Colors.transparent, borderRadius: BorderRadius.circular(99), border: Border.all(color: marque == m ? kV : kN, width: 1.5)),
+                        child: Text(m, style: texte(13, w: FontWeight.w700)),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            if (charge) const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator(color: kN))),
+            if (!charge && erreur != null) Text(erreur!, style: texte(14, c: kG)),
+            if (!charge && res == null && erreur == null) _aide(),
+            if (!charge && res != null) ...[
+              Row(children: [
+                Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 5, height: 18, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
+                const SizedBox(width: 10),
+                Expanded(child: Text(_titre, style: titre(17), maxLines: 2, overflow: TextOverflow.ellipsis)),
+              ]),
+              const SizedBox(height: 10),
+              if (imps.length > 1)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final i in imps)
+                      GestureDetector(
+                        onTap: () { setState(() => imprimante = '${(i as Map)['nom']}'); _chercher(); },
+                        child: Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99), border: Border.all(color: kN, width: 1.5)), child: Text('${(i as Map)['aff'] ?? i['nom']}', style: texte(12.5, w: FontWeight.w700))),
+                      ),
+                  ]),
+                ),
+              if (fiches.isEmpty) Text('Aucune cartouche trouvée. Vérifiez le modèle ou la référence, ou écrivez-nous par le chat : on la trouve avec vous.', style: texte(14, c: kG)),
+              for (final f in fiches) CarteCartouche(f as Map),
+            ],
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _aide() => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Le modèle de l’imprimante', style: titre(15)),
+          Text('Sur le devant ou le dessus : « DCP-L3550 », « Envy 6020 »…', style: texte(13, c: kG)),
+          const SizedBox(height: 10),
+          Text('La référence de la cartouche', style: titre(15)),
+          Text('Sur la cartouche ou sa boîte : « TN-243 », « 305 », « 603 XL »…', style: texte(13, c: kG)),
+          const SizedBox(height: 10),
+          Text('Compatibles, remanufacturées ou d’origine. Compatibles fabriquées par FrenchLab, en Vendée.', style: texte(13, c: kG)),
+        ]),
+      );
+}
+
+/// Carte d'une fiche (écran 4) : dessin à gauche, nom, détail, « dès » prix
+class CarteCartouche extends StatelessWidget {
+  final Map f;
+  const CarteCartouche(this.f, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final pn = f['prixNormal'] is num ? (f['prixNormal'] as num).toDouble() : null;
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FicheCartouche('${f['id']}', '${f['titre']}'))),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), border: Border.all(color: kT, width: 1.5)),
+        child: IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Container(width: 110, color: const Color(0xFFF4F5F2), alignment: Alignment.center, padding: const EdgeInsets.symmetric(vertical: 14), child: SizedBox(width: 92, child: FittedBox(fit: BoxFit.scaleDown, child: iconeCartouche('${f['sorte']}', f['pastilles'] is List ? f['pastilles'] as List : const [], h: 62)))),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${f['titre']}', style: titre(16)),
+                  const SizedBox(height: 4),
+                  Text('${f['sous']}', style: texte(12.5, c: const Color(0xFF4A4F4A)), maxLines: 2, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    Text('dès', style: texte(13, c: kG)),
+                    const Spacer(),
+                    if (pn != null) Text('${eurosDe(pn)}  ', style: texte(12, c: kG).copyWith(decoration: TextDecoration.lineThrough)),
+                    Text(eurosDe((f['prixMin'] as num).toDouble()), style: titre(19)),
+                  ]),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- fiche (écran 5)
+
+class FicheCartouche extends StatefulWidget {
+  final String id, titreTxt;
+  const FicheCartouche(this.id, this.titreTxt, {super.key});
+  @override
+  State<FicheCartouche> createState() => _FicheCartoucheState();
+}
+
+class _FicheCartoucheState extends State<FicheCartouche> {
+  Map? F;
+  String? erreur, couleur;
+  Map? offre;
+  int qte = 1;
+  bool occupe = false, tout = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _lire();
+  }
+
+  Future<void> _lire() async {
+    final r = await Api.get('/api/cartouches/v2/fiche/${Uri.encodeComponent(widget.id)}', silencieux: true);
+    if (!mounted) return;
+    setState(() {
+      if (!r.ok) { erreur = r.erreur; return; }
+      F = r.m;
+      final c = F!['couleurs'] is List && (F!['couleurs'] as List).isNotEmpty ? (F!['couleurs'] as List).first as Map : null;
+      couleur = c == null ? null : '${c['label']}';
+      offre = _offres.firstOrNull;
+    });
+  }
+
+  List<Map> get _offres => [for (final o in (F?['offres'] is List ? F!['offres'] as List : const [])) if (o is Map && o['couleur'] == couleur) o];
+
+  Future<void> _ajouter() async {
+    final o = offre;
+    if (o == null) return;
+    setState(() { occupe = true; erreur = null; });
+    final r = await Api.envoyer('/api/commande-v2/creer', {
+      'lignes': jsonEncode([{'nature': 'cartouche', 'id': o['id'], 'qte': qte}]),
+      'panierId': await Api.panierId(),
+      'canal': 'appli',
+      'prixAttenduCentimes': '${((o['prix'] as num).toDouble() * qte * 100).round()}',
+    }, null, null);
+    if (!mounted) return;
+    setState(() => occupe = false);
+    if (!r.ok) {
+      setState(() => erreur = r.erreur);
+      return;
+    }
+    final l = r.m['lignes'] is List && (r.m['lignes'] as List).isNotEmpty ? (r.m['lignes'] as List).first as Map : const {};
+    etat.ajouter(Ligne('${l['nom'] ?? F?['titre'] ?? 'Cartouche'}', 'Quantité : $qte', 'assets/img/documents.jpg', centimes(r.m['total']), id: '${r.m['id']}', qte: qte));
+    etat.famille = null;
+    etat.aller(2);
+    Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
+  Widget _badge(Map b) {
+    const st = {'v': (Color(0xFFE4F7D0), Color(0xFF2E6B00)), 'o': (Color(0xFFFFF1D6), Color(0xFF8A5A00)), 'r': (Color(0xFFFFE3E0), Color(0xFFA01010)), 'g': (Color(0xFFF1F3EF), Color(0xFF3A3F3A)), 'k': (kN, kV)};
+    final c = st['${b['c']}'] ?? st['g']!;
+    return Container(margin: const EdgeInsets.only(top: 5, right: 5), padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2), decoration: BoxDecoration(color: c.$1, borderRadius: BorderRadius.circular(99)), child: Text('${b['t']}', style: texte(11, c: c.$2, w: FontWeight.w800)));
+  }
+
+  Widget _lab(String t) => Padding(padding: const EdgeInsets.fromLTRB(0, 14, 0, 7), child: Text(t, style: texte(11.5, c: kG, w: FontWeight.w800).copyWith(letterSpacing: 1)));
+
+  @override
+  Widget build(BuildContext context) {
+    final f = F;
+    final prix = offre != null ? (offre!['prix'] as num).toDouble() : 0.0;
+    return Scaffold(
+      backgroundColor: const Color(0xFFF4F5F2),
+      body: Column(children: [
+        EnteteM(f != null ? '${f['titre']}' : widget.titreTxt, ''),
+        Expanded(
+          child: f == null
+              ? Center(child: erreur != null ? Padding(padding: const EdgeInsets.all(24), child: Text(erreur!, style: texte(14, c: kG))) : const CircularProgressIndicator(color: kN))
+              : ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 18), children: [
+                  Container(
+                    height: 150,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
+                    child: () {
+                      final c = (f['couleurs'] as List).cast<Map>().where((c) => c['label'] == couleur).firstOrNull;
+                      final codes = '${c?['codes'] ?? ''}'.split('').where((x) => x.isNotEmpty).toList();
+                      return iconeCartouche('${f['sorte']}', codes, h: 100);
+                    }(),
+                  ),
+                  const SizedBox(height: 12),
+                  Text('${f['titre']}', style: titre(21)),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 8, runSpacing: 6, children: [
+                    for (final t in (f['tags'] as List).skip(1).expand((x) => '$x'.split(' · '))) Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4), decoration: BoxDecoration(color: const Color(0xFFE9ECE6), borderRadius: BorderRadius.circular(99)), child: Text('$t', style: texte(12.5, w: FontWeight.w700))),
+                  ]),
+                  _lab('COULEUR'),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final c in (f['couleurs'] as List).cast<Map>())
+                      GestureDetector(
+                        onTap: () => setState(() { couleur = '${c['label']}'; if (!_offres.contains(offre)) offre = _offres.firstOrNull; }),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+                          decoration: BoxDecoration(color: couleur == c['label'] ? kN : Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: kN, width: 1.5)),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: [
+                            if ('${c['p']}'.isNotEmpty) ...[_pastilleCoul('${c['p']}', bord: couleur == c['label'] ? Colors.white : kN), const SizedBox(width: 8)],
+                            Text('${c['label']}', style: texte(13, c: couleur == c['label'] ? Colors.white : kN, w: FontWeight.w700)),
+                          ]),
+                        ),
+                      ),
+                  ]),
+                  _lab('GAMME'),
+                  for (final o in _offres)
+                    GestureDetector(
+                      onTap: () => setState(() => offre = o),
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 9),
+                        padding: EdgeInsets.all(o == offre ? 10.5 : 11),
+                        decoration: BoxDecoration(color: o == offre ? const Color(0xFFF1FFE5) : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: o == offre ? kN : const Color(0xFFDFE4DB), width: o == offre ? 2 : 1.5)),
+                        child: Row(children: [
+                          Container(
+                            width: 20, height: 20, padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: kN, width: 2)),
+                            child: o == offre ? Container(decoration: const BoxDecoration(color: kN, shape: BoxShape.circle)) : null,
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('${o['titre']}', style: titre(14.5)),
+                              // écran 5 de la maquette : la référence pour l'origine, la capacité quand il y en a deux ; le reste se lit sur les mentions
+                              if (_sousCourt(o).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(_sousCourt(o), style: texte(12.5, c: kG))),
+                              Wrap(children: [for (final b in (o['badges'] is List ? o['badges'] as List : const [])) _badge(b as Map)]),
+                            ]),
+                          ),
+                          const SizedBox(width: 9),
+                          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                            if (o['prixNormal'] is num) Text(eurosDe((o['prixNormal'] as num).toDouble()), style: texte(11.5, c: kG).copyWith(decoration: TextDecoration.lineThrough)),
+                            Text(eurosDe((o['prix'] as num).toDouble()), style: titre(18)),
+                          ]),
+                        ]),
+                      ),
+                    ),
+                  if (f['pro'] == true) Text('Prix pro : remise de 10 % déduite.', style: texte(12.5, c: const Color(0xFF2E6B00), w: FontWeight.w700)),
+                  if ((f['imprimantes'] as List).isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: GestureDetector(
+                        onTap: () => setState(() => tout = !tout),
+                        child: Text.rich(TextSpan(style: texte(12.5, c: kG), children: [
+                          TextSpan(text: 'Compatible avec ${_imps(f, tout)}'),
+                          if ((f['imprimantes'] as List).length > 5) TextSpan(text: tout ? ' Réduire' : '… Voir les ${(f['imprimantes'] as List).length} imprimantes', style: const TextStyle(color: Color(0xFF2F7A0C), fontWeight: FontWeight.w800)),
+                        ])),
+                      ),
+                    ),
+                  if (erreur != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(erreur!, style: texte(13, c: const Color(0xFFC62828), w: FontWeight.w700))),
+                ]),
+        ),
+        if (f != null)
+          Container(
+            decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFDFE4DB), width: 1.5))),
+            padding: EdgeInsets.fromLTRB(14, 12, 14, 12 + MediaQuery.of(context).padding.bottom),
+            child: Row(children: [
+              Container(
+                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: kN, width: 1.5)),
+                child: Row(children: [
+                  GestureDetector(onTap: () => setState(() => qte = qte > 1 ? qte - 1 : 1), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9), child: Text('−', style: titre(16)))),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Text('$qte', style: titre(16))),
+                  GestureDetector(onTap: () => setState(() => qte = qte < 50 ? qte + 1 : 50), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9), child: Text('+', style: titre(16)))),
+                ]),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GestureDetector(
+                  onTap: occupe || offre == null ? null : _ajouter,
+                  child: Container(
+                    height: 46,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(14)),
+                    child: occupe ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: kN)) : Text('Ajouter · ${eurosDe(prix * qte)}', style: titre(15)),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  String _sousCourt(Map o) {
+    final m = RegExp(r'référence (.+)$').firstMatch('${o['sous']}');
+    return [if (o['gamme'] == 'oem' && m != null) 'Référence ${m[1]}', if ('${o['capa']}'.isNotEmpty) '${o['capa']}'].join(' · ');
+  }
+
+  String _imps(Map f, bool tout) {
+    final m = '${f['marque']} ';
+    final L = (f['imprimantes'] as List).map((x) => '$x').toList();
+    final v = tout ? L : L.take(5).toList();
+    return [for (var i = 0; i < v.length; i++) i > 0 && v[i].startsWith(m) ? v[i].substring(m.length) : v[i]].join(', ');
+  }
+}

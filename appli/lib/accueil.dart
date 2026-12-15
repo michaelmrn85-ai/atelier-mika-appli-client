@@ -12,6 +12,7 @@ import 'vitrine.dart';
 import 'api.dart';
 import 'dart:async';
 import 'familles.dart';
+import 'cartouches.dart';
 import 'avent.dart';
 import 'documents.dart' show eurosDe;
 
@@ -205,6 +206,31 @@ class Accueil extends StatelessWidget {
                               ]),
                             ),
                           ),
+                      // 5e famille : Cartouches et toners (maquette O, 15/12/2026), sa propre recherche par imprimante
+                      GestureDetector(
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PageCartouches())),
+                        child: Container(
+                          width: w,
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kT, width: 1.5)),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Container(
+                              width: w - 3,
+                              height: w * 0.62,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(color: const Color(0xFFF4F5F2), borderRadius: BorderRadius.circular(16)),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [iconeCartouche('encre', const ['n'], h: w * .3), SizedBox(width: w * .05), iconeCartouche('flacon', const ['c'], h: w * .3), SizedBox(width: w * .05), iconeCartouche('toner', const ['m'], h: w * .28)]),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text('Cartouches et toners', style: titre(15)),
+                                const SizedBox(height: 2),
+                                Text('Jet d’encre, laser, flacons', maxLines: 2, overflow: TextOverflow.ellipsis, style: texte(12.5, c: kG)),
+                              ]),
+                            ),
+                          ]),
+                        ),
+                      ),
                   ]);
                 }),
               ]);
