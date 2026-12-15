@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'api.dart';
 import 'theme.dart';
@@ -314,14 +315,17 @@ class _CharteEcranState extends State<CharteEcran> {
   Widget _ouvert() {
     final moi = d!['moi'] as Map? ?? const {}, compte = d!['compte'] as Map? ?? const {};
     final role = '${moi['role'] ?? ''}';
+    void voir() {
+      if (role == 'tresorier' || role == 'comptable') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TresorierEcran()));
+    }
     final lignes = <Widget>[
       _ligne('Votre rôle', '${moi['roleLib'] ?? ''}', droite: 'Actif'),
       if (role == 'gestionnaire') ...[
         _ligne('Liste des personnes', 'Demandes validées par l’atelier', fleche: true),
         _ligne('Commandes à valider', 'Celles de vos collaborateurs', fleche: true, bas: false),
       ] else if (role == 'tresorier') ...[
-        _ligne('Factures différées', 'La facture du mois, à payer jusqu’au 3 inclus', fleche: true),
-        _ligne('Justificatifs de commande', 'Le détail de chaque commande', fleche: true, bas: false),
+        GestureDetector(behavior: HitTestBehavior.opaque, onTap: voir, child: _ligne('Factures différées', 'La facture du mois, à payer jusqu’au 3 inclus', fleche: true)),
+        GestureDetector(behavior: HitTestBehavior.opaque, onTap: voir, child: _ligne('Justificatifs de commande', 'Le détail de chaque commande', fleche: true, bas: false)),
       ] else
         _ligne('Mes commandes', 'Validées par votre gestionnaire', fleche: true, bas: false),
     ];
@@ -338,12 +342,204 @@ class _CharteEcranState extends State<CharteEcran> {
         child: Column(children: lignes),
       ),
       const SizedBox(height: 14),
-      Container(
-        height: 42,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(12), border: Border.all(color: kN, width: 1.5)),
-        child: Text('Voir mon compte différé', style: titre(14)),
+      GestureDetector(
+        onTap: voir,
+        child: Container(
+          height: 42,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(12), border: Border.all(color: kN, width: 1.5)),
+          child: Text('Voir mon compte différé', style: titre(14)),
+        ),
       ),
     ]);
+  }
+}
+
+
+// ================================================================ Trésorier (maquette validée le 15/12/2026)
+// La facture du mois passé à payer jusqu'au 3 inclus, puis le mois en cours : total des commandes, plafond de 1 000 € TTC et qui a commandé.
+
+String _eur(dynamic v) => eurosDe(v);
+String _jourHeure(dynamic iso) {
+  final d = DateTime.tryParse('${iso ?? ''}')?.toLocal();
+  if (d == null) return '';
+  String n(int x) => x.toString().padLeft(2, '0');
+  return '${n(d.day)}/${n(d.month)} · ${n(d.hour)}:${n(d.minute)}';
+}
+
+const _moisLib = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+String _limite(dynamic echeance) {
+  final d = DateTime.tryParse('${echeance ?? ''}');
+  return d == null ? 'au 3 inclus' : '${d.day} ${_moisLib[d.month - 1]} inclus';
+}
+
+String _maj(String t) => t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
+
+class TresorierEcran extends StatefulWidget {
+  const TresorierEcran({super.key});
+  @override
+  State<TresorierEcran> createState() => _TresorierEcranState();
+}
+
+class _TresorierEcranState extends State<TresorierEcran> {
+  Map? d;
+  String erreur = '';
+  bool charge = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    final r = await Api.get('/api/compte/differe/tresorier');
+    if (!mounted) return;
+    setState(() {
+      charge = true;
+      d = r.ok ? r.m : null;
+      erreur = r.ok ? '' : (r.statut == 0 ? r.erreur : '${r.m['erreur'] ?? 'Indisponible pour le moment.'}');
+    });
+  }
+
+  Widget _titre(String t) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(children: [
+          Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 5, height: 18, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
+          const SizedBox(width: 9),
+          Expanded(child: Text(t, style: titre(17))),
+        ]),
+      );
+
+  Widget _bouton(String t, VoidCallback? onTap, {bool vert = true}) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: vert ? kV : Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: kN, width: 1.5)),
+          child: Text(t, style: titre(14)),
+        ),
+      );
+
+  Widget _facture(Map f) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(16), border: Border.all(color: kV, width: 2)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4), decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(8)), child: Text('À PAYER', style: texte(11.5, c: kV, w: FontWeight.w800).copyWith(letterSpacing: 0.6))),
+          const SizedBox(height: 8),
+          Text('${f['ref'] ?? ''} · ${f['moisLib'] ?? ''}', style: texte(12.5, c: kG)),
+          const SizedBox(height: 2),
+          Text(_eur(f['reste']), style: titre(30).copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 2),
+          Text.rich(TextSpan(style: texte(12.5), children: [const TextSpan(text: 'À payer jusqu’au '), TextSpan(text: _limite(f['echeance']), style: texte(12.5, w: FontWeight.w700))])),
+          const SizedBox(height: 14),
+          _bouton('Payer ${_eur(f['reste'])}', () => _payer(f)),
+          const SizedBox(height: 10),
+          _bouton('Justificatif de commande', null, vert: false),
+        ]),
+      );
+
+  Future<void> _payer(Map f) async {
+    final r = await Api.get('/api/compte/rib');
+    if (!mounted) return;
+    final rib = r.ok ? r.m : const {};
+    Widget ligne(String a, String b) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(a, style: texte(11.5, c: kG)), Text(b, style: texte(14, w: FontWeight.w700))])),
+            GestureDetector(
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: b));
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$a copié')));
+              },
+              child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: kN, width: 1.2)), child: Text('Copier', style: texte(12, w: FontWeight.w700))),
+            ),
+          ]),
+        );
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _titre('Payer par virement'),
+            Text('Le compte différé se règle par virement, au plus tard le ${_limite(f['echeance'])}.', style: texte(13, c: kG).copyWith(height: 1.45)),
+            const SizedBox(height: 8),
+            if ('${rib['iban'] ?? ''}'.isEmpty)
+              Text('Les coordonnées bancaires figurent sur la facture.', style: texte(13.5))
+            else ...[
+              ligne('Titulaire', '${rib['titulaire'] ?? ''}'),
+              ligne('IBAN', '${rib['iban']}'),
+              if ('${rib['bic'] ?? ''}'.isNotEmpty) ligne('BIC', '${rib['bic']}'),
+            ],
+            ligne('Référence à indiquer', '${f['ref'] ?? ''}'),
+            ligne('Montant', _eur(f['reste'])),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _enCours(Map m) {
+    final cmds = (m['commandes'] as List? ?? const []).whereType<Map>().toList();
+    final total = (m['total'] is num) ? (m['total'] as num).toDouble() : 0.0, plafond = (m['plafond'] is num) ? (m['plafond'] as num).toDouble() : 1000.0;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(_eur(total), style: titre(22).copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 10),
+        ClipRRect(borderRadius: BorderRadius.circular(99), child: LinearProgressIndicator(value: (total / plafond).clamp(0.0, 1.0), minHeight: 12, backgroundColor: const Color(0xFFEEF1EB), valueColor: const AlwaysStoppedAnimation(kV))),
+        const SizedBox(height: 6),
+        Text('sur ${plafond.round().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ')} € TTC de plafond', style: texte(11.5, c: kG)),
+        const SizedBox(height: 4),
+        if (cmds.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text('Aucune commande ce mois-ci pour le moment.', style: texte(13, c: kG))),
+        for (final c in cmds)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: const BoxDecoration(border: Border(top: BorderSide(color: kT, width: 1))),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${c['qui'] ?? ''}', style: texte(13.5, w: FontWeight.w700)),
+                  Text('${c['ref'] ?? ''} · ${_jourHeure(c['le'])}', style: texte(11.5, c: kG)),
+                ]),
+              ),
+              Text(_eur(c['montant']), style: texte(13.5, w: FontWeight.w700)),
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final aPayer = (d?['aPayer'] as List? ?? const []).whereType<Map>().toList();
+    final enCours = d?['enCours'] as Map?;
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: const Haut(retour: true, panier: false),
+      body: Column(children: [
+        Container(height: 1.5, color: kV),
+        Expanded(
+          child: !charge
+              ? const Center(child: CircularProgressIndicator(color: kN))
+              : d == null
+                  ? Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(erreur, style: texte(14.5, c: kG), textAlign: TextAlign.center)))
+                  : RefreshIndicator(
+                      onRefresh: _charger,
+                      child: ListView(padding: const EdgeInsets.fromLTRB(18, 16, 18, 40), children: [
+                        _titre('Factures différées'),
+                        if (aPayer.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('Aucune facture à payer pour le moment.', style: texte(13.5, c: kG))) else for (final f in aPayer) _facture(f),
+                        const SizedBox(height: 8),
+                        if (enCours != null) ...[_titre('${_maj('${enCours['moisLib'] ?? ''}')} · en cours'), _enCours(enCours)],
+                      ]),
+                    ),
+        ),
+      ]),
+    );
   }
 }
