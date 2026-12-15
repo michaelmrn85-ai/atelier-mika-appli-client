@@ -830,6 +830,12 @@ class _CollaborateurEcranState extends State<CollaborateurEcran> {
         bord = const Color(0xFFD9B25A);
         ecrit = const Color(0xFF7A5A12);
         break;
+      case 'atelier':   // plafond du mois dépassé : l'atelier valide (maquette F du 15/12/2026)
+        t = 'Validation atelier';
+        fond = const Color(0xFFFFF8E8);
+        bord = const Color(0xFFD9B25A);
+        ecrit = const Color(0xFF7A5A12);
+        break;
       case 'refusee':
         t = 'Refusée';
         fond = const Color(0xFFFDECEC);
