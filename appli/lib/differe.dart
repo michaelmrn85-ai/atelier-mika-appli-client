@@ -440,7 +440,7 @@ class _TresorierEcranState extends State<TresorierEcran> {
           const SizedBox(height: 14),
           _bouton('Payer ${_eur(f['reste'])}', () => _payer(f)),
           const SizedBox(height: 10),
-          _bouton('Justificatif de commande', null, vert: false),
+          _bouton('Justificatif de commande', () => ouvrirPdf(context, '/api/compte/differe/tresorier/${Uri.encodeComponent('${f['id']}')}/justificatif', 'justificatif-${f['ref'] ?? ''}.pdf'), vert: false),
         ]),
       );
 
