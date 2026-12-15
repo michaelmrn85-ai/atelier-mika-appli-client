@@ -157,12 +157,6 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
     final haut = MediaQuery.of(context).padding.top;
     final logo = titreTxt == null;
     final h = (logo ? 60.0 : 56.0) + haut;
-    final panierBtn = GestureDetector(
-        onTap: () {
-          etat.aller(2);
-          Navigator.of(context).popUntil((r) => r.isFirst);
-        },
-        child: const Padding(padding: EdgeInsets.all(8), child: Icon(Icons.shopping_cart_outlined, color: kN, size: 24)));
     return ListenableBuilder(
       listenable: Listenable.merge([AnnonceAppli.i, etat]),
       builder: (_, __) {
@@ -171,6 +165,13 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
         final sombre = fondT != null && !BandeSaison.estClair(fondT);
         final enc = fondT == null ? kN : (sombre ? Colors.white : kN);
         final loupe = GestureDetector(onTap: () => ouvrirRecherche(context), child: Padding(padding: const EdgeInsets.all(8), child: Icon(Icons.search, color: enc, size: 26)));
+        // Bonhomme : Mon compte (ou la connexion si personne n'est connecté) - maquette I validée le 15/12/2026
+        final compteBtn = GestureDetector(
+            onTap: () {
+              etat.aller(4);
+              Navigator.of(context).popUntil((r) => r.isFirst);
+            },
+            child: Padding(padding: const EdgeInsets.all(8), child: Icon(Icons.person_outline, color: enc, size: 26)));
         // Chariot avec pastille : nombre d'articles du panier (maquette validée le 15/12/2026)
         final panierBtn = GestureDetector(
             onTap: () {
@@ -222,7 +223,7 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
                     ])),
                   // Badge PROS pour tous les comptes pros (maquette H validée le 15/12/2026)
                   if (logo && _pro()) GestureDetector(onTap: () => ouvrirPros(context), child: const Padding(padding: EdgeInsets.only(right: 4), child: PastillePros())),
-                  if (panier) ...[panierBtn, loupe],
+                  if (panier) ...[loupe, compteBtn, panierBtn],   // en partant de la droite : panier, bonhomme, loupe (maquette I)
                 ]),
               ),
             ]),
