@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'theme.dart';
 import 'documents.dart';
@@ -440,6 +441,17 @@ class _TresorierEcranState extends State<TresorierEcran> {
         ]),
       );
 
+  Future<void> _carte(Map f) async {
+    final r = await Api.post('/api/compte/differe/tresorier/${f['id']}/payer-cb', {});
+    if (!mounted) return;
+    final url = '${r.m['url'] ?? ''}';
+    if (!r.ok || url.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r.statut == 0 ? r.erreur : '${r.m['erreur'] ?? 'Paiement en ligne indisponible pour le moment.'}')));
+      return;
+    }
+    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+  }
+
   Future<void> _payer(Map f) async {
     final r = await Api.get('/api/compte/rib');
     if (!mounted) return;
@@ -465,9 +477,18 @@ class _TresorierEcranState extends State<TresorierEcran> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _titre('Payer par virement'),
-            Text('Le compte différé se règle par virement, au plus tard le ${_limite(f['echeance'])}.', style: texte(13, c: kG).copyWith(height: 1.45)),
-            const SizedBox(height: 8),
+            _titre('Payer ${_eur(f['reste'])}'),
+            Text('À régler au plus tard le ${_limite(f['echeance'])}, par carte en ligne ou par virement.', style: texte(13, c: kG).copyWith(height: 1.45)),
+            const SizedBox(height: 14),
+            _bouton('Payer par carte en ligne ↗', () {
+              Navigator.pop(context);
+              _carte(f);
+            }),
+            const SizedBox(height: 6),
+            Text('La facture est marquée payée dès que votre carte est acceptée.', style: texte(11.5, c: kG)),
+            const SizedBox(height: 16),
+            Text('OU PAR VIREMENT', style: texte(11.5, c: kG, w: FontWeight.w800).copyWith(letterSpacing: 1.3)),
+            const SizedBox(height: 4),
             if ('${rib['iban'] ?? ''}'.isEmpty)
               Text('Les coordonnées bancaires figurent sur la facture.', style: texte(13.5))
             else ...[
