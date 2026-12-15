@@ -56,3 +56,4 @@ Fri Dec 11 12:57:50 CET 2026
 2026-12-15T13:38:05Z 3.0.47 pages légales à jour (TVA, Chorus Pro, cagnotte d'impression, horaires)
 2026-12-15T14:37:46Z 3.0.48 pages légales dans l'appli (plus lues sur le serveur)
 2026-12-15T15:14:18Z 3.0.49 Chorus Pro dans Mes factures (suivi en 5 etapes, Ouvrir Chorus Pro)
+2026-12-15T15:40:03Z 3.0.50 appli plus rapide (accueil pret des la fin de l'animation, photos gardees en memoire, plus d'ecran M au retour sur l'accueil)
