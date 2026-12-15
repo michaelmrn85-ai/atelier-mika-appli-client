@@ -69,14 +69,14 @@ class _CoquilleState extends State<Coquille> {
       Charge.i.bloque = false;
       return;
     }
-    final evt = await Evenement.lire();
+    final evts = await Evenement.lireTous();
     // les offres de l'accueil sont lues et leurs images chargées avant de découvrir l'accueil
     if (!Vitrine.i.bansLues) await Vitrine.i.bannieres().timeout(const Duration(seconds: 10), onTimeout: () {});
     final urls = <String>[
       for (final b in Vitrine.i.visuels) '${Api.base}/accueil-photo/${b.cle}?v=${Vitrine.i.vBan}',
       for (final k in const ['impression', 'supports', 'creation', 'saison'])
         if (Familles.i.photoFamille(k).isNotEmpty) '${Api.base}/accueil-photo/${Familles.i.photoFamille(k)}?v=${Api.vPhoto}',
-      if (evt != null) evt.photo,
+      for (final x in evts) x.photo,
     ];
     if (mounted) {
       await Future.wait([for (final u in urls) precacheImage(NetworkImage(u), context).catchError((_) {})]).timeout(const Duration(seconds: 15), onTimeout: () => []);
@@ -91,7 +91,7 @@ class _CoquilleState extends State<Coquille> {
     setState(() => _pret = true);
     await Future.delayed(const Duration(milliseconds: 500));
     if (!mounted) return;
-    await montrerEvenement(context, evt);
+    await montrerEvenements(context, evts);
     if (!mounted) return;
     await montrerAvent(context);
     if (mounted) await montrerDevisAValider(context);

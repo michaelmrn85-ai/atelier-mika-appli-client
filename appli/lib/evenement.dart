@@ -12,17 +12,22 @@ class Evenement {
   final String id, photo, etiquette, titre, ligne, lien, bouton;
   Evenement(this.id, this.photo, this.etiquette, this.titre, this.ligne, this.lien, this.bouton);
 
-  /// L'événement actif du moment, ou null
-  static Future<Evenement?> lire() async {
+  /// Tous les événements actifs du moment, dans l'ordre donné par la Gestion (par date d'événement)
+  static Future<List<Evenement>> lireTous() async {
     try {
       final r = await Api.get('/api/appli/evenement');
-      final e = r.ok ? r.m['evenement'] : null;
-      if (e is! Map) return null;
-      final titre = '${e['titre'] ?? ''}'.trim(), photo = '${e['photo'] ?? ''}';
-      if (titre.isEmpty || photo.isEmpty) return null;
-      return Evenement('${e['id'] ?? ''}', '${Api.base}$photo', '${e['etiquette'] ?? ''}'.trim(), titre, '${e['ligne'] ?? ''}'.trim(), '${e['lien'] ?? ''}'.trim(), '${e['bouton'] ?? ''}'.trim());
+      if (!r.ok) return [];
+      final liste = r.m['evenements'] is List ? r.m['evenements'] as List : (r.m['evenement'] is Map ? [r.m['evenement']] : const []);
+      final out = <Evenement>[];
+      for (final e in liste) {
+        if (e is! Map) continue;
+        final titre = '${e['titre'] ?? ''}'.trim(), photo = '${e['photo'] ?? ''}';
+        if (titre.isEmpty || photo.isEmpty) continue;
+        out.add(Evenement('${e['id'] ?? ''}', '${Api.base}$photo', '${e['etiquette'] ?? ''}'.trim(), titre, '${e['ligne'] ?? ''}'.trim(), '${e['lien'] ?? ''}'.trim(), '${e['bouton'] ?? ''}'.trim()));
+      }
+      return out;
     } catch (_) {
-      return null;
+      return [];
     }
   }
 }
@@ -32,7 +37,15 @@ String _jour() {
   return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 }
 
-/// Une fois par jour (et de nouveau si la Gestion le modifie), juste après le chargement : 6 secondes, ou la croix en haut à droite
+/// Les événements s'enchaînent, 4 secondes chacun, dans l'ordre de leur date
+Future<void> montrerEvenements(BuildContext context, List<Evenement> liste) async {
+  for (final e in liste) {
+    if (!context.mounted) return;
+    await montrerEvenement(context, e);
+  }
+}
+
+/// Une fois par jour (et de nouveau si la Gestion le modifie), juste après le chargement : 4 secondes, ou la croix en haut à droite
 Future<void> montrerEvenement(BuildContext context, Evenement? e) async {
   if (e == null) return;
   final marque = '${e.id}|${_jour()}';
@@ -54,7 +67,7 @@ class _PopupEvenement extends StatefulWidget {
 }
 
 class _PopupEvenementState extends State<_PopupEvenement> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 10))
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 4))
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed && mounted) Navigator.of(context).maybePop();
     })
