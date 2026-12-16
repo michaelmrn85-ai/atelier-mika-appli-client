@@ -129,10 +129,6 @@ class _CompteState extends State<Compte> {
                 SizedBox(
                     width: 240,
                     child: BoutonVert('Me connecter', () => Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const Connexion()), (_) => false))),
-                if (enqueteOuverte()) ...[
-                  espace(12),
-                  SizedBox(width: 240, child: BoutonContour('Donner mon avis', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EnqueteEcran())), noir: true)),
-                ],
               ]),
             ));
           }
@@ -219,8 +215,7 @@ class _CompteState extends State<Compte> {
                 child: Column(children: [
                   if (differe != null) _rangee('${(differe!['charte'] as Map?)?['etat'] == 'validee' ? 'Mon compte différé' : 'Charte 2027 · compte différé'}', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CharteEcran(donnees: differe))).then((_) => _differe()), bas: true),
                   _rangee('Mes commandes', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommandesEcran())), bas: true),
-                  _rangee('Mes informations', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfosEcran())).then((_) => setState(() {})), bas: enqueteOuverte()),
-                  if (enqueteOuverte()) _rangee('Donner mon avis', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EnqueteEcran()))),
+                  _rangee('Mes informations', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfosEcran())).then((_) => setState(() {})), bas: false),
                 ]),
               ),
               espace(26),
