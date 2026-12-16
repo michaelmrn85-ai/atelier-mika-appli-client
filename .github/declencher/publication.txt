@@ -62,3 +62,4 @@ Fri Dec 11 12:57:50 CET 2026
 2026-12-15T19:23:57Z 3.0.53 compte differe : facture de penalites de retard dans la carte du tresorier
 2026-12-15T23:37:56Z 3.0.54 cartouches et toners : famille, fiche, icones par type, flacons d'encre
 2026-12-16T00:57:11Z 3.0.55 cartouches : eco-participation affichee, reference Atelier Mika dans le panier, fournisseur ProLaser
+2026-12-16T05:01:57Z 3.0.56 familles creees en Gestion, fiche produit universelle (photos, garantie), cartouches -26 % Offre Ultime

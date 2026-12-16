@@ -69,6 +69,10 @@ class Familles extends ChangeNotifier {
   bool hs = false;
   /// Photos envoyées depuis la Gestion (Produits) : photo de chaque famille et de chaque groupe de produits, lues en direct comme le site
   Map familleVis = {}, groupeVis = {};
+  /// Familles créées dans la Gestion (maquette W, 16/12/2026) : clés « l-… », affichées dès qu'elles ont un produit visible
+  List<String> libres = [];
+  List<String> get toutes => [...familles, ...libres.where((k) => tuiles(k).isNotEmpty)];
+  bool estFamille(String? k) => k != null && (familles.contains(k) || libres.contains(k));
 
   String photoFamille(String k) {
     final f = familleVis[k];
@@ -130,6 +134,7 @@ class Familles extends ChangeNotifier {
       Api.get('/api/produits-v2', silencieux: sil),
       Tarifs.chargerBache(silencieux: sil),
       Tarifs.charger(silencieux: sil),
+      Api.get('/api/produits-v2/familles', silencieux: true),
     ]);
     final r = lus[0] as Rep, v = lus[1] as Rep, p = lus[2] as Rep;
     if (r.ok && r.m['appli'] is Map && (r.m['appli'] as Map)['ecrans'] is Map) {
@@ -145,8 +150,17 @@ class Familles extends ChangeNotifier {
       ecrans = n;
     }
     if (v.ok) {
-      familleVis = v.m['familles'] is Map ? v.m['familles'] as Map : {};
+      familleVis = v.m['familles'] is Map ? Map.of(v.m['familles'] as Map) : {};
       groupeVis = v.m['groupes'] is Map ? v.m['groupes'] as Map : {};
+    }
+    final fl = lus[5] as Rep;
+    if (fl.ok && fl.m['familles'] is List) {
+      final L = [for (final f in fl.m['familles'] as List) if (f is Map && '${f['cle'] ?? ''}'.startsWith('l-')) f];
+      libres = [for (final f in L) '${f['cle']}'];
+      for (final f in L) {
+        ecrans['${f['cle']}'] = Ecran('${f['nom'] ?? ''}', '${f['texte'] ?? ''}', const []);
+        if ('${f['photo'] ?? ''}'.isNotEmpty) familleVis['${f['cle']}'] = {'photo': '${f['photo']}'};
+      }
     }
     final ok = p.ok && p.m['produits'] is List;
     if (ok) {
@@ -163,7 +177,9 @@ class Familles extends ChangeNotifier {
   /// Les produits d'une famille ; Création et Saison se remplissent seules avec les produits de la Gestion tant que la liste est vide
   List<Tuile> tuiles(String k) {
     var t = ecrans[k]?.tuiles ?? const <Tuile>[];
-    if (t.isEmpty && (k == 'creation' || k == 'saison')) {
+    if (k.startsWith('l-')) {
+      t = [for (final p in produits.where((p) => p['famille'] == 'libre' && p['fl'] == k && p['ttc'] is num)) Tuile('${p['nom']}', '${p['description'] ?? ''}', '', ref: '${p['ref']}')];
+    } else if (t.isEmpty && (k == 'creation' || k == 'saison')) {
       t = [for (final p in produits.where((p) => p['famille'] == (k == 'saison' ? 'ephemere' : 'creation') && p['ttc'] is num)) Tuile('${p['nom']}', '${p['description'] ?? ''}', '', ref: '${p['ref']}')];
     }
     // un produit qui n'est pas (ou plus) dans la Gestion, ou désactivé pour l'appli, n'apparaît pas
@@ -304,14 +320,14 @@ Widget? ecranDe(Tuile t) {
   }
   if (t.ref.isNotEmpty) {
     final p = Familles.i.produit(t.ref);
-    if (p != null && (p['famille'] == 'ephemere' || p['famille'] == 'creation')) return FicheProduit(p);
+    if (p != null && (p['famille'] == 'ephemere' || p['famille'] == 'creation' || p['famille'] == 'libre')) return FicheProduit(p);
   }
   return null;
 }
 
 void ouvrirTuile(BuildContext context, Tuile t) {
-  final m = RegExp(r'^famille\.html\?f=([a-z]+)').firstMatch(t.lien);
-  if (m != null && familles.contains(m[1])) {
+  final m = RegExp(r'^famille\.html\?f=([a-z0-9-]+)').firstMatch(t.lien);
+  if (m != null && Familles.i.estFamille(m[1])) {
     etat.famille = m[1];
     etat.maj();
     return;
@@ -485,6 +501,7 @@ class FicheProduit extends StatefulWidget {
 }
 
 class _FicheProduitState extends State<FicheProduit> {
+  int _ph = 0;
   int qte = 1;
   bool occupe = false;
   String? erreur;
@@ -607,16 +624,29 @@ class _FicheProduitState extends State<FicheProduit> {
     final desc = aTailles ? '${p['description'] ?? ''}' : c != null ? 'Lot de ${c['quantite']} pièces · ${c['largeur']} × ${c['hauteur']} mm' : '${p['description'] ?? ''}';
     final t = Tuile('${p['nom']}', '', '', ref: '${p['ref']}');
     final eco = p['ecoParticipationTtc'] is num ? (p['ecoParticipationTtc'] as num).toDouble() : 0.0;
+    // fiche produit universelle (maquette W) : plusieurs photos et une garantie
+    final photos = [for (final u in (p['photos'] is List ? p['photos'] as List : const [])) if ('$u'.startsWith('/accueil-photo/')) '$u'];
+    final garantie = '${p['garantie'] ?? ''}'.trim();
+    if (_ph >= photos.length) _ph = 0;
     return Scaffold(
       appBar: Haut(titreTxt: '${p['nom']}', retour: true),
       body: ListView(padding: const EdgeInsets.all(16), children: [
         // Maquette validée (fiche produit de saison) : photo à gauche ; nom, prix, éco-participation et délai à droite ; puis la description
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          visuelTuile(t, 150, 150, r: 16),
+          photos.length > 1
+              ? ClipRRect(borderRadius: BorderRadius.circular(16), child: ImgSrv('${Api.base}${photos[_ph]}?v=${Api.vPhoto}', width: 150, height: 150, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(width: 150, height: 150, color: kD)))
+              : visuelTuile(t, 150, 150, r: 16),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${p['nom']}', style: titre(19)),
+              if (garantie.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: const Color(0xFFE8F1FF), borderRadius: BorderRadius.circular(99)),
+                  child: Text('Garantie $garantie', style: texte(12, c: const Color(0xFF1D4ED8), w: FontWeight.w700)),
+                ),
               const SizedBox(height: 8),
               Text.rich(TextSpan(children: [TextSpan(text: eurosDe(unite / 100), style: titre(24)), if (unite < ((p['ttc'] as num).toDouble() * 100).round()) TextSpan(text: '  ${eurosDe(p['ttc'])}', style: texte(15, c: kG).copyWith(decoration: TextDecoration.lineThrough)), TextSpan(text: aTailles ? ' TTC la pièce · à partir de' : c != null ? ' TTC le lot' : ' TTC', style: texte(12, c: kG))])),
               if (eco > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('dont éco-participation ${eurosDe(eco)}', style: texte(12, c: kG))),
@@ -628,6 +658,20 @@ class _FicheProduitState extends State<FicheProduit> {
             ]),
           ),
         ]),
+        if (photos.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (var i = 0; i < photos.length; i++)
+                GestureDetector(
+                  onTap: () => setState(() => _ph = i),
+                  child: Container(
+                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: i == _ph ? kN : kT, width: 2)),
+                    child: ClipRRect(borderRadius: BorderRadius.circular(8), child: ImgSrv('${Api.base}${photos[i]}?v=${Api.vPhoto}', width: 52, height: 52, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(width: 52, height: 52, color: kD))),
+                  ),
+                ),
+            ]),
+          ),
         if (desc.isNotEmpty) ...[
           const SizedBox(height: 18),
           const TitreSection('Description', s: 17),

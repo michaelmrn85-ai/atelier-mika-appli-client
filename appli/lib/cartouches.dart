@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'commun.dart';
 import 'theme.dart';
@@ -16,6 +17,61 @@ const _coul = <String, Color>{
   'n': kN, 'p': Color(0xFF3A3F3A), 'a': Color(0xFF2B2B2B), 'c': Color(0xFF00A6E0), 'm': Color(0xFFE0007A), 'j': Color(0xFFFFD400), 'q': Color(0xFF7FD3F2), 's': Color(0xFFF08CC4),
   'g': Color(0xFF8A8F8A), 'l': Color(0xFFC4C8C4), 'd': Color(0xFF5A5E5A), 'r': Color(0xFFD62020), 'v': Color(0xFF1E9E3A), 'b': Color(0xFF2A55C9),
 };
+// ---- maquette U (16/12/2026) : fenêtre « i », pastilles Vendée et garantie ----
+Widget _rond(String t, {Color f = kN, Color c = Colors.white, double d = 16}) => Container(width: d, height: d, alignment: Alignment.center, decoration: BoxDecoration(color: f, shape: BoxShape.circle), child: Text(t, style: titre(d * .66).copyWith(color: c, height: 1)));
+Widget _pastV(String t, {VoidCallback? onTap, bool i = false}) => GestureDetector(
+      onTap: onTap,
+      child: Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(99)), child: Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: Text(t, style: texte(12, w: FontWeight.w700))), if (i) ...[const SizedBox(width: 5), _rond('i')]])),
+    );
+Widget pastillesCartouches(BuildContext context) => Wrap(spacing: 6, runSpacing: 6, children: [_pastV('Venues de Vendée'), _pastV('Garantie jusqu’à 3 ans · à vie en toner'), _pastV('Compatible, remanufacturée ou d’origine', i: true, onTap: () => infoCartouches(context))]);
+const _typesInfo = [
+  ('v', 'Compatible neuve', 'Une cartouche neuve, fabriquée par un autre fabricant que la marque de l’imprimante, pour fonctionner exactement comme l’originale.', 'Le meilleur prix', '1 an (Petit prix)\n3 ans (Switch)\nÀ vie en toner Switch'),
+  ('o', 'Remanufacturée', 'Une cartouche d’origine vide, collectée, nettoyée, contrôlée puis remplie à nouveau dans l’usine française de ProLaser.', 'Le choix écologique : la cartouche est réutilisée au lieu d’être jetée', '3 ans en jet d’encre\nÀ vie en toner'),
+  ('k', 'D’origine', 'Fabriquée par la marque de l’imprimante (HP, Canon, Brother, Epson…).', 'La cartouche du fabricant', 'Garantie du fabricant'),
+];
+const _stBadge = {'v': (Color(0xFFE4F7D0), Color(0xFF2E6B00)), 'o': (Color(0xFFE3F1FF), Color(0xFF155A96)), 'r': (Color(0xFFFFE3E0), Color(0xFFA01010)), 'g': (Color(0xFFF1F3EF), Color(0xFF3A3F3A)), 'k': (Color(0xFFEEF1EA), kN)};
+void ouvrirDoc(String url) => launchUrl(Uri.parse(url.startsWith('http') ? url : '${Api.base}$url'), mode: LaunchMode.externalApplication);
+void infoCartouches(BuildContext context) {
+  Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (ctx) {
+    Widget lig(String l, String v) => Padding(padding: const EdgeInsets.only(top: 6), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(l.toUpperCase(), style: texte(11, c: kG, w: FontWeight.w700).copyWith(letterSpacing: .5)), Text(v, style: texte(14))]));
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Text('Compatible, remanufacturée ou d’origine ?', style: titre(24))),
+            const SizedBox(width: 10),
+            GestureDetector(onTap: () => Navigator.of(ctx).pop(), child: Container(width: 40, height: 40, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: kN, width: 1.5)), child: const Icon(Icons.close, size: 20, color: kN))),
+          ]),
+          const SizedBox(height: 6),
+          Text('Les trois impriment pareil dans ton imprimante. Ce qui change : d’où vient la cartouche, son prix et sa garantie.', style: texte(14, c: kG)),
+          const SizedBox(height: 14),
+          Container(
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
+            child: Column(children: [
+              for (var n = 0; n < _typesInfo.length; n++)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  decoration: BoxDecoration(border: n == 0 ? null : const Border(top: BorderSide(color: Color(0xFFEEF1EA)))),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2), decoration: BoxDecoration(color: _stBadge[_typesInfo[n].$1]!.$1, borderRadius: BorderRadius.circular(99)), child: Text(_typesInfo[n].$2, style: texte(12, c: _stBadge[_typesInfo[n].$1]!.$2, w: FontWeight.w800))),
+                    lig('C’est quoi ?', _typesInfo[n].$3), lig('Pourquoi la choisir', _typesInfo[n].$4), lig('Garantie', _typesInfo[n].$5),
+                  ]),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          Text.rich(TextSpan(style: texte(13, c: kG), children: [
+            const TextSpan(text: 'Nos cartouches compatibles et remanufacturées viennent de ProLaser, en Vendée. Conseils d’installation : '),
+            WidgetSpan(child: GestureDetector(onTap: () => ouvrirDoc('/documents/prolaser-bien-installer.pdf'), child: Text('Bien installer sa cartouche (PDF)', style: texte(13, w: FontWeight.w700).copyWith(decoration: TextDecoration.underline)))),
+          ])),
+        ]),
+      ),
+    );
+  }));
+}
+
 BoxDecoration _fond(String code, double r) => code == 't' ? BoxDecoration(gradient: _tri, borderRadius: BorderRadius.circular(r)) : BoxDecoration(color: _coul[code] ?? const Color(0xFF6B6F6B), borderRadius: BorderRadius.circular(r));
 
 /// Icône propre à chaque produit (maquette P, mêmes dessins que le site : cartouches-icones.js) :
@@ -115,6 +171,8 @@ class _PageCartouchesState extends State<PageCartouches> {
         const EnteteM('Cartouches et toners', ''),
         Expanded(
           child: ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 30), children: [
+            pastillesCartouches(context),
+            const SizedBox(height: 10),
             Container(
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -319,9 +377,47 @@ class _FicheCartoucheState extends State<FicheCartouche> {
   }
 
   Widget _badge(Map b) {
-    const st = {'v': (Color(0xFFE4F7D0), Color(0xFF2E6B00)), 'o': (Color(0xFFFFF1D6), Color(0xFF8A5A00)), 'r': (Color(0xFFFFE3E0), Color(0xFFA01010)), 'g': (Color(0xFFF1F3EF), Color(0xFF3A3F3A)), 'k': (kN, kV)};
-    final c = st['${b['c']}'] ?? st['g']!;
-    return Container(margin: const EdgeInsets.only(top: 5, right: 5), padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2), decoration: BoxDecoration(color: c.$1, borderRadius: BorderRadius.circular(99)), child: Text('${b['t']}', style: texte(11, c: c.$2, w: FontWeight.w800)));
+    final c = _stBadge['${b['c']}'] ?? _stBadge['g']!;
+    final i = b['i'] == 1 || b['i'] == true;
+    final w = Container(margin: const EdgeInsets.only(top: 5, right: 5), padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2), decoration: BoxDecoration(color: c.$1, borderRadius: BorderRadius.circular(99)), child: Row(mainAxisSize: MainAxisSize.min, children: [Flexible(child: Text('${b['t']}', style: texte(11, c: c.$2, w: FontWeight.w800))), if (i) ...[const SizedBox(width: 4), _rond('i', d: 15)]]));
+    return i ? GestureDetector(onTap: () => infoCartouches(context), child: w) : w;
+  }
+
+  Widget _garantie(String t) => Container(margin: const EdgeInsets.only(top: 5, right: 5), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(7)), child: Text(t, style: texte(11, c: Colors.white, w: FontWeight.w800)));
+
+  Widget _arg(String t, String s) => Container(width: double.infinity, margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.fromLTRB(13, 10, 13, 10), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: titre(14)), Text(s, style: texte(12.5, c: kG))]));
+
+  List<Widget> _arguments(Map f) {
+    final L = (f['offres'] as List).cast<Map>();
+    if (!L.any((o) => o['gamme'] != 'oem')) return const [];
+    final laser = !['encre', 'tete', 'flacon'].contains('${f['sorte']}'), sw = L.any((o) => o['gamme'] == 'switch' || o['gamme'] == 'switchre');
+    final g = sw ? (laser ? ('Garantie à vie', 'Toners Switch et Switch RE · 1 an en Petit prix') : ('Garantie 3 ans', 'Gammes Switch et Switch RE en jet d’encre · à vie en toner laser')) : ('Garantie 1 an', 'Gamme Petit prix · The Premium Solution');
+    return [const SizedBox(height: 4), _arg(g.$1, g.$2), _arg('Venue de Vendée', 'ProLaser, fabricant vendéen de cartouches depuis 1999'), _arg('Compatibilité garantie', 'Avec les imprimantes listées sur la fiche, garantie par ProLaser')];
+  }
+
+  List<Widget> _documents(Map f) {
+    final D = f['documents'] is List ? (f['documents'] as List).cast<Map>() : const <Map>[];
+    if (D.isEmpty) return const [];
+    return [
+      _lab('DOCUMENTS UTILES'),
+      for (final d in D)
+        GestureDetector(
+          onTap: () => ouvrirDoc('${d['url']}'),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
+            child: Row(children: [
+              Container(width: 34, height: 42, alignment: Alignment.center, decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(7)), child: Text('PDF', style: titre(10.5).copyWith(color: kV))),
+              const SizedBox(width: 10),
+              Expanded(child: Text('${d['titre']}', style: titre(14))),
+              Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6), decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), border: Border.all(color: kN, width: 1.5)), child: Text('Ouvrir', style: titre(12.5))),
+            ]),
+          ),
+        ),
+      for (final d in D.where((d) => '${d['alerte'] ?? ''}'.isNotEmpty))
+        Container(padding: const EdgeInsets.all(11), decoration: BoxDecoration(color: const Color(0xFFFFF6E0), borderRadius: BorderRadius.circular(12)), child: Text.rich(TextSpan(style: texte(12.5), children: [TextSpan(text: 'Imprimante ${f['marque']} : ', style: const TextStyle(fontWeight: FontWeight.w800)), TextSpan(text: '${d['alerte']}')]))),
+    ];
   }
 
   Widget _lab(String t) => Padding(padding: const EdgeInsets.fromLTRB(0, 14, 0, 7), child: Text(t, style: texte(11.5, c: kG, w: FontWeight.w800).copyWith(letterSpacing: 1)));
@@ -353,6 +449,7 @@ class _FicheCartoucheState extends State<FicheCartouche> {
                   const SizedBox(height: 6),
                   Wrap(spacing: 8, runSpacing: 6, children: [
                     for (final t in (f['tags'] as List).skip(1).expand((x) => '$x'.split(' · '))) Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4), decoration: BoxDecoration(color: const Color(0xFFE9ECE6), borderRadius: BorderRadius.circular(99)), child: Text('$t', style: texte(12.5, w: FontWeight.w700))),
+                    if ((f['offres'] as List).any((o) => o is Map && o['gamme'] != 'oem')) Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4), decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(99)), child: Text('Venue de Vendée', style: texte(12.5, c: kV, w: FontWeight.w700))),
                   ]),
                   _lab('COULEUR'),
                   Wrap(spacing: 8, runSpacing: 8, children: [
@@ -389,11 +486,13 @@ class _FicheCartoucheState extends State<FicheCartouche> {
                               Text('${o['titre']}', style: titre(14.5)),
                               // écran 5 de la maquette : la référence pour l'origine, la capacité quand il y en a deux ; le reste se lit sur les mentions
                               if (_sousCourt(o).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(_sousCourt(o), style: texte(12.5, c: kG))),
-                              Wrap(children: [for (final b in (o['badges'] is List ? o['badges'] as List : const [])) _badge(b as Map)]),
+                              Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [for (final b in (o['badges'] is List ? o['badges'] as List : const [])) _badge(b as Map), if ('${o['garantie'] ?? ''}'.isNotEmpty) _garantie('${o['garantie']}')]),
                             ]),
                           ),
                           const SizedBox(width: 9),
                           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                            // Carte Ultime : pastille or « −26 % » (comme sur le site)
+                            if (o['ultime'] == true && o['prixNormal'] is num) Container(margin: const EdgeInsets.only(bottom: 3), padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1), decoration: BoxDecoration(borderRadius: BorderRadius.circular(7), border: Border.all(color: const Color(0xFFA87F22)), gradient: const LinearGradient(colors: [Color(0xFFC9A13B), Color(0xFFF7E08A), Color(0xFFD8B04A), Color(0xFFFFF3BD), Color(0xFFC99A32)])), child: Text('−${(100 - (o['prix'] as num) / (o['prixNormal'] as num) * 100).round()} %', style: titre(11.5))),
                             if (o['prixNormal'] is num) Text(eurosDe((o['prixNormal'] as num).toDouble()), style: texte(11.5, c: kG).copyWith(decoration: TextDecoration.lineThrough)),
                             Text(eurosDe((o['prix'] as num).toDouble()), style: titre(18)),
                             if (o['eco'] is num && (o['eco'] as num) > 0) Text('dont éco-part. ${eurosDe((o['eco'] as num).toDouble())}', style: texte(11, c: kG)),
@@ -405,6 +504,7 @@ class _FicheCartoucheState extends State<FicheCartouche> {
                   if (offre != null && offre!['eco'] is num && (offre!['eco'] as num) > 0)
                     Align(alignment: Alignment.centerLeft, child: Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(6)), child: Text('dont éco-participation ${eurosDe((offre!['eco'] as num).toDouble() * qte)}', style: texte(12.5, w: FontWeight.w700)))),
                   if (f['pro'] == true) Text('Prix pro : remise de 10 % déduite.', style: texte(12.5, c: const Color(0xFF2E6B00), w: FontWeight.w700)),
+                  ..._arguments(f),
                   if ((f['imprimantes'] as List).isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
@@ -416,6 +516,7 @@ class _FicheCartoucheState extends State<FicheCartouche> {
                         ])),
                       ),
                     ),
+                  ..._documents(f),
                   if (erreur != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(erreur!, style: texte(13, c: const Color(0xFFC62828), w: FontWeight.w700))),
                 ]),
         ),

@@ -184,7 +184,7 @@ class Accueil extends StatelessWidget {
                 LayoutBuilder(builder: (ctx, box) {
                   final w = (box.maxWidth - 12) / 2;
                   return Wrap(spacing: 12, runSpacing: 12, children: [
-                      for (final k in familles)
+                      for (final k in F.toutes)
                         if (F.tuiles(k).isNotEmpty)
                           GestureDetector(
                             onTap: () => _voirTout(k),
@@ -196,9 +196,9 @@ class Accueil extends StatelessWidget {
                                 Padding(
                                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
                                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    Text(k == 'saison' && F.nomFamille(k).isNotEmpty ? F.nomFamille(k) : noms[k]!, style: titre(15)),
+                                    Text((k == 'saison' || k.startsWith('l-')) && F.nomFamille(k).isNotEmpty ? F.nomFamille(k) : noms[k] ?? '', style: titre(15)),
                                     const SizedBox(height: 2),
-                                    Text(subs[k]!, maxLines: 2, overflow: TextOverflow.ellipsis, style: texte(12.5, c: kG)),
+                                    Text(subs[k] ?? F.ecrans[k]?.sub ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: texte(12.5, c: kG)),
                                     // l'offre du jour (calendrier de l'avent) concerne cette famille : on le voit dès l'accueil
                                     if (F.tuiles(k).any((t) => aventVautTuile(t.lien, t.nom))) const BadgeAvent(),
                                   ]),
@@ -385,8 +385,8 @@ class LigneAnnonce extends StatelessWidget {
       if (p != null && context.mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => FicheProduit(p)));
       return;
     }
-    final f = RegExp(r'^famille\.html\?f=([a-z]+)').firstMatch(lien)?[1];
-    if (f != null && familles.contains(f)) {
+    final f = RegExp(r'^famille\.html\?f=([a-z0-9-]+)').firstMatch(lien)?[1];
+    if (f != null && Familles.i.estFamille(f)) {
       etat.famille = f;
       etat.aller(1);
       return;
