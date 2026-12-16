@@ -211,7 +211,7 @@ class _PageCartouchesState extends State<PageCartouches> {
           Text('La référence de la cartouche', style: titre(15)),
           Text('Sur la cartouche ou sa boîte : « TN-243 », « 305 », « 603 XL »…', style: texte(13, c: kG)),
           const SizedBox(height: 10),
-          Text('Compatibles, remanufacturées ou d’origine. Compatibles fabriquées par FrenchLab, en Vendée.', style: texte(13, c: kG)),
+          Text('Compatibles, remanufacturées ou d’origine. Compatibles fournies par ProLaser, en Vendée.', style: texte(13, c: kG)),
         ]),
       );
 }
@@ -309,7 +309,10 @@ class _FicheCartoucheState extends State<FicheCartouche> {
       return;
     }
     final l = r.m['lignes'] is List && (r.m['lignes'] as List).isNotEmpty ? (r.m['lignes'] as List).first as Map : const {};
-    etat.ajouter(Ligne('${l['nom'] ?? F?['titre'] ?? 'Cartouche'}', 'Quantité : $qte', 'assets/img/documents.jpg', centimes(r.m['total']), id: '${r.m['id']}', qte: qte));
+    // maquette R : nom de la fiche, couleur et gamme, référence Atelier Mika, éco-participation
+    final eco = l['eco'] is num ? (l['eco'] as num).toDouble() * qte : 0.0;
+    final detail = [if ('${l['variante'] ?? ''}'.isNotEmpty) '${l['variante']}', '$qte × ${eurosDe((o['prix'] as num).toDouble())}', if ('${l['ref'] ?? ''}'.isNotEmpty) 'Réf. ${l['ref']}', if (eco > 0) 'dont éco-participation ${eurosDe(eco)}'].join(' · ');
+    etat.ajouter(Ligne('${F?['titre'] ?? l['nom'] ?? 'Cartouche'}', detail, 'assets/img/documents.jpg', centimes(r.m['total']), id: '${r.m['id']}', qte: qte));
     etat.famille = null;
     etat.aller(2);
     Navigator.of(context).popUntil((r) => r.isFirst);
@@ -393,10 +396,14 @@ class _FicheCartoucheState extends State<FicheCartouche> {
                           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                             if (o['prixNormal'] is num) Text(eurosDe((o['prixNormal'] as num).toDouble()), style: texte(11.5, c: kG).copyWith(decoration: TextDecoration.lineThrough)),
                             Text(eurosDe((o['prix'] as num).toDouble()), style: titre(18)),
+                            if (o['eco'] is num && (o['eco'] as num) > 0) Text('dont éco-part. ${eurosDe((o['eco'] as num).toDouble())}', style: texte(11, c: kG)),
                           ]),
                         ]),
                       ),
                     ),
+                  // maquette R : l'éco-participation, comprise dans le prix
+                  if (offre != null && offre!['eco'] is num && (offre!['eco'] as num) > 0)
+                    Align(alignment: Alignment.centerLeft, child: Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(6)), child: Text('dont éco-participation ${eurosDe((offre!['eco'] as num).toDouble() * qte)}', style: texte(12.5, w: FontWeight.w700)))),
                   if (f['pro'] == true) Text('Prix pro : remise de 10 % déduite.', style: texte(12.5, c: const Color(0xFF2E6B00), w: FontWeight.w700)),
                   if ((f['imprimantes'] as List).isNotEmpty)
                     Padding(
