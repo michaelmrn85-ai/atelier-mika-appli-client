@@ -217,7 +217,7 @@ class Accueil extends StatelessWidget {
                               width: w - 3,
                               height: w * 0.62,
                               alignment: Alignment.center,
-                              decoration: BoxDecoration(color: const Color(0xFFF4F5F2), borderRadius: BorderRadius.circular(16)),
+                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
                               child: Row(mainAxisSize: MainAxisSize.min, children: [iconeCartouche('encre', const ['n'], h: w * .3), SizedBox(width: w * .05), iconeCartouche('flacon', const ['c'], h: w * .3), SizedBox(width: w * .05), iconeCartouche('toner', const ['m'], h: w * .28)]),
                             ),
                             Padding(
