@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'fichiers.dart';
+import 'familles.dart';
 
-/// Flyers et cartes de visite : écran « Mes fichiers » (plusieurs fichiers, validés un par un)
+/// Ancien écran flyers / cartes : ils s'ouvrent maintenant depuis la famille « Supports com' » (catalogue de la Gestion).
+/// Fichier conservé uniquement pour ne rien casser ; peut être supprimé.
 class Support extends StatelessWidget {
-  final String type; // flyers | cartes
+  final String type;
   const Support({super.key, required this.type});
   @override
-  Widget build(BuildContext context) => MesFichiers(ProdSupport(type));
+  Widget build(BuildContext context) => const PageFamille('supports');
 }

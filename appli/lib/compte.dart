@@ -1,3 +1,4 @@
+import 'tutoriel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -215,7 +216,8 @@ class _CompteState extends State<Compte> {
                 child: Column(children: [
                   if (differe != null) _rangee('${(differe!['charte'] as Map?)?['etat'] == 'validee' ? 'Mon compte différé' : 'Charte 2027 · compte différé'}', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CharteEcran(donnees: differe))).then((_) => _differe()), bas: true),
                   _rangee('Mes commandes', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommandesEcran())), bas: true),
-                  _rangee('Mes informations', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfosEcran())).then((_) => setState(() {})), bas: false),
+                  _rangee('Mes informations', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfosEcran())).then((_) => setState(() {})), bas: true),
+                  _rangee('Revoir le tutoriel', () => Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const TutorielCommande())), bas: false),
                 ]),
               ),
               espace(26),

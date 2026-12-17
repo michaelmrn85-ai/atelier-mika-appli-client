@@ -5,6 +5,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
+import 'apercu_bat.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'commun.dart';
@@ -96,6 +97,7 @@ class _CommandeDetailState extends State<CommandeDetail> {
   Map get o => etat.commandesWeb.where((w) => w['cle'] == widget.o['cle']).firstOrNull ?? widget.o;
   String _vu = '';
   Map? batV2;
+  List detailsBat = const [];
   String get _idCmd => '${o['cle'] ?? ''}'.replaceFirst(RegExp(r'^\w+:'), '');
   Map? get bat => batV2;
 
@@ -131,20 +133,24 @@ class _CommandeDetailState extends State<CommandeDetail> {
     final l = (r.json['bats'] is List) ? r.json['bats'] as List : const [];
     for (final x in l) {
       if (x is Map && '${x['id']}' == _idCmd && x['bat'] is Map) {
-        setState(() => batV2 = x['bat'] as Map);
+        setState(() {
+          batV2 = x['bat'] as Map;
+          detailsBat = x['details'] is List ? x['details'] as List : const [];
+        });
         return;
       }
     }
   }
 
   Future<void> _voirBat() async {
-    final r = await Api.get('/api/bat-v2/${Uri.encodeComponent(_idCmd)}/fichier');
+    final signe = bat?['signe'] == true && bat?['statut'] == 'accepte';
+    final r = await Api.get('/api/bat-v2/${Uri.encodeComponent(_idCmd)}/fichier${signe ? '?signe=1' : ''}');
     if (!mounted) return;
     if (!r.ok) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le BAT n’est pas disponible pour le moment.')));
       return;
     }
-    final nom = (bat?['nomFichier'] ?? 'bat.pdf').toString();
+    final nom = signe ? 'BAT-signe.pdf' : (bat?['nomFichier'] ?? 'bat.pdf').toString();
     final f = File('${(await getTemporaryDirectory()).path}/${nom.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')}');
     await f.writeAsBytes(r.octets);
     await OpenFilex.open(f.path);
@@ -230,7 +236,16 @@ class _CommandeDetailState extends State<CommandeDetail> {
           espace(10),
           Text(attente ? 'Vérifiez le texte, les couleurs et le format avant l’impression.' : (bat!['statut'] == 'accepte' ? 'Vous avez accepté ce BAT.' : bat!['statut'] == 'refuse' ? 'Vous avez demandé des corrections.' : 'BAT envoyé.'), style: texte(14, c: kG)),
           if ((bat!['commentaire'] ?? '').toString().isNotEmpty) ...[espace(6), Text('Message de l’atelier : ${bat!['commentaire']}', style: texte(13.5))],
-          if (bat!['fichier'] == true) ...[espace(10), BoutonContour('Voir le BAT', _voirBat, noir: true)],
+          if (bat!['fichier'] == true || bat!['signe'] == true) ...[
+            espace(10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: ApercuBat(key: ValueKey('${_idCmd}|${bat!['n']}|${bat!['statut']}'), idCommande: _idCmd, nomFichier: '${bat!['nomFichier'] ?? ''}', signe: bat!['signe'] == true && bat!['statut'] == 'accepte', onVoir: _voirBat),
+            ),
+          ],
+          espace(10),
+          DetailsBat(detailsBat),
+          if (bat!['fichier'] == true || bat!['signe'] == true) ...[BoutonContour(bat!['signe'] == true && bat!['statut'] == 'accepte' ? 'Voir mon BAT signé' : 'Voir le BAT', _voirBat, noir: true)],
           if (attente) ...[
             espace(12),
             if (refus) ...[

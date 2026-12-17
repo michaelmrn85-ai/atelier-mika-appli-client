@@ -1,3 +1,4 @@
+import 'apercu.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
@@ -10,7 +11,8 @@ import 'commun.dart';
 import 'ajuster.dart';
 import 'voir_fichier.dart';
 import 'avent.dart';
-import 'supports_data.dart';
+import 'verifier_fichier.dart';
+import 'tutoriel.dart';
 
 /// Écran « Mes fichiers » commun à tous les produits (maquettes I2 à I5) :
 /// le client dépose un ou plusieurs fichiers ; chaque fichier est une carte en menu déroulant avec ses options,
@@ -18,20 +20,28 @@ import 'supports_data.dart';
 class Fic {
   String chemin, nom;
   final String origine, nomOrigine;
-  final int pages;
+  int pages; // pages imprimées (le fichier moins les pages retirées par le client)
+  String plage = ''; // « 1-3, 5 » : pages à imprimer quand le client en a retiré, '' = tout
   final Map<String, dynamic> c;
   bool ok = false, ouvert = false, ajuste = false;
   String? erreur;
   Fic(this.chemin, this.nom, this.pages, this.c) : origine = chemin, nomOrigine = nom;
 }
 
+/// Envoi d'une commande : toujours la même route (le prix est recalculé par le serveur)
+Future<Rep> _creerV2(Map<String, dynamic> ligne, Fic f) async =>
+    Api.envoyer('/api/commande-v2/creer', {'lignes': jsonEncode([ligne]), 'canal': 'appli', 'panierId': await Api.panierId()}, f.chemin, f.nom);
+
 abstract class Prod {
+  String get apercu => '';
   String get libelle; // barre du haut quand il n'y a pas de fichier
   String? get intro => null; // texte sous le titre (livret, brochure, dépliant)
   String get image;
   String get delai => 'sous 24 h';
   List<String> get ext;
   bool get pdfSeul => false;
+  /// Le client regarde chaque page avant de configurer et peut en retirer de l'impression
+  bool get verifPages => false;
   Map<String, dynamic> defaut(int pages);
   List<Widget> options(BuildContext ctx, Map<String, dynamic> c, int pages, VoidCallback maj);
   int prix(Map<String, dynamic> c, int pages);
@@ -225,6 +235,10 @@ String pl(int n, String mot) => '$n $mot${n > 1 ? 's' : ''}';
 // ---------------------------------------------------------------- impression, plans, affiches
 
 class ProdImpression extends Prod {
+  @override
+  bool get verifPages => true;
+  @override
+  String get apercu => grand ? '' : 'marges';
   final String type; // documents | plans | affiches
   ProdImpression(this.type);
   @override
@@ -322,170 +336,22 @@ class ProdImpression extends Prod {
   Future<Rep> envoyer(Fic f) async {
     final c = f.c;
     final fmt = formats[c['format']].toLowerCase();
-    final meta = [
-      {
-        'format': fmt, 'papier': grand ? (type == 'affiches' ? '180g' : '90g') : _pap[c['papier'] ?? 0], 'bord': grand ? 'sans_bord' : 'avec_bord', 'categorie': fmt, 'quantite': c['qte'],
-        'recto': !grand && c['impression'] == 1 ? 'recto_verso' : 'recto', 'couleur': grand || c['couleur'] == 0 ? 'couleur' : 'nb', 'pagesCouleur': [],
-        'orientation': 'auto', 'taille': 'adaptee', 'pages': f.pages, 'plage': '', 'plastification': !grand && c['finition'] == 1,
-        'reliure': !grand && c['finition'] == 2, 'reliureType': c['reliureType'] == 1 ? 'transparentes' : 'classique', 'finitions': !grand && c['finition'] == 2 && c['reliureType'] != 1 ? ['couverture'] : [],
-      }
-    ];
-    return Api.envoyer('/api/upload', {'meta': jsonEncode(meta), 'panierId': await Api.panierId(), 'parcours': 'impression', 'intention': 'precommande'}, f.chemin, f.nom);
+    return _creerV2(grand
+        ? {'nature': 'grand', 'type': type == 'affiches' ? 'affiche' : 'plan', 'format': fmt, 'orient': 'auto', 'echelle': 'adaptee', 'plage': f.plage, 'qte': c['qte']}
+        : {
+            'nature': 'doc', 'format': fmt, 'papier': _pap[c['papier'] ?? 0], 'mode': c['couleur'] == 0 ? 'couleur' : 'nb', 'recto': c['impression'] == 1 ? 'recto_verso' : 'recto',
+            'plage': f.plage, 'qte': c['qte'], 'plastif': c['finition'] == 1, 'reliure': c['finition'] == 2, 'rtype': c['reliureType'] == 1 ? 'transparentes' : 'classique',
+          }, f);
   }
   @override
   Ligne ligne(Fic f, int net, String id) => Ligne(grand ? (type == 'affiches' ? 'Affiches' : 'Plans') : 'Impression de documents', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: f.c['qte']);
 }
 
-// ---------------------------------------------------------------- flyers et cartes de visite
-
-class ProdSupport extends Prod {
-  final String type; // flyers | cartes
-  ProdSupport(this.type);
-  @override
-  Zone? zone(Map<String, dynamic> c) {
-    final x = sup(c);
-    if (flyers) {
-      final k = x.cle;
-      final d = k.contains('_a6') ? (105.0, 148.0) : k.contains('_dl') ? (99.0, 210.0) : k.contains('_a4') ? (210.0, 297.0) : (148.0, 210.0);
-      return Zone(d.$1, d.$2, 2, false, x.label);
-    }
-    final rond = x.cle.contains('carre') || x.cle.endsWith('_rond');
-    return Zone(rond ? 55.0 : 85.0, 55.0, 2, false, 'Carte de visite');
-  }
-  bool get flyers => type == 'flyers';
-  @override
-  String get delai => flyers ? '5 jours' : '3 jours';
-  List<(String, bool Function(Sup))> get formes => flyers
-      ? [
-          ('A6', (x) => x.cle.contains('_a6')),
-          ('A5', (x) => x.cle.contains('_a5')),
-          ('DL', (x) => x.cle.contains('_dl')),
-          ('A4', (x) => x.cle.contains('_a4')),
-        ]
-      : [
-          ('Coins droits', (x) => x.cle.startsWith('carte_') && !x.cle.contains('arrondi') && !x.cle.contains('carre') && !x.cle.contains('rond')),
-          ('Coins arrondis', (x) => x.cle.contains('arrondi')),
-          ('Carrées', (x) => x.cle.contains('carre')),
-          ('Rondes', (x) => x.cle.endsWith('_rond')),
-        ];
-  List<Sup> opts(Map<String, dynamic> c) => supports.where((x) => (flyers ? x.cle.startsWith('flx_') : x.cle.startsWith('carte_')) && formes[c['forme']].$2(x)).toList();
-  Sup sup(Map<String, dynamic> c) {
-    final o = opts(c);
-    return o[(c['option'] as int).clamp(0, o.length - 1)];
-  }
-
-  @override
-  String get libelle => flyers ? 'Mes flyers' : 'Mes cartes de visite';
-  @override
-  String get image => 'assets/img/${flyers ? 'flyers' : 'cartes'}.jpg';
-  @override
-  List<String> get ext => ['pdf', 'jpg', 'jpeg', 'png', 'tif', 'tiff'];
-  @override
-  Map<String, dynamic> defaut(int pages) => {'forme': 0, 'option': 0, 'face': 1, 'qi': 1};
-  @override
-  int qte(Map<String, dynamic> c) => Tarifs.qtesSupport[c['qi']];
-  bool rv(Map<String, dynamic> c) => c['face'] == 1 && sup(c).rv.isNotEmpty;
-  @override
-  int prix(Map<String, dynamic> c, int pages) => Tarifs.support(sup(c).cle, rv(c), qte(c));
-  @override
-  String resume(Map<String, dynamic> c, int pages) => '${sup(c).label} · ${rv(c) ? 'recto-verso' : 'recto'} · × ${qte(c)}';
-
-  String _papier(Sup s) => s.papier.isNotEmpty ? s.papier : (s.cle.contains('350') ? '350 g mat' : 'Papier standard de l’atelier');
-
-  void _choisirPapier(BuildContext ctx, Map<String, dynamic> c, VoidCallback maj) {
-    showModalBottomSheet(
-      context: ctx,
-      backgroundColor: Colors.white,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (b) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
-          child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 16, 16, 12), children: [
-            Text('Papier et finition', style: titre(17)),
-            const SizedBox(height: 10),
-            for (final (i, o) in opts(c).indexed)
-              GestureDetector(
-                onTap: () {
-                  c['option'] = i;
-                  maj();
-                  Navigator.pop(b);
-                },
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
-                  decoration: BoxDecoration(color: c['option'] == i ? kD : null, border: Border.all(color: c['option'] == i ? kN : kT, width: c['option'] == i ? 2 : 1.5), borderRadius: BorderRadius.circular(16)),
-                  child: Row(children: [
-                    Pastille(c['option'] == i),
-                    const SizedBox(width: 12),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(_papier(o), style: titre(14.5)),
-                      Text('Délai ${o.delai}${o.rv.isEmpty ? ' · recto seul' : ''}', style: texte(12.5, c: kG)),
-                    ])),
-                    Text('dès ${euros((o.recto.first * 100).round())}', style: texte(12.5, w: FontWeight.w700)),
-                  ]),
-                ),
-              ),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  @override
-  List<Widget> options(BuildContext ctx, Map<String, dynamic> c, int pages, VoidCallback maj) {
-    final s = sup(c);
-    return [
-      Row(children: [
-        SegC(flyers ? 'Format' : 'Forme', [for (final f in formes) f.$1], c['forme'], (i) {
-          c['forme'] = i;
-          c['option'] = 0;
-          maj();
-        })
-      ]),
-      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('PAPIER ET FINITION', style: texte(11.5, c: kG, w: FontWeight.w700)),
-        const SizedBox(height: 6),
-        GestureDetector(
-          onTap: () => _choisirPapier(ctx, c, maj),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
-            decoration: BoxDecoration(color: kD, border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(14)),
-            child: Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_papier(s), style: titre(13.5)),
-                Text('Délai ${s.delai}${s.rv.isEmpty ? ' · recto seul' : ''}', style: texte(12, c: kG)),
-              ])),
-              const Icon(Icons.expand_more, size: 22),
-            ]),
-          ),
-        ),
-      ]),
-      if (s.rv.isNotEmpty) Row(children: [SegC('Impression', const ['Recto', 'Recto-verso'], c['face'], (i) { c['face'] = i; maj(); })]),
-      Row(children: [SegC('Quantité', [for (final q in Tarifs.qtesSupport) '$q'], c['qi'], (i) { c['qi'] = i; maj(); })]),
-    ];
-  }
-
-  @override
-  Future<Rep> envoyer(Fic f) async {
-    final c = f.c;
-    final s = sup(c);
-    return Api.envoyer('/api/upload', {
-      'meta': jsonEncode([{'format': s.cle, 'categorie': s.cle, 'quantite': qte(c), 'papier': '80g'}]),
-      'support': jsonEncode({'support': s.cle, 'type': s.label, 'recto': rv(c) ? 'recto_verso' : 'recto', 'quantite': qte(c)}),
-      'panierId': await Api.panierId(),
-      'parcours': 'support',
-      'intention': 'precommande',
-    }, f.chemin, f.nom);
-  }
-
-  @override
-  Ligne ligne(Fic f, int net, String id) => Ligne(flyers ? 'Flyers' : 'Cartes de visite', '${resume(f.c, f.pages)} · ${f.nom}', image, net, id: id, qte: qte(f.c));
-}
-
 // ---------------------------------------------------------------- livret (A5), brochure ou catalogue (A4)
 
 class ProdLivret extends Prod {
+  @override
+  String get apercu => 'pli';
   final bool brochure; // false = livret A5 ; true = brochure ou catalogue A4
   ProdLivret(this.brochure);
   String get fmt => brochure ? 'A4' : 'A5';
@@ -502,7 +368,7 @@ class ProdLivret extends Prod {
   @override
   bool get pdfSeul => true;
   @override
-  Map<String, dynamic> defaut(int pages) => {'pages': ((pages / 4).ceil() * 4).clamp(8, 60), 'couv': '200g', 'couvNb': false, 'inter': '80g', 'intNb': false, 'qte': brochure ? 10 : 25};
+  Map<String, dynamic> defaut(int pages) => {'pages': ((pages / 4).ceil() * 4).clamp(8, 60), 'couv': '200g', 'couvNb': false, 'inter': '80g', 'intNb': false, 'qte': 1};
   @override
   int qte(Map<String, dynamic> c) => c['qte'];
   @override
@@ -533,21 +399,10 @@ class ProdLivret extends Prod {
   @override
   Future<Rep> envoyer(Fic f) async {
     final c = f.c;
-    final nm = (bool nb) => nb ? 'N&B' : 'couleur';
-    final sp = {
-      'support': 'brochure_atelier', 'type': 'Brochure à l’atelier', if (!brochure) 'livret': 'Livret', 'formatAtelier': brochure ? 'a4' : 'a5',
-      'format': brochure ? 'A4 (feuille A3 pliée)' : 'A5 (feuille A4 pliée)', 'pages': c['pages'], 'couverture': c['couv'], 'interieur': c['inter'],
-      'couleurCouverture': c['couvNb'] ? 'nb' : 'couleur', 'couleurInterieur': c['intNb'] ? 'nb' : 'couleur', 'quantite': c['qte'], 'recto': 'recto_verso',
-      'papier': 'Couverture ${_g(c['couv'])} ${nm(c['couvNb'])}', 'grammage': 'Intérieur ${_g(c['inter'])} ${nm(c['intNb'])}',
-      'detail': '${c['pages']} pages · agrafée · bords blancs 2–3 mm acceptés',
-    };
-    return Api.envoyer('/api/upload', {
-      'meta': jsonEncode([{'quantite': c['qte'], 'recto': 'recto_verso', 'face': 'recto_verso', 'fichiers': 'un'}]),
-      'support': jsonEncode(sp),
-      'panierId': await Api.panierId(),
-      'parcours': 'support',
-      'intention': 'precommande',
-    }, f.chemin, f.nom);
+    return _creerV2({
+      'nature': 'replie', 'type': brochure ? 'catalogue' : 'livret', 'pages': c['pages'], 'couleur': c['intNb'] ? 'nb' : 'couleur', 'couvertureCouleur': !c['couvNb'],
+      'papier': (c['couv'] as String).replaceAll('g', ''), 'papierInterieur': (c['inter'] as String).replaceAll('g', ''), 'qte': c['qte'],
+    }, f);
   }
 
   @override
@@ -557,6 +412,8 @@ class ProdLivret extends Prod {
 // ---------------------------------------------------------------- dépliant (feuille pliée en deux)
 
 class ProdDepliant extends Prod {
+  @override
+  String get apercu => 'pli';
   @override
   String get libelle => 'Dépliant';
   @override
@@ -568,7 +425,7 @@ class ProdDepliant extends Prod {
   @override
   bool get pdfSeul => true;
   @override
-  Map<String, dynamic> defaut(int pages) => {'a3': false, 'papier': '120g', 'nb': false, 'qte': 100};
+  Map<String, dynamic> defaut(int pages) => {'a3': false, 'papier': '120g', 'nb': false, 'qte': 1};
   @override
   int qte(Map<String, dynamic> c) => c['qte'];
   @override
@@ -592,18 +449,10 @@ class ProdDepliant extends Prod {
   @override
   Future<Rep> envoyer(Fic f) async {
     final c = f.c;
-    final sp = {
-      'support': 'depliant_atelier', 'type': 'Dépliant à l’atelier', 'formatAtelier': c['a3'] ? 'a4' : 'a5',
-      'format': c['a3'] ? 'A4 (feuille A3 pliée)' : 'A5 (feuille A4 pliée)', 'papier': (c['papier'] as String).replaceAll('g', ' g'), 'couleur': c['nb'] ? 'nb' : 'couleur',
-      'quantite': c['qte'], 'recto': 'recto_verso', 'grammage': '', 'detail': 'Plié en deux · ${c['nb'] ? 'noir et blanc' : 'couleur'} · bords blancs 2–3 mm acceptés',
-    };
-    return Api.envoyer('/api/upload', {
-      'meta': jsonEncode([{'quantite': c['qte'], 'recto': 'recto_verso', 'face': 'recto_verso', 'fichiers': 'un'}]),
-      'support': jsonEncode(sp),
-      'panierId': await Api.panierId(),
-      'parcours': 'support',
-      'intention': 'precommande',
-    }, f.chemin, f.nom);
+    return _creerV2({
+      'nature': 'replie', 'type': 'depliant', 'format': c['a3'] ? 'a4' : 'a5', 'pages': 2, 'couleur': c['nb'] ? 'nb' : 'couleur',
+      'papier': (c['papier'] as String).replaceAll('g', ''), 'qte': c['qte'],
+    }, f);
   }
 
   @override
@@ -657,13 +506,7 @@ class ProdPhoto extends Prod {
   Future<Rep> envoyer(Fic f) async {
     final c = f.c;
     final k = cles[c['taille']];
-    return Api.envoyer('/api/upload', {
-      'meta': jsonEncode([{'quantite': c['qte'], 'format': k, 'bord': c['marge'] == 0 ? 'avec_bord' : 'sans_bord'}]),
-      'support': jsonEncode({'support': k, 'type': 'Photo ${tailles[c['taille']]} brillant', 'quantite': c['qte'], 'recto': 'recto'}),
-      'panierId': await Api.panierId(),
-      'parcours': 'support',
-      'intention': 'precommande',
-    }, f.chemin, f.nom);
+    return _creerV2({'nature': 'photo', 'format': k.replaceAll('photo_', '').replaceAll('_brillant', ''), 'qte': c['qte'], 'bord': c['marge'] == 0 ? 'avec_bord' : 'sans_bord'}, f);
   }
   @override
   Ligne ligne(Fic f, int net, String id) => Ligne('Impression photos', '${f.nom} · ${resume(f.c, f.pages)}', image, net, id: id, qte: f.c['qte']);
@@ -672,6 +515,8 @@ class ProdPhoto extends Prod {
 // ---------------------------------------------------------------- produit créé dans la Gestion (Support com'), sans écran écrit dans l'appli
 
 class ProdGestion extends Prod {
+  @override
+  String get apercu => 'perdu';
   final Map g; // {produit, format, variantes: [{ref, impressionLib, support, qte, ttc, promo, actifAppli}]}
   ProdGestion(this.g);
   List<Map> get vars => [for (final v in (g['variantes'] as List? ?? [])) if (v is Map && v['actifAppli'] != false && v['ttc'] is num) v];
@@ -726,6 +571,7 @@ class ProdGestion extends Prod {
     if (v == null) return Rep(400, {'erreur': 'Ce produit n’est plus disponible.'}, const []);
     return Api.envoyer('/api/commande-v2/creer', {
       'lignes': jsonEncode([{'ref': v['ref'], 'qte': 1}]),
+      'canal': 'appli',
       'panierId': await Api.panierId(),
     }, f.chemin, f.nom);
   }
@@ -736,6 +582,8 @@ class ProdGestion extends Prod {
 // ---------------------------------------------------------------- bâche (vendue au m²)
 
 class ProdBache extends Prod {
+  @override
+  String get apercu => 'perdu';
   @override
   Zone? zone(Map<String, dynamic> c) => null;
   @override
@@ -824,6 +672,7 @@ class _MesFichiersState extends State<MesFichiers> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => Tutoriel.premiereFois(context)); // tutoriel de la toute première commande
     Tarifs.charger().then((_) => mounted ? setState(() {}) : null);
     Tarifs.chargerBache().then((_) => mounted ? setState(() {}) : null);
   }
@@ -835,22 +684,18 @@ class _MesFichiersState extends State<MesFichiers> {
     for (final f in r.files) {
       if (f.path == null) continue;
       final n = await compterPages(f.path!);
-      final c = p.defaut(n);
-      final pr = p;
-      if (pr is ProdSupport && pr.flyers) {
-        // Flyers : 1 page = recto, 2 pages = recto verso ; confirmation, refus au-delà
-        if (n > 2) {
-          if (mounted) await _fenetreFlyer('Un flyer fait 1 ou 2 pages', 'Votre fichier « ${f.name} » contient $n pages. Envoyez un PDF d’une page (recto) ou de deux pages (recto verso).', null, 'Choisir un autre fichier');
-          continue;
-        }
+      var gardees = n;
+      var plage = '';
+      if (p.verifPages && n > 1 && f.path!.toLowerCase().endsWith('.pdf')) {
         if (!mounted) return;
-        final rv = n == 2;
-        final ok = await _fenetreFlyer(rv ? 'Flyer recto verso' : 'Flyer recto seul',
-            rv ? 'Votre fichier contient 2 pages : le flyer sera imprimé en recto verso, la page 1 au recto et la page 2 au verso.' : 'Votre fichier contient 1 page : le flyer sera imprimé en recto seul, le verso restera blanc.', 'Je confirme', 'Changer de fichier');
-        if (!ok) continue;
-        c['face'] = rv ? 1 : 0;
+        // Étape « Vérifie ton fichier » : le client regarde chaque page avant de configurer
+        final retirees = await Navigator.of(context).push<Set<int>>(MaterialPageRoute(builder: (_) => VerifierFichier(chemin: f.path!, nom: f.name, pages: n)));
+        if (retirees == null) continue;
+        gardees = n - retirees.length;
+        plage = VerifierFichier.plage(n, retirees);
       }
-      nouveaux.add(Fic(f.path!, f.name, n, c));
+      final c = p.defaut(gardees);
+      nouveaux.add(Fic(f.path!, f.name, gardees, c)..plage = plage);
     }
     if (nouveaux.isEmpty || !mounted) return;
     setState(() {
@@ -860,23 +705,6 @@ class _MesFichiersState extends State<MesFichiers> {
       fics.addAll(nouveaux);
       nouveaux.first.ouvert = true;
     });
-  }
-
-  Future<bool> _fenetreFlyer(String titreF, String corps, String? oui, String non) async {
-    final r = await showDialog<bool>(
-      context: context,
-      builder: (b) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text(titreF, style: titre(19)),
-        content: Text(corps, style: texte(14.5)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(b, false), child: Text(non, style: texte(14, c: kG, w: FontWeight.w700))),
-          if (oui != null) TextButton(onPressed: () => Navigator.pop(b, true), child: Text(oui, style: texte(14, c: kN, w: FontWeight.w800))),
-        ],
-      ),
-    );
-    return r ?? false;
   }
 
   void _ouvrir(Fic f) => setState(() {
@@ -1029,6 +857,7 @@ class _MesFichiersState extends State<MesFichiers> {
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               for (final w in p.options(context, f.c, f.pages, maj)) ...[w, const SizedBox(height: 11)],
+              ApercuRendu(f.chemin, p.apercu, f.pages, key: ValueKey(f.chemin)),
               if (_peutAjuster(f)) ...[_boutonAjuster(f), const SizedBox(height: 11)],
               if (f.erreur != null) ...[Text(f.erreur!, style: texte(13, c: const Color(0xFFB3261E), w: FontWeight.w700)), const SizedBox(height: 11)],
               GestureDetector(

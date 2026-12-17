@@ -37,12 +37,10 @@ class _DevisState extends State<Devis> {
       envoi = true;
       erreur = null;
     });
-    final r = await Api.envoyer('/api/upload', {
-      'meta': '[]',
-      'support': jsonEncode({'type': widget.produit, 'quantite': int.tryParse(qte.text.trim()) ?? 0, 'detail': detail.text.trim()}),
+    final r = await Api.envoyer('/api/commande-v2/creer', {
+      'lignes': jsonEncode([{'nature': 'devis', 'type': widget.produit, 'quantite': int.tryParse(qte.text.trim()) ?? 0, 'detail': detail.text.trim()}]),
+      'canal': 'appli',
       'panierId': await Api.panierId(),
-      'parcours': 'devis',
-      'intention': 'devis',
     }, null, null);
     if (!r.ok || r.m['id'] == null) {
       if (mounted) setState(() {

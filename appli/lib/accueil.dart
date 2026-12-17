@@ -3,7 +3,6 @@ import 'commun.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'deposer.dart';
-import 'support.dart';
 import 'devis.dart';
 import 'fichiers.dart';
 import 'compte_ecrans.dart';
@@ -41,7 +40,7 @@ class Accueil extends StatelessWidget {
     final k = c.photo.isNotEmpty ? '' : c.img;
     if (k == 'documents.jpg') return () => const Deposer();
     if (k == 'photos.jpg') return () => MesFichiers(ProdPhoto());
-    if (k == 'flyers.jpg') return () => const Support(type: 'flyers');
+    if (k == 'flyers.jpg') return () => const PageFamille('supports');
     if (k == 'plans.jpg') return () => const Deposer(type: 'plans');
     return null;
   }

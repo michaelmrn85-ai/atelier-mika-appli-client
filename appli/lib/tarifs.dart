@@ -1,5 +1,4 @@
 import 'api.dart';
-import 'supports_data.dart';
 
 /// Tarifs d'impression de documents : lus en direct sur le serveur (/api/tarifs, les mêmes que la Gestion et le site).
 /// Prix TTC au centime ; le prix définitif est recalculé par le serveur avec le vrai nombre de pages du fichier.
@@ -76,25 +75,6 @@ class Tarifs {
       if (couverture) t += _c(0.35 * qte);
     }
     return t;
-  }
-
-  // ---------- supports de communication (flyers, cartes de visite) ----------
-  static const qtesSupport = [50, 100, 250, 500, 1000];
-  // Noms des prix dans la Gestion : [recto, recto-verso]
-  static const nomsSupport = {
-    'flyer_a6': ['Flyer A6 Recto', 'Flyer A6 Recto/Verso'],
-    'flyer_a5': ['Flyer A5 Recto', 'Flyer A5 Recto/Verso'],
-    'carte_droit': ['Carte de visite Recto', 'Carte de visite Recto/Verso'],
-    'carte_arrondi': ['Carte de visite Recto coins arrondis', 'Carte de visite Recto/Verso coins arrondis'],
-  };
-  /// Prix TTC (centimes) d'un support pour une quantité de la grille : tarif en direct de la Gestion s'il existe, sinon celui du site
-  static int support(String cle, bool rectoVerso, int qte) {
-    final sp = supports.firstWhere((x) => x.cle == cle);
-    final i = qtesSupport.indexOf(qte) < 0 ? 0 : qtesSupport.indexOf(qte);
-    final tab = rectoVerso && sp.rv.isNotEmpty ? sp.rv : sp.recto;
-    final noms = nomsSupport[cle];
-    final v = noms == null ? null : _prix['${noms[rectoVerso && sp.rv.isNotEmpty ? 1 : 0]} — $qte ex.'];
-    return (((v is num ? v.toDouble() : tab[i])) * 100).round();
   }
 
   // ---------- plans (90 g) et affiches (180 g) au traceur ----------
