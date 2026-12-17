@@ -320,12 +320,12 @@ class _CharteEcranState extends State<CharteEcran> {
     final role = '${moi['role'] ?? ''}';
     void voir() {
       if (role == 'tresorier' || role == 'comptable') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TresorierEcran()));
-      if (role == 'gestionnaire' || role == 'adjoint') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GestionnaireEcran()));
+      if (role == 'gestionnaire') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GestionnaireEcran()));
       if (role == 'collaborateur') Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CollaborateurEcran()));
     }
     final lignes = <Widget>[
       _ligne('Votre rôle', '${moi['roleLib'] ?? ''}', droite: 'Actif'),
-      if (role == 'gestionnaire' || role == 'adjoint') ...[
+      if (role == 'gestionnaire') ...[
         GestureDetector(behavior: HitTestBehavior.opaque, onTap: voir, child: _ligne('Liste des personnes', 'Demandes validées par l’atelier', fleche: true)),
         GestureDetector(behavior: HitTestBehavior.opaque, onTap: voir, child: _ligne('Commandes à valider', 'Celles de vos collaborateurs', fleche: true, bas: false)),
       ] else if (role == 'tresorier') ...[
