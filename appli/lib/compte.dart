@@ -1,3 +1,4 @@
+import 'tutoriel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +10,7 @@ import 'documents.dart';
 import 'compte_ecrans.dart';
 import 'connexion.dart';
 import 'differe.dart';
+import 'ce_que_je_dois.dart';
 
 class Compte extends StatefulWidget {
   const Compte({super.key});
@@ -209,13 +211,22 @@ class _CompteState extends State<Compte> {
                 const SizedBox(width: 10),
                 Expanded(child: _doc(Icons.receipt_long_outlined, 'Factures', 'PDF', 0, () => ouvrirMesFactures(context))),
               ]),
+              espace(10),
+              Row(children: [
+                Expanded(child: _doc(Icons.payments_outlined, 'Ce que je dois', 'Acompte et reste', 0, () => ouvrirCeQueJeDois(context))),
+                const SizedBox(width: 10),
+                const Expanded(child: SizedBox()),
+                const SizedBox(width: 10),
+                const Expanded(child: SizedBox()),
+              ]),
               espace(18),
               Container(
                 decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
                 child: Column(children: [
                   if (differe != null) _rangee('${(differe!['charte'] as Map?)?['etat'] == 'validee' ? 'Mon compte différé' : 'Charte 2027 · compte différé'}', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CharteEcran(donnees: differe))).then((_) => _differe()), bas: true),
                   _rangee('Mes commandes', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommandesEcran())), bas: true),
-                  _rangee('Mes informations', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfosEcran())).then((_) => setState(() {})), bas: false),
+                  _rangee('Mes informations', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfosEcran())).then((_) => setState(() {})), bas: true),
+                  _rangee('Revoir le tutoriel', () => Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const TutorielCommande())), bas: false),
                 ]),
               ),
               espace(26),

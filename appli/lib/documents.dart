@@ -7,6 +7,7 @@ import 'api.dart';
 import 'theme.dart';
 import 'commun.dart';
 import 'etat.dart';
+import 'apercu_bat.dart';
 
 /// Version 3 (maquettes validées le 10/12/2026) : Mes devis (fenêtre du bas), Mes BAT et Mes factures.
 /// Les documents viennent de tous les circuits du serveur (caisse, devis manuels, documents V2, factures auto) : le client voit tout au même endroit.
@@ -522,8 +523,6 @@ class _MesBatState extends State<MesBat> {
       bats = [for (final x in (r.ok && r.m['bats'] is List ? r.m['bats'] as List : const [])) if (x is Map && x['bat'] is Map) x];
       charge = true;
     });
-    final premier = bats.where((x) => x['bat']['statut'] == 'attente' && x['bat']['fichier'] == true).firstOrNull;
-    if (premier != null) _apercu(premier);
     Compteurs.i.charger();
   }
 
@@ -531,7 +530,7 @@ class _MesBatState extends State<MesBat> {
   Future<void> _apercu(Map x) async {
     final nom = '${x['bat']['nomFichier'] ?? ''}'.toLowerCase();
     if (!(nom.endsWith('.png') || nom.endsWith('.jpg') || nom.endsWith('.jpeg'))) return;
-    final r = await Api.get('/api/bat-v2/${Uri.encodeComponent('${x['id']}')}/fichier');
+    final r = await Api.get('/api/bat-v2/${Uri.encodeComponent('${x['id']}')}/fichier${x['bat']['signe'] == true && x['bat']['statut'] == 'accepte' ? '?signe=1' : ''}');
     if (!r.ok || !mounted) return;
     final f = File('${(await getTemporaryDirectory()).path}/bat-${'${x['id']}'.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}.${nom.split('.').last}');
     await f.writeAsBytes(r.octets);
@@ -546,7 +545,7 @@ class _MesBatState extends State<MesBat> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le BAT n’est pas disponible pour le moment.')));
       return;
     }
-    final ext = '${x['bat']['nomFichier'] ?? 'bat.pdf'}'.split('.').last;
+    final ext = x['bat']['signe'] == true && x['bat']['statut'] == 'accepte' ? 'pdf' : '${x['bat']['nomFichier'] ?? 'bat.pdf'}'.split('.').last;
     final f = File('${(await getTemporaryDirectory()).path}/${nom.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')}.$ext');
     await f.writeAsBytes(r.octets);
     await OpenFilex.open(f.path);
@@ -574,43 +573,23 @@ class _MesBatState extends State<MesBat> {
   }
 
   String _titre(Map x) => '${x['titre'] ?? 'Votre commande'}';
-  String _ref(Map x) => 'BAT n°${x['bat']['n'] ?? 1} · ${x['commande'] ?? ''}';
+  String _ref(Map x) => 'BAT n°${x['bat']['num'] ?? x['bat']['n'] ?? 1} · ${x['commande'] ?? ''}';
 
   Widget _grand(Map x) {
-    final id = '${x['id']}', b = x['bat'] as Map, ap = apercus[id];
+    final id = '${x['id']}', b = x['bat'] as Map;
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Container(
-          height: 150,
-          color: const Color(0xFFF2F4F0),
-          child: Stack(children: [
-            Center(
-              child: ap != null
-                  ? Padding(padding: const EdgeInsets.all(12), child: Image.file(ap, fit: BoxFit.contain))
-                  : Container(
-                      width: 92,
-                      height: 122,
-                      decoration: BoxDecoration(color: Colors.white, boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 8, offset: Offset(0, 2))], borderRadius: BorderRadius.circular(3)),
-                      child: const Icon(Icons.picture_as_pdf_outlined, size: 34, color: kG),
-                    ),
-            ),
-            if (b['fichier'] == true)
-              Positioned(
-                right: 10,
-                bottom: 10,
-                child: GestureDetector(
-                  onTap: () => _voir(x),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10), border: Border.all(color: kT)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.open_in_full, size: 14), const SizedBox(width: 6), Text('Voir en grand', style: texte(12.5, w: FontWeight.w700))]),
-                  ),
-                ),
-              ),
-          ]),
-        ),
+        (b['fichier'] == true || b['signe'] == true)
+            ? ApercuBat(
+                key: ValueKey('${id}|${b['n']}|${b['statut']}'),
+                idCommande: id,
+                nomFichier: '${b['nomFichier'] ?? ''}',
+                signe: b['signe'] == true && b['statut'] == 'accepte',
+                onVoir: () => _voir(x),
+              )
+            : Container(height: 120, color: const Color(0xFFF2F4F0), child: Center(child: Text('Aucun fichier joint à ce BAT', style: texte(13, c: kG)))),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -618,6 +597,7 @@ class _MesBatState extends State<MesBat> {
             Text(_titre(x), style: texte(14)),
             if ('${b['commentaire'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Message de l’atelier : ${b['commentaire']}', style: texte(13, c: kG))),
             const SizedBox(height: 12),
+            DetailsBat(x['details'] is List ? x['details'] as List : const []),
             if (refusId == id) ...[
               TextField(controller: texteRefus, maxLines: 3, style: texte(14.5), decoration: InputDecoration(hintText: 'Dites-nous ce qu’il faut corriger', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
               const SizedBox(height: 10),
@@ -675,8 +655,7 @@ class _MesBatState extends State<MesBat> {
                     TitreSection('À valider (${att.length})', s: 17),
                     const SizedBox(height: 10),
                     if (att.isEmpty) Text('Aucun BAT à valider pour le moment.', style: texte(14, c: kG)),
-                    if (att.isNotEmpty) _grand(att.first),
-                    for (final x in att.skip(1)) _petit(x),
+                    for (final x in att) ...[_grand(x), const SizedBox(height: 14)],
                     const SizedBox(height: 20),
                     const TitreSection('Historique', s: 17),
                     const SizedBox(height: 10),
@@ -687,19 +666,21 @@ class _MesBatState extends State<MesBat> {
                         for (final (i, x) in fini.indexed)
                           GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onTap: x['bat']['fichier'] == true ? () => _voir(x) : null,
+                            onTap: x['bat']['fichier'] == true || x['bat']['signe'] == true ? () => _voir(x) : null,
                             child: Container(
                               color: i.isOdd ? const Color(0xFFF7F8F6) : Colors.white,
                               padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
                               child: Row(children: [
                                 Expanded(
                                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    Text('${_titre(x)} · BAT n°${x['bat']['n'] ?? 1}', style: titre(15)),
+                                    Text('${_titre(x)} · BAT n°${x['bat']['num'] ?? x['bat']['n'] ?? 1}', style: titre(15)),
                                     const SizedBox(height: 3),
                                     Row(children: [
                                       Text('${dateFr(x['bat']['envoye'])} · ${x['commande'] ?? ''}', style: texte(12.5, c: kG)),
                                       const SizedBox(width: 8),
                                       pastille(x['bat']['statut'] == 'accepte' ? 'Accepté' : 'Refusé'),
+                                      const SizedBox(width: 8),
+                                      if (x['bat']['fichier'] == true || x['bat']['signe'] == true) Text(x['bat']['signe'] == true && x['bat']['statut'] == 'accepte' ? 'BAT signé (PDF)' : 'Voir le fichier', style: texte(12.5, w: FontWeight.w700).copyWith(decoration: TextDecoration.underline)),
                                     ]),
                                   ]),
                                 ),

@@ -49,11 +49,28 @@ class _CoquilleState extends State<Coquille> {
     }
   }
 
+  // Suivi de commande : relu au retour dans l'appli, puis toutes les 30 s tant qu'une commande est en cours
+  Timer? _minuteurSuivi;
+  late final AppLifecycleListener _cycle;
+
   @override
   void initState() {
     super.initState();
     _lirePlace();
     _demarrer();
+    _cycle = AppLifecycleListener(onResume: etat.actualiserSuivi);
+    _minuteurSuivi = Timer.periodic(const Duration(seconds: 30), (_) {
+      final visible = WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused;
+      final enCours = etat.commande != null || etat.commandesWeb.any((w) => w['termine'] != true);
+      if (visible && enCours) etat.actualiserSuivi();
+    });
+  }
+
+  @override
+  void dispose() {
+    _minuteurSuivi?.cancel();
+    _cycle.dispose();
+    super.dispose();
   }
 
   /// Écran « M » tant que la Gestion n'a pas répondu et que toutes les images de l'accueil (et du pop-up) ne sont pas chargées

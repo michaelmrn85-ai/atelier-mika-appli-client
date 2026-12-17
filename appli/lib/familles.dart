@@ -6,7 +6,6 @@ import 'commun.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'deposer.dart';
-import 'support.dart';
 import 'fichiers.dart';
 import 'tarifs.dart';
 import 'avent.dart';
@@ -306,8 +305,7 @@ Widget? ecranDe(Tuile t) {
     return const Deposer();
   }
   if (l.startsWith('commander.html')) {
-    if (l.contains('p=cv')) return const Support(type: 'cartes');
-    if (l.contains('p=flyer')) return const Support(type: 'flyers');
+    if (l.contains('p=cv') || l.contains('p=flyer')) return const PageFamille('supports');
     final g = Tarifs.supportsGestion.where((g) => '${g['produit']}'.toLowerCase().contains('set')).firstOrNull;
     return g != null ? MesFichiers(ProdGestion(g)) : null;
   }

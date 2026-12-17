@@ -23,6 +23,8 @@ class Push {
       await p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(const AndroidNotificationChannel('atelier', 'Atelier Mika', importance: Importance.high));
       // Toucher d'une notification dont le lien est la fiche Google Play : on l'ouvre (appli ouverte, en arrière-plan ou fermée)
       FirebaseMessaging.onMessageOpenedApp.listen(_ouvrir);
+      // Notification reçue appli ouverte : le suivi se met à jour tout de suite
+      FirebaseMessaging.onMessage.listen((_) => etat.actualiserSuivi());
       final premier = await FirebaseMessaging.instance.getInitialMessage();
       if (premier != null) Future.delayed(const Duration(milliseconds: 1500), () => _ouvrir(premier));
       await FirebaseMessaging.instance.requestPermission();
@@ -38,6 +40,7 @@ class Push {
       return;
     }
     // Toucher d'une notification : on ouvre directement la page concernée (compte, messagerie, accueil)
+    etat.actualiserSuivi();
     final nav = navCle.currentState;
     if (nav == null) return;
     if (u.startsWith('/mon-compte')) {
