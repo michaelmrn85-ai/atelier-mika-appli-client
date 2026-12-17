@@ -92,7 +92,9 @@ class _CommandeDetailState extends State<CommandeDetail> {
   final texteRefus = TextEditingController();
   bool refus = false, occupe = false;
   String? erreur;
-  Map get o => widget.o;
+  // La commande à jour (et non la copie prise à l'ouverture de la page)
+  Map get o => etat.commandesWeb.where((w) => w['cle'] == widget.o['cle']).firstOrNull ?? widget.o;
+  String _vu = '';
   Map? batV2;
   String get _idCmd => '${o['cle'] ?? ''}'.replaceFirst(RegExp(r'^\w+:'), '');
   Map? get bat => batV2;
@@ -100,12 +102,31 @@ class _CommandeDetailState extends State<CommandeDetail> {
   @override
   void initState() {
     super.initState();
+    _vu = '${o['statut']}|${o['bat']}';
+    etat.addListener(_suivre);
     _chargerBat();
   }
 
+  @override
+  void dispose() {
+    etat.removeListener(_suivre);
+    texteRefus.dispose();
+    super.dispose();
+  }
+
+  void _suivre() {
+    if (!mounted) return;
+    final v = '${o['statut']}|${o['bat']}';
+    if (v != _vu) {
+      _vu = v;
+      _chargerBat(silencieux: true);
+    }
+    setState(() {});
+  }
+
   // Circuit BAT neuf : /api/bat-v2 (le BAT de cette commande, s'il y en a un)
-  Future<void> _chargerBat() async {
-    final r = await Api.get('/api/bat-v2/mes');
+  Future<void> _chargerBat({bool silencieux = false}) async {
+    final r = await Api.get('/api/bat-v2/mes', silencieux: silencieux);
     if (!mounted || !r.ok || r.json is! Map) return;
     final l = (r.json['bats'] is List) ? r.json['bats'] as List : const [];
     for (final x in l) {

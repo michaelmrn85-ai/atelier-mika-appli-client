@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'mesure.dart';
 import 'package:flutter/material.dart';
 import 'api.dart';
@@ -106,6 +107,27 @@ class Etat extends ChangeNotifier {
     charge = true;
     Push.enregistrer();
     notifyListeners();
+  }
+
+  /// Relit les commandes en arrière-plan (sans l'écran « M ») : le suivi avance sans rouvrir l'appli
+  bool _actualisation = false;
+  Future<void> actualiserSuivi() async {
+    if (_actualisation || !Api.connecte) return;
+    _actualisation = true;
+    try {
+      final d = await Api.get('/api/compte/documents', silencieux: true);
+      if (d.ok && d.m['web'] is List) {
+        final neuf = [for (final f in (d.m['web'] as List)) Map<String, dynamic>.from(f as Map)];
+        if (jsonEncode(neuf) != jsonEncode(commandesWeb)) {
+          commandesWeb = neuf;
+          notifyListeners();
+        }
+      }
+    } catch (_) {
+      // réseau coupé : on réessaie au prochain passage
+    } finally {
+      _actualisation = false;
+    }
   }
 
   /// Coordonnées pour la commande : le compte connecté, sinon le visiteur
