@@ -1,3 +1,4 @@
+import 'commande_live.dart';
 import 'package:flutter/material.dart';
 import 'commun.dart';
 import 'theme.dart';
@@ -167,6 +168,8 @@ class Accueil extends StatelessWidget {
                       ),
                     ]),
                   )),
+        // AE Commande en live (maquette validée le 21/12/2026)
+        const CarteCommandeLive(),
         // Accueil de la maquette validée (11/12/2026) : « Que voulez-vous faire ? » et les 4 familles
         ListenableBuilder(
             listenable: Listenable.merge([Familles.i, etat, aventLu]),
