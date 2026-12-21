@@ -161,6 +161,12 @@ class _LivraisonState extends State<Livraison> {
   }
 
   List<Map<String, dynamic>> get modes => [for (final m in (opt?['modes'] as List? ?? [])) Map<String, dynamic>.from(m as Map)];
+  // Seuil de la livraison offerte : celui du serveur s'il l'a donné, sinon 10 € jusqu'au 31/12/2026 (promo en cours), puis 30 €
+  String _seuil() {
+    final s = num.tryParse('${opt?['seuil'] ?? ''}');
+    final v = s ?? (DateTime.now().isBefore(DateTime(2027, 1, 1)) ? 10 : 30);
+    return v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2).replaceAll('.', ',');
+  }
   bool get gratuit => opt?['mode'] == 'gratuit';
   bool get relais => opt?['mode'] == 'relais';
   Map<String, dynamic>? get modeRelais => modes.cast<Map<String, dynamic>?>().firstWhere((m) => m!['domicile'] != true, orElse: () => null);
@@ -301,7 +307,7 @@ class _LivraisonState extends State<Livraison> {
             }, plus: etat.mode == 'livraison' ? _adresse() : null),
             espace(12),
             Option(etat.mode == 'mondial', Icons.local_shipping_outlined, 'Mondial Relay',
-                'Point relais, Locker ou domicile · offerte dès 30 € en point relais ou Locker', () {
+                'Point relais, Locker ou domicile · offerte dès ${_seuil()} € en point relais ou Locker', () {
               setState(() => etat.mode = 'mondial');
               if (adresse.text.trim().length >= 8) _calculer();
             }, plus: _mondial()),

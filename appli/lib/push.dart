@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'etat.dart';
 import 'chat.dart';
+import 'ma_reception.dart';
 
 /// Notifications instantanées (Firebase) : le serveur envoie directement, même appli fermée.
 /// Sans Firebase (fichier absent), l'appli continue avec la vérification toutes les 15 minutes.
@@ -49,7 +50,12 @@ class Push {
     etat.actualiserSuivi();
     final nav = navCle.currentState;
     if (nav == null) return;
-    if (u.startsWith('/mon-compte')) {
+    final rec = RegExp(r'^/ma-reception\.html\?t=([a-f0-9]{40})').firstMatch(u);
+    if (rec != null) {
+      // Demande « Comment recevoir votre commande ? » (AB2) : on ouvre directement l'écran du choix
+      nav.popUntil((r) => r.isFirst);
+      nav.push(MaterialPageRoute(builder: (_) => MaReception(rec.group(1)!)));
+    } else if (u.startsWith('/mon-compte')) {
       nav.popUntil((r) => r.isFirst);
       etat.aller(4);
     } else if (u.startsWith('/contact')) {

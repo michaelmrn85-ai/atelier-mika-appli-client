@@ -76,8 +76,7 @@ class Etape extends StatelessWidget {
             decoration: const BoxDecoration(color: kN, shape: BoxShape.circle),
             child: Text('$n', style: titre(14, c: kV))),
         const SizedBox(width: 10),
-        Text(t, style: titre(20)),
-        const Spacer(),
+        Expanded(child: Text(t, style: titre(20), overflow: TextOverflow.ellipsis)),
         Text('Étape $n sur 2', style: texte(13, c: kG, w: FontWeight.w500)),
       ]);
 }
@@ -116,7 +115,8 @@ class Option extends StatelessWidget {
   final String? droite;
   final VoidCallback onTap;
   final Widget? plus;
-  const Option(this.on, this.icone, this.titreTxt, this.sous, this.onTap, {super.key, this.droite, this.plus});
+  final String? image; // logo à la place de l'icône (ex. Mondial Relay)
+  const Option(this.on, this.icone, this.titreTxt, this.sous, this.onTap, {super.key, this.droite, this.plus, this.image});
   @override
   Widget build(BuildContext context) => GestureDetector(
         onTap: onTap,
@@ -131,7 +131,7 @@ class Option extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
-                    Icon(icone, size: 20),
+                    if (image != null) ClipRRect(borderRadius: BorderRadius.circular(5), child: Image.asset(image!, width: 22, height: 22)) else Icon(icone, size: 20),
                     const SizedBox(width: 8),
                     Expanded(child: Text(titreTxt, style: titre(15.5))),
                     if (droite != null) Text(droite!, style: texte(13, w: FontWeight.w700)),
