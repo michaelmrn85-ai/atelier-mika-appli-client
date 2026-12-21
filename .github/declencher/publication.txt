@@ -66,3 +66,4 @@ Fri Dec 11 12:57:50 CET 2026
 2026-12-16T06:47:08Z 3.0.57 cartouches et toners : fond blanc, recherche en direct, imprimantes trouvees, pastille Offre Ultime
 2026-12-16T06:52:40Z 3.0.58 fin de l'enquete des testeurs (l'appli n'est plus en test)
 2026-12-21T07:44:56Z 3.0.65 impression de documents : fichiers en haut, une question par ecran, pages en question 2, finitions, apercu avec verification ; suivi en temps reel ; fenetre des finitions (base : 3.0.64 publiee)
+2026-12-21T17:15:46Z 3.0.67 chat Atelier live : joindre une photo, une image de la galerie ou un fichier ; miniatures des images et etiquette des PDF (base : 3.0.66)

@@ -1,8 +1,10 @@
+import 'dart:typed_data';
 import 'dart:async';
 import 'dart:io';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
+import 'scan.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -63,6 +65,9 @@ class _ChatState extends State<Chat> {
   final DateTime _ouvertLe = DateTime.now(); // un message envoyé moins de 3 s après l'ouverture n'est pas d'une personne (robots de test)
   // Conversation réelle avec l'atelier (le même chat « Atelier Live » que le site : les réponses se font dans la Gestion)
   final msgs = <(String, bool, String?, String?)>[]; // texte, de moi ?, nom du fichier joint, identifiant du fichier
+  final infos = <String, Map>{}; // fichier joint : type, taille, pages, format (maquette chat du 21/12/2026)
+  final miniatures = <String, Uint8List>{};
+  final _enCharge = <String>{};
   final c = TextEditingController();
   String id = '', jeton = '';
   Timer? minuteur;
@@ -94,6 +99,9 @@ class _ChatState extends State<Chat> {
       for (final m in (conv['messages'] as List? ?? []))
         ((m as Map)['texte'].toString(), m['de'] == 'client', m['fichier'] is Map ? (m['fichier'] as Map)['nom'].toString() : null, m['fichier'] is Map ? (m['fichier'] as Map)['id'].toString() : null)
     ];
+    for (final m in (conv['messages'] as List? ?? []).whereType<Map>()) {
+      if (m['fichier'] is Map) infos['${(m['fichier'] as Map)['id']}'] = m['fichier'] as Map;
+    }
     SharedPreferences.getInstance().then((p) => p.setInt('notif_chat_n', [for (final m in (conv['messages'] as List? ?? [])) m].where((m) => m is Map && m['de'] != 'client').length));   // messages déjà lus : pas de notification pour eux
     if (!mounted) return;
     final liste = (conv['messages'] as List? ?? []).whereType<Map>().toList();
@@ -169,10 +177,67 @@ class _ChatState extends State<Chat> {
     await OpenFilex.open(f.path);
   }
 
-  Future<void> _joindre() async {
+  // Le trombone ouvre un choix : prendre une photo, choisir dans la galerie ou choisir un fichier
+  Future<void> _choixJoindre() async {
     if (envoi) return;
-    final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp']);
-    if (r == null || r.files.isEmpty || r.files.first.path == null) return;
+    Widget opt(IconData ic, String t, String st, String k) => InkWell(
+          onTap: () => Navigator.pop(context, k),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+            child: Row(children: [
+              Container(width: 42, height: 42, decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(12)), child: Icon(ic, color: kV, size: 21)),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: texte(15, w: FontWeight.w700)), Text(st, style: texte(12, c: kG))])),
+            ]),
+          ),
+        );
+    final k = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Center(child: Container(width: 42, height: 5, decoration: BoxDecoration(color: const Color(0xFFD5DBD0), borderRadius: BorderRadius.circular(9)))),
+            const SizedBox(height: 12),
+            Text('Joindre un fichier', style: titre(17)),
+            const SizedBox(height: 6),
+            opt(Icons.photo_camera_outlined, 'Prendre une photo', 'Avec l’appareil photo', 'photo'),
+            const Divider(height: 1, color: Color(0xFFEEF1EA)),
+            opt(Icons.image_outlined, 'Choisir dans la galerie', 'Une image de ton téléphone', 'galerie'),
+            const Divider(height: 1, color: Color(0xFFEEF1EA)),
+            opt(Icons.description_outlined, 'Choisir un fichier', 'PDF, JPG, PNG · 25 Mo max', 'fichier'),
+          ]),
+        ),
+      ),
+    );
+    if (k == null || !mounted) return;
+    String? chemin, nom;
+    if (k == 'photo') {
+      final l = await scanner(context, pages: 1);
+      if (l.isEmpty) return;
+      chemin = l.first;
+      nom = 'photo-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    } else {
+      final r = await FilePicker.platform.pickFiles(type: k == 'galerie' ? FileType.image : FileType.custom, allowedExtensions: k == 'galerie' ? null : ['pdf', 'jpg', 'jpeg', 'png', 'webp']);
+      if (r == null || r.files.isEmpty || r.files.first.path == null) return;
+      chemin = r.files.first.path!;
+      nom = r.files.first.name;
+    }
+    if (!RegExp(r'\.(pdf|jpe?g|png|webp)$', caseSensitive: false).hasMatch(nom)) {
+      if (mounted) setState(() => erreur = 'Ce fichier n’est pas accepté : JPG, PNG, WEBP ou PDF uniquement.');
+      return;
+    }
+    if (await File(chemin).length() > 25 * 1024 * 1024) {
+      if (mounted) setState(() => erreur = 'Fichier trop lourd : 25 Mo au maximum.');
+      return;
+    }
+    await _joindre(chemin, nom);
+  }
+
+  Future<void> _joindre(String chemin, String nomFichier) async {
+    if (envoi) return;
     setState(() {
       envoi = true;
       erreur = null;
@@ -197,7 +262,7 @@ class _ChatState extends State<Chat> {
         return;
       }
     }
-    final u = await Api.envoyer('/api/chat/$id/fichier', {'message': c.text.trim()}, r.files.first.path, r.files.first.name, champ: 'fichier', entetes: {'x-chat-jeton': jeton});
+    final u = await Api.envoyer('/api/chat/$id/fichier', {'message': c.text.trim()}, chemin, nomFichier, champ: 'fichier', entetes: {'x-chat-jeton': jeton});
     if (!mounted) return;
     if (u.ok) {
       c.clear();
@@ -245,6 +310,54 @@ class _ChatState extends State<Chat> {
 
   Widget _trombone(Color couleur) => Icon(Icons.attach_file, size: 16, color: couleur);
 
+  bool _estImage(String? fid) => fid != null && RegExp(r'\.(jpe?g|png|webp)$', caseSensitive: false).hasMatch(fid);
+  String _poids(num o) => o >= 1048576 ? '${(o / 1048576).toStringAsFixed(1).replaceAll('.', ',')} Mo' : '${(o / 1024).round().clamp(1, 1023)} Ko';
+  Future<void> _chargerMiniature(String fid) async {
+    if (_enCharge.contains(fid) || miniatures.containsKey(fid)) return;
+    _enCharge.add(fid);
+    final r = await Api.get('/api/chat/$id/fichier/${Uri.encodeComponent(fid)}', entetes: {'x-chat-jeton': jeton}, silencieux: true);
+    _enCharge.remove(fid);
+    if (r.ok && r.octets.isNotEmpty && mounted) setState(() => miniatures[fid] = Uint8List.fromList(r.octets));
+  }
+
+  // Image : miniature (touche pour l'ouvrir) ; PDF : étiquette avec format, pages et poids
+  Widget _piece((String, bool, String?, String?) m) {
+    final fid = m.$4, moi = m.$2;
+    if (_estImage(fid)) {
+      final b = miniatures[fid];
+      if (b == null) _chargerMiniature(fid!);
+      return GestureDetector(
+        onTap: () => _ouvrirFichier(fid!, m.$3!),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            width: 180, height: 120, color: moi ? const Color(0x26FFFFFF) : const Color(0xFFF1F3EF),
+            child: b == null ? Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: moi ? kV : kN))) : Image.memory(b, fit: BoxFit.cover),
+          ),
+        ),
+      );
+    }
+    final i = infos[fid] ?? const {};
+    final det = [if ('${i['format'] ?? ''}'.isNotEmpty) '${i['format']}', if (i['pages'] is num) '${i['pages']} page${(i['pages'] as num) > 1 ? 's' : ''}', if (i['taille'] is num) _poids(i['taille'] as num)].join(' · ');
+    return InkWell(
+      onTap: fid == null ? null : () => _ouvrirFichier(fid, m.$3!),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        decoration: BoxDecoration(color: moi ? const Color(0x1AFFFFFF) : const Color(0xFFF4F6F2), borderRadius: BorderRadius.circular(10)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6), decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(6)), child: Text(RegExp(r'\.pdf$', caseSensitive: false).hasMatch(m.$3!) ? 'PDF' : 'FIC', style: titre(10, c: kN))),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(m.$3!, style: texte(13, c: moi ? Colors.white : kN, w: FontWeight.w700), overflow: TextOverflow.ellipsis),
+              if (det.isNotEmpty) Text(det, style: texte(11.5, c: moi ? const Color(0xB3FFFFFF) : kG)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
   Widget _bulle(BuildContext context, (String, bool, String?, String?) m) => Align(
         alignment: m.$2 ? Alignment.centerRight : Alignment.centerLeft,
         child: Container(
@@ -257,21 +370,8 @@ class _ChatState extends State<Chat> {
                   topLeft: const Radius.circular(16), topRight: const Radius.circular(16), bottomLeft: Radius.circular(m.$2 ? 16 : 5), bottomRight: Radius.circular(m.$2 ? 5 : 16)),
               border: m.$2 ? null : Border.all(color: const Color(0xFFE3E8DF), width: 1.5)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (m.$1.isNotEmpty) Text(m.$1, style: texte(13.5, c: m.$2 ? Colors.white : kN).copyWith(height: 1.4)),
-            if (m.$3 != null)
-              InkWell(
-                onTap: m.$4 == null ? null : () => _ouvrirFichier(m.$4!, m.$3!),
-                child: Container(
-                  margin: EdgeInsets.only(top: m.$1.isNotEmpty ? 6 : 0),
-                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                  decoration: BoxDecoration(color: m.$2 ? const Color(0x26FFFFFF) : const Color(0xFFF1FAEA), borderRadius: BorderRadius.circular(10)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    _trombone(m.$2 ? Colors.white : kN),
-                    const SizedBox(width: 8),
-                    Flexible(child: Text(m.$3!, style: texte(13, c: m.$2 ? Colors.white : kN, w: FontWeight.w600), overflow: TextOverflow.ellipsis)),
-                  ]),
-                ),
-              ),
+            if (m.$3 != null) _piece(m),
+            if (m.$1.isNotEmpty) Padding(padding: EdgeInsets.only(top: m.$3 != null ? 6 : 0), child: Text(m.$1, style: texte(13.5, c: m.$2 ? Colors.white : kN).copyWith(height: 1.4))),
           ]),
         ),
       );
@@ -343,7 +443,7 @@ class _ChatState extends State<Chat> {
           decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0xFFEEF1EA)))),
           child: Row(children: [
             GestureDetector(
-              onTap: _joindre,
+              onTap: _choixJoindre,
               child: Container(width: 40, height: 40, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: kN, width: 1.5)), child: _trombone(kN)),
             ),
             const SizedBox(width: 8),
