@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -25,11 +26,28 @@ class CommandesEcran extends StatefulWidget {
   State<CommandesEcran> createState() => _CommandesEcranState();
 }
 
-class _CommandesEcranState extends State<CommandesEcran> {
+// Suivi en temps réel (maquette Z, 21/12/2026) : rechargé toutes les 30 s tant que l'écran est ouvert, au retour dans l'appli,
+// et dès qu'une notification arrive (push.dart). Plus besoin de tirer l'écran vers le bas.
+class _CommandesEcranState extends State<CommandesEcran> with WidgetsBindingObserver {
+  Timer? _minuteur;
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     etat.charger();
+    _minuteur = Timer.periodic(const Duration(seconds: 30), (_) => etat.charger());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed) etat.charger();
+  }
+
+  @override
+  void dispose() {
+    _minuteur?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   @override
@@ -46,6 +64,8 @@ class _CommandesEcranState extends State<CommandesEcran> {
             return RefreshIndicator(
               onRefresh: etat.charger,
               child: ListView(padding: const EdgeInsets.all(16), children: [
+                const MisAJour(),
+                const SizedBox(height: 10),
                 for (final o in l)
                   GestureDetector(
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CommandeDetail(o))),
@@ -88,19 +108,49 @@ class CommandeDetail extends StatefulWidget {
   State<CommandeDetail> createState() => _CommandeDetailState();
 }
 
-class _CommandeDetailState extends State<CommandeDetail> {
+class _CommandeDetailState extends State<CommandeDetail> with WidgetsBindingObserver {
   final texteRefus = TextEditingController();
   bool refus = false, occupe = false;
   String? erreur;
-  Map get o => widget.o;
+  // La commande affichée est toujours la dernière reçue du serveur (avant : la copie figée à l'ouverture)
+  Map get o {
+    final cle = '${widget.o['cle'] ?? ''}';
+    for (final x in etat.commandesWeb) {
+      if (x is Map && cle.isNotEmpty && '${x['cle']}' == cle) return x;
+    }
+    return widget.o;
+  }
   Map? batV2;
+  List<Map> batDetails = const [];
+  Timer? _minuteur;
   String get _idCmd => '${o['cle'] ?? ''}'.replaceFirst(RegExp(r'^\w+:'), '');
   Map? get bat => batV2;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _chargerBat();
+    etat.charger();
+    _minuteur = Timer.periodic(const Duration(seconds: 30), (_) => _actualiser());
+  }
+
+  Future<void> _actualiser() async {
+    await etat.charger();
+    if (!refus && !occupe) await _chargerBat();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed) _actualiser();
+  }
+
+  @override
+  void dispose() {
+    _minuteur?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    texteRefus.dispose();
+    super.dispose();
   }
 
   // Circuit BAT neuf : /api/bat-v2 (le BAT de cette commande, s'il y en a un)
@@ -110,20 +160,23 @@ class _CommandeDetailState extends State<CommandeDetail> {
     final l = (r.json['bats'] is List) ? r.json['bats'] as List : const [];
     for (final x in l) {
       if (x is Map && '${x['id']}' == _idCmd && x['bat'] is Map) {
-        setState(() => batV2 = x['bat'] as Map);
+        setState(() {
+          batV2 = x['bat'] as Map;
+          batDetails = [for (final d in (x['details'] is List ? x['details'] as List : const [])) if (d is Map) d];
+        });
         return;
       }
     }
   }
 
-  Future<void> _voirBat() async {
-    final r = await Api.get('/api/bat-v2/${Uri.encodeComponent(_idCmd)}/fichier');
+  Future<void> _voirBat({bool signe = false}) async {
+    final r = await Api.get('/api/bat-v2/${Uri.encodeComponent(_idCmd)}/fichier${signe ? '?signe=1' : ''}');
     if (!mounted) return;
     if (!r.ok) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le BAT n’est pas disponible pour le moment.')));
       return;
     }
-    final nom = (bat?['nomFichier'] ?? 'bat.pdf').toString();
+    final base = (bat?['nomFichier'] ?? 'bat.pdf').toString(), nom = signe ? '${base.replaceAll(RegExp(r'\.[A-Za-z0-9]+$'), '')}-signe.pdf' : base;
     final f = File('${(await getTemporaryDirectory()).path}/${nom.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')}');
     await f.writeAsBytes(r.octets);
     await OpenFilex.open(f.path);
@@ -151,11 +204,17 @@ class _CommandeDetailState extends State<CommandeDetail> {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(listenable: etat, builder: (context, _) => _page(context));
+  }
+
+  Widget _page(BuildContext context) {
     final etapes = [for (final e in ((o['suivi'] is Map ? (o['suivi'] as Map)['etapes'] : null) as List? ?? [])) e as Map];
     final attente = bat != null && bat!['statut'] == 'attente';
     return Scaffold(
       appBar: Haut(titreTxt: 'Commande du ${_dateFr(o['date'])}', retour: true, panier: false),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: RefreshIndicator(onRefresh: _actualiser, color: kN, child: ListView(padding: const EdgeInsets.all(16), children: [
+        const MisAJour(),
+        espace(10),
         Text('${o['statut'] ?? 'En cours'}', style: titre(20)),
         if ((o['code'] ?? '').toString().isNotEmpty) ...[
           espace(4),
@@ -209,7 +268,28 @@ class _CommandeDetailState extends State<CommandeDetail> {
           espace(10),
           Text(attente ? 'Vérifiez le texte, les couleurs et le format avant l’impression.' : (bat!['statut'] == 'accepte' ? 'Vous avez accepté ce BAT.' : bat!['statut'] == 'refuse' ? 'Vous avez demandé des corrections.' : 'BAT envoyé.'), style: texte(14, c: kG)),
           if ((bat!['commentaire'] ?? '').toString().isNotEmpty) ...[espace(6), Text('Message de l’atelier : ${bat!['commentaire']}', style: texte(13.5))],
+          if (batDetails.isNotEmpty) ...[
+            espace(12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              decoration: BoxDecoration(border: Border.all(color: kT, width: 1.5), borderRadius: BorderRadius.circular(14)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Ce qui sera imprimé', style: titre(15)),
+                espace(6),
+                for (final d in batDetails)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SizedBox(width: 104, child: Text('${d['libelle']}', style: texte(13, c: kG))),
+                      Expanded(child: Text('${d['valeur']}', style: texte(13.5, w: FontWeight.w700))),
+                    ]),
+                  ),
+              ]),
+            ),
+          ],
           if (bat!['fichier'] == true) ...[espace(10), BoutonContour('Voir le BAT', _voirBat, noir: true)],
+          if (bat!['signe'] == true) ...[espace(10), BoutonContour('Voir le BAT signé', () => _voirBat(signe: true), noir: true)],
           if (attente) ...[
             espace(12),
             if (refus) ...[
@@ -226,7 +306,46 @@ class _CommandeDetailState extends State<CommandeDetail> {
                   ]),
           ],
         ],
-      ]),
+      ])),
+    );
+  }
+}
+
+/// « ● Mis à jour il y a 3 s » (maquette Z) : l'heure du dernier rechargement des commandes
+class MisAJour extends StatefulWidget {
+  const MisAJour({super.key});
+  @override
+  State<MisAJour> createState() => _MisAJourState();
+}
+
+class _MisAJourState extends State<MisAJour> {
+  Timer? _t;
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = etat.majLe;
+    final s = m == null ? -1 : DateTime.now().difference(m).inSeconds;
+    final t = s < 0 ? 'Mise à jour…' : s < 5 ? 'Mis à jour à l’instant' : s < 60 ? 'Mis à jour il y a $s s' : 'Mis à jour il y a ${s ~/ 60} min';
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        decoration: BoxDecoration(color: const Color(0xFFE4F7D0), borderRadius: BorderRadius.circular(99)),
+        child: Text('● $t', style: texte(12, c: const Color(0xFF2E6B00), w: FontWeight.w700)),
+      ),
     );
   }
 }

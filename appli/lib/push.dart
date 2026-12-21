@@ -23,6 +23,14 @@ class Push {
       await p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(const AndroidNotificationChannel('atelier', 'Atelier Mika', importance: Importance.high));
       // Toucher d'une notification dont le lien est la fiche Google Play : on l'ouvre (appli ouverte, en arrière-plan ou fermée)
       FirebaseMessaging.onMessageOpenedApp.listen(_ouvrir);
+      // Appli ouverte (maquette Z, 21/12/2026) : la notification s'affiche quand même, et les commandes se rechargent tout de suite
+      FirebaseMessaging.onMessage.listen((m) {
+        etat.charger();
+        final n = m.notification;
+        if (n != null) {
+          p.show(m.hashCode, n.title, n.body, const NotificationDetails(android: AndroidNotificationDetails('atelier', 'Atelier Mika', importance: Importance.high, priority: Priority.high, icon: '@drawable/ic_stat_m')));
+        }
+      });
       final premier = await FirebaseMessaging.instance.getInitialMessage();
       if (premier != null) Future.delayed(const Duration(milliseconds: 1500), () => _ouvrir(premier));
       await FirebaseMessaging.instance.requestPermission();

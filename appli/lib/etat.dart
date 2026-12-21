@@ -80,6 +80,8 @@ class Etat extends ChangeNotifier {
   void maj() => notifyListeners();
 
   /// Lit le compte du client sur le serveur (le même que le site) : profil, crédit, points, factures, commandes
+  DateTime? majLe;
+  bool _pushFait = false;
   Future<void> charger() async {
     if (!Api.connecte) return;
     final moi = await Api.get('/api/compte/moi');
@@ -102,9 +104,14 @@ class Etat extends ChangeNotifier {
       factures = [for (final f in (d.m['factures'] as List? ?? [])) Map<String, dynamic>.from(f as Map)];
       devis = [for (final f in (d.m['devis'] as List? ?? [])) Map<String, dynamic>.from(f as Map)];
       commandesWeb = [for (final f in (d.m['web'] as List? ?? [])) Map<String, dynamic>.from(f as Map)];
+      majLe = DateTime.now();
     }
     charge = true;
-    Push.enregistrer();
+    // Le jeton de notification n'est renvoyé qu'une fois par session (le suivi en temps réel recharge toutes les 30 s)
+    if (!_pushFait) {
+      _pushFait = true;
+      Push.enregistrer();
+    }
     notifyListeners();
   }
 
