@@ -1,3 +1,4 @@
+import 'parcours_photos.dart';
 import 'commande_live.dart';
 import 'package:flutter/material.dart';
 import 'commun.dart';
@@ -40,7 +41,7 @@ class Accueil extends StatelessWidget {
   Widget Function()? _ecranDe(CarteVitrine c) {
     final k = c.photo.isNotEmpty ? '' : c.img;
     if (k == 'documents.jpg') return () => const Deposer();
-    if (k == 'photos.jpg') return () => MesFichiers(ProdPhoto());
+    if (k == 'photos.jpg') return () => const ParcoursPhotos(); // maquette AG
     if (k == 'flyers.jpg') return () => const PageFamille('supports');
     if (k == 'plans.jpg') return () => const Deposer(type: 'plans');
     return null;

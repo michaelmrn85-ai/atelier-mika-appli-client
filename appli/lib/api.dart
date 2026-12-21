@@ -111,6 +111,22 @@ class Api {
     }
   }
 
+  /// Envoi de plusieurs fichiers dans une seule commande (tirages photo réglés pareil)
+  static Future<Rep> envoyerPlusieurs(String chemin, Map<String, String> champs, List<(String, String)> fichiers) async {
+    try {
+      final rq = MultipartRequest('POST', Uri.parse('$base$chemin'));
+      rq.headers.addAll({'Accept': 'application/json', 'X-Atelier-Appli': 'android', 'X-Mika-Appli': _cleAppli, if (_cookie.isNotEmpty) 'Cookie': 'am_compte=$_cookie'});
+      rq.fields.addAll(champs);
+      for (final f in fichiers) {
+        rq.files.add(await MultipartFile.fromPath('fichiers', f.$1, filename: f.$2));
+      }
+      final r = await Response.fromStream(await rq.send().timeout(const Duration(minutes: 8)));
+      return await _fin(r);
+    } catch (_) {
+      return _hors;
+    }
+  }
+
   /// Identifiant de panier du visiteur (le site en garde un aussi)
   static Future<String> panierId() async {
     final p = await SharedPreferences.getInstance();

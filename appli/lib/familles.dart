@@ -1,3 +1,4 @@
+import 'parcours_photos.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -299,7 +300,7 @@ class LivrePhoto extends StatelessWidget {
 Widget? ecranDe(Tuile t) {
   final l = t.lien;
   if (l.startsWith('imprimer.html')) {
-    if (l.contains('t=photo')) return MesFichiers(ProdPhoto());
+    if (l.contains('t=photo') || l.contains('photos.html')) return const ParcoursPhotos(); // maquette AG
     if (l.contains('t=plan')) return const Deposer(type: 'plans');
     if (l.contains('t=affiche')) return const Deposer(type: 'affiches');
     return const Deposer();
