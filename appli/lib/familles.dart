@@ -1,4 +1,5 @@
 import 'parcours_photos.dart';
+import 'parcours_grand.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -299,10 +300,12 @@ class LivrePhoto extends StatelessWidget {
 /// Ce qu'ouvre une tuile (mêmes liens que le site)
 Widget? ecranDe(Tuile t) {
   final l = t.lien;
+  if (l.startsWith('photos.html')) return const ParcoursPhotos();
+  if (l.startsWith('grand-format.html')) return ParcoursGrand(type: l.contains('t=affiche') ? 'affiche' : 'plan'); // maquette AH
   if (l.startsWith('imprimer.html')) {
     if (l.contains('t=photo') || l.contains('photos.html')) return const ParcoursPhotos(); // maquette AG
-    if (l.contains('t=plan')) return const Deposer(type: 'plans');
-    if (l.contains('t=affiche')) return const Deposer(type: 'affiches');
+    if (l.contains('t=plan')) return const ParcoursGrand(type: 'plan');
+    if (l.contains('t=affiche')) return const ParcoursGrand(type: 'affiche');
     return const Deposer();
   }
   if (l.startsWith('commander.html')) {

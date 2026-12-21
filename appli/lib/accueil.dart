@@ -1,4 +1,5 @@
 import 'parcours_photos.dart';
+import 'parcours_grand.dart';
 import 'commande_live.dart';
 import 'package:flutter/material.dart';
 import 'commun.dart';
@@ -43,7 +44,8 @@ class Accueil extends StatelessWidget {
     if (k == 'documents.jpg') return () => const Deposer();
     if (k == 'photos.jpg') return () => const ParcoursPhotos(); // maquette AG
     if (k == 'flyers.jpg') return () => const PageFamille('supports');
-    if (k == 'plans.jpg') return () => const Deposer(type: 'plans');
+    if (k == 'plans.jpg') return () => const ParcoursGrand(type: 'plan'); // maquette AH
+    if (k == 'affiches.jpg') return () => const ParcoursGrand(type: 'affiche');
     return null;
   }
 
