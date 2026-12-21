@@ -69,3 +69,4 @@ Fri Dec 11 12:57:50 CET 2026
 2026-12-21T17:15:46Z 3.0.67 chat Atelier live : joindre une photo, une image de la galerie ou un fichier ; miniatures des images et etiquette des PDF (base : 3.0.66)
 2026-12-21T17:47:00Z 3.0.68 Commande en live : déposez vos fichiers, l'atelier prépare en direct, validez devis et BAT d'un geste
 2026-12-21T19:26:44Z 3.0.69 Tirages photo : choix du format, cadrage, aperçu avec vérification de qualité, ajout au panier
+2026-12-21T22:03:57Z 3.0.70 Plans et affiches : choix de la taille (détectée), des pages, du bord, de l'échelle, aperçu avec vérification, ajout au panier
