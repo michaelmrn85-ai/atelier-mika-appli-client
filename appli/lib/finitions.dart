@@ -7,6 +7,7 @@ import 'theme.dart';
 import 'etat.dart';
 import 'ajuster.dart';
 import 'fichiers.dart';
+import 'parcours_docs.dart';
 
 /// Fenêtre « Choisissez la finition » (maquette Z, écran 4, validée le 21/12/2026), même fenêtre que sur le site :
 /// au clic sur « Ajouter au panier », la première page du fichier est montrée telle qu'elle sera imprimée
@@ -48,7 +49,7 @@ Future<bool> choisirFinition(BuildContext context, {required Prod p, required Fi
     builder: (_) => _Fenetre(actuelle: actuelle, f: f, resume: p.resume(f.c, f.pages), total: total),
   );
   if (r is String && context.mounted) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => MesFichiers(_produitDe(r))));
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => r == 'bord' ? const ParcoursDocs() : MesFichiers(_produitDe(r))));
     return false;
   }
   return r == true;
