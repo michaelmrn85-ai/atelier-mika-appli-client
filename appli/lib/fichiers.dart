@@ -13,6 +13,7 @@ import 'voir_fichier.dart';
 import 'avent.dart';
 import 'verifier_fichier.dart';
 import 'tutoriel.dart';
+import 'finitions.dart';
 
 /// Écran « Mes fichiers » commun à tous les produits (maquettes I2 à I5) :
 /// le client dépose un ou plusieurs fichiers ; chaque fichier est une carte en menu déroulant avec ses options,
@@ -736,6 +737,9 @@ class _MesFichiersState extends State<MesFichiers> {
       });
 
   Future<void> _ajouter() async {
+    // Maquette Z (4) : fenêtre des finitions avec l'aperçu réel du premier fichier avant l'ajout au panier
+    if (fics.isNotEmpty && !await choisirFinition(context, p: p, f: fics.first, total: fics.fold<int>(0, (a, f) => a + _px(f)))) return;
+    if (!mounted) return;
     setState(() => envoi = true);
     for (final f in List<Fic>.of(fics)) {
       final r = await p.envoyer(f);
