@@ -160,10 +160,10 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([AnnonceAppli.i, etat]),
       builder: (_, __) {
-        // L'en-tête prend la couleur et les motifs du thème en ligne (Gestion → Thèmes), texte et logo adaptés à la luminosité
-        final fondT = BandeSaison.fondTheme(AnnonceAppli.i.themeCle, AnnonceAppli.i.themeCoul);
-        final sombre = fondT != null && !BandeSaison.estClair(fondT);
-        final enc = fondT == null ? kN : (sombre ? Colors.white : kN);
+        // Maquette AK (22/12/2026) : en-tête toujours noir, charte 2027 ; le thème en ligne colore seulement la bande dessous (accueil)
+        const Color? fondT = null;
+        const sombre = true;
+        const enc = Colors.white;
         final loupe = GestureDetector(onTap: () => ouvrirRecherche(context), child: Padding(padding: const EdgeInsets.all(8), child: Icon(Icons.search, color: enc, size: 26)));
         // Bonhomme : Mon compte (ou la connexion si personne n'est connecté) - maquette I validée le 15/12/2026
         final compteBtn = GestureDetector(
@@ -183,19 +183,20 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
                 builder: (_, __) {
                   final n = etat.lignes.length;
                   return Padding(
-                      padding: const EdgeInsets.all(8),
+                      padding: const EdgeInsets.fromLTRB(6, 8, 2, 8),
                       child: Stack(clipBehavior: Clip.none, children: [
-                        Icon(Icons.shopping_cart_outlined, color: enc, size: 24),
+                        // Maquette AK : seul le Panier est plein vert
+                        Container(width: 38, height: 38, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.shopping_cart_outlined, color: kN, size: 21)),
                         if (n > 0)
                           Positioned(
-                              right: -8,
+                              right: -7,
                               top: -7,
                               child: Container(
                                   constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
                                   padding: const EdgeInsets.symmetric(horizontal: 4),
                                   alignment: Alignment.center,
-                                  decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(99), border: Border.all(color: fondT ?? Colors.white, width: 1.5)),
-                                  child: Text('$n', style: titre(11, c: kV)))),
+                                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99), border: Border.all(color: kN, width: 2)),
+                                  child: Text('$n', style: titre(11, c: kN)))),
                       ]));
                 }));
         return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -205,9 +206,8 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
               statusBarBrightness: sombre ? Brightness.dark : Brightness.light),
           child: Container(
             height: h,
-            decoration: BoxDecoration(color: fondT ?? Colors.white, border: null),   // le filet vert n'existe que sur l'en-tête blanc : avec un thème, la couleur du thème suffit
+            decoration: const BoxDecoration(color: kN),
             child: Stack(children: [
-              if (fondT != null) Positioned.fill(child: BandeSaison.motifs(AnnonceAppli.i.themeCle, fondT)),
               Padding(
                 padding: EdgeInsets.fromLTRB(retour ? 6 : 16, haut, 10, 0),
                 child: Row(children: [

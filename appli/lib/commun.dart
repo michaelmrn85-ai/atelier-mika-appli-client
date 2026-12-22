@@ -238,14 +238,12 @@ class EnteteM extends StatelessWidget {
         listenable: AnnonceAppli.i,
         builder: (_, __) {
           // même couleur et mêmes motifs que l'en-tête de l'appli quand un thème est en ligne
-          final fondT = BandeSaison.fondTheme(AnnonceAppli.i.themeCle, AnnonceAppli.i.themeCoul);
-          final sombre = fondT != null && !BandeSaison.estClair(fondT);
-          final enc = fondT == null ? kN : (sombre ? Colors.white : kN);
+          // Maquette AK (22/12/2026) : en-tête toujours noir, le thème reste dans sa bande
+          const enc = Colors.white;
           return Container(
             width: double.infinity,
-            color: fondT ?? Colors.white,
+            color: kN,
             child: Stack(children: [
-              if (fondT != null) Positioned.fill(child: BandeSaison.motifs(AnnonceAppli.i.themeCle, fondT)),
               Padding(
                 padding: EdgeInsets.fromLTRB(retour ? 4 : 18, 6 + MediaQuery.of(context).padding.top, 18, 8),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -255,7 +253,7 @@ class EnteteM extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(child: Text(titreTxt, style: titre(19, c: enc), maxLines: 1, overflow: TextOverflow.ellipsis)),
                   ]),
-                  if (sous.isNotEmpty) Padding(padding: EdgeInsets.fromLTRB(retour && Navigator.of(context).canPop() ? 52 : 16, 0, 0, 0), child: Text(sous, style: texte(12.5, c: fondT == null ? kG : enc, w: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  if (sous.isNotEmpty) Padding(padding: EdgeInsets.fromLTRB(retour && Navigator.of(context).canPop() ? 52 : 16, 0, 0, 0), child: Text(sous, style: texte(12.5, c: const Color(0xFFB9C2B4), w: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis)),
                 ]),
               ),
             ]),
