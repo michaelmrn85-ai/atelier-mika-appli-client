@@ -123,10 +123,7 @@ class _ScanDocState extends State<ScanDoc> {
 }
 
 /// Boîte aux lettres du Père Noël (saison seulement) : la liste est scannée avec le même outil et arrive dans la Gestion
-bool boiteOuverte() {
-  final n = DateTime.now();
-  return n.year == 2026 && n.month == 12 && n.day <= 22;
-}
+bool boiteOuverte() => false; // retirée le 22/12/2026 à la demande de Michaël (la boîte est fermée)
 
 class LettrePereNoel extends StatefulWidget {
   const LettrePereNoel({super.key});
