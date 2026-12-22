@@ -1,6 +1,8 @@
 import 'parcours_photos.dart';
 import 'parcours_grand.dart';
 import 'parcours_supports.dart';
+import 'parcours_plie.dart';
+import 'parcours_bache.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -199,6 +201,8 @@ class Familles extends ChangeNotifier {
       return fam('impression');
     }
     if (l.startsWith('replie.html')) return fam(l.contains('t=livret') ? 'livret' : l.contains('t=depliant') ? 'depliant' : 'catalogue');
+    if (l.startsWith('livrets.html')) return fam('livret') || fam('catalogue');
+    if (l.startsWith('depliants.html')) return fam('depliant');
     if (l.startsWith('flyers.html')) return sup('flyer');
     if (l.startsWith('cartes-de-visite.html')) return sup('carte');
     if (l.startsWith('commander.html')) return sup(l.contains('p=cv') ? 'carte' : l.contains('p=set') ? 'set' : 'flyer');
@@ -319,12 +323,13 @@ Widget? ecranDe(Tuile t) {
     final g = Tarifs.supportsGestion.where((g) => '${g['produit']}'.toLowerCase().contains('set')).firstOrNull;
     return g != null ? MesFichiers(ProdGestion(g)) : null;
   }
-  if (l.startsWith('bache.html')) return MesFichiers(ProdBache());
+  if (l.startsWith('bache.html')) return const ParcoursBache(); // maquette AL
+  if (l.startsWith('livrets.html')) return const ParcoursPlie(type: 'livret');
+  if (l.startsWith('depliants.html')) return const ParcoursPlie(type: 'depliant');
   if (l.startsWith('livre-photo.html')) return const LivrePhoto();
   if (l.startsWith('replie.html')) {
-    if (l.contains('t=livret')) return MesFichiers(ProdLivret(false));
-    if (l.contains('t=depliant')) return MesFichiers(ProdDepliant());
-    return MesFichiers(ProdLivret(true));
+    if (l.contains('t=depliant')) return const ParcoursPlie(type: 'depliant'); // maquette AL
+    return const ParcoursPlie(type: 'livret');
   }
   if (t.ref.isNotEmpty) {
     final p = Familles.i.produit(t.ref);
