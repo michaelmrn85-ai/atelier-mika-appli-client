@@ -79,3 +79,4 @@ Fri Dec 11 12:57:50 CET 2026
 3.0.77+221 · supports de com' nouveau parcours · 2026-12-22
 3.0.78+222 · hivernage dès le 22/12, sans Père Noël · 2026-12-22
 3.0.79+223 · quantité modifiable dans le panier · 2026-12-22
+3.0.80+224 · modifier un produit du panier · 2026-12-22
