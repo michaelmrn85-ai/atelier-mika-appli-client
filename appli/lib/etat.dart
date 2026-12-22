@@ -200,7 +200,7 @@ class Etat extends ChangeNotifier {
     return t.startsWith('http') ? t : '${Api.base}$t';
   }
 
-  /// Ouvre la page de paiement sécurisée (Monetico) dans le navigateur ; null si tout va bien, sinon le message d'erreur
+  /// Ouvre la page de paiement sécurisée (SumUp) dans le navigateur ; null si tout va bien, sinon le message d'erreur
   Future<String?> relancerPaiement() async {
     if (idCommande == null) return 'Commande introuvable.';
     final pr = await Api.post('/api/paiement/creer', {'orderId': idCommande});

@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
+import 'tutoriel.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'api.dart';
@@ -137,6 +138,7 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Tutoriel.premiereFois(context); }); // tuto de la toute première commande (maquette AN)
     _Tables.charger().then((t) {
       if (!mounted) return;
       if (!t.dispo) {

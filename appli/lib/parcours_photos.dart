@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'tutoriel.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'api.dart';
@@ -60,6 +61,7 @@ class _ParcoursPhotosState extends State<ParcoursPhotos> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Tutoriel.premiereFois(context); }); // tuto de la toute première commande (maquette AN)
     _tarifs().then((t) {
       if (!mounted) return;
       if (t.isEmpty) {
