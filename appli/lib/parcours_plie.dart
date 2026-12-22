@@ -25,6 +25,14 @@ const _fp = 3.0, _secu = 5.0;
 String _eur(num v) => '${((v * 100).round() / 100).toStringAsFixed(2).replaceAll('.', ',')} €';
 String _eur0(num v) => _eur(v).replaceAll(',00 €', ' €');
 
+// Maquette AM : nom et couleur des papiers, tels que la Gestion les donne
+final _pNom = <String, String>{};
+final _pCoul = <String, Color>{};
+Color _hex(String h) => RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(h) ? Color(int.parse('FF${h.substring(1)}', radix: 16)) : Colors.white;
+String _papNom(String c) => _pNom[c] ?? '$c g';
+Color _papCoul(String c) => _pCoul[c] ?? Colors.white;
+int _gPap(String c) => int.tryParse(RegExp(r'\d+').firstMatch(_papNom(c))?.group(0) ?? '') ?? 0;
+
 class _Grp {
   final String type, nom, sous;
   final String? format;
@@ -96,17 +104,31 @@ class _ParcoursPlieState extends State<ParcoursPlie> {
     Map? fiche(String fam) => P.whereType<Map>().where((p) => p['famille'] == fam && p['actifAppli'] != false && p['actif'] != false).firstOrNull;
     int n(dynamic v, int d) => v is num ? v.toInt() : d;
     final l = <_Grp>[];
+    // Maquette AM : papiers tenus par la Gestion (nom, couleur) ; repli sur les grammages d'avant si la fiche n'en dit rien
+    List<String> papiers(dynamic liste, List<String> repli) {
+      if (liste is List && liste.isNotEmpty) {
+        final out = <String>[];
+        for (final x in liste.whereType<Map>()) {
+          final c = '${x['code']}';
+          _pNom[c] = '${x['nom'] ?? '$c g'}';
+          _pCoul[c] = _hex('${x['couleur'] ?? ''}');
+          out.add(c);
+        }
+        return out;
+      }
+      return repli;
+    }
     const pap = ['80', '90', '100', '120', '160', '200'];
     if (dep) {
       final d = fiche('depliant');
       if (d != null) {
-        l.add(_Grp('depliant', 'a5', 'A5 fermé', 'A4 plié en 2', (148, 210), (297, 210), pap, 0, 0, n(d['delai'], 1)));
-        l.add(_Grp('depliant', 'a4', 'A4 fermé', 'A3 plié en 2', (210, 297), (420, 297), pap, 0, 0, n(d['delai'], 1)));
+        l.add(_Grp('depliant', 'a5', 'A5 fermé', 'A4 plié en 2', (148, 210), (297, 210), papiers(d['papiers'], pap), 0, 0, n(d['delai'], 1)));
+        l.add(_Grp('depliant', 'a4', 'A4 fermé', 'A3 plié en 2', (210, 297), (420, 297), papiers(d['papiersA4'], const ['100', '120', '160', '200']), 0, 0, n(d['delai'], 1)));
       }
     } else {
       final a = fiche('livret'), c = fiche('catalogue');
-      if (a != null) l.add(_Grp('livret', null, 'Livret A5', '14,8 × 21 cm fermé · agrafé', (148, 210), (297, 210), pap, n(a['pagesMin'], 8), n(a['pagesMax'], 80), n(a['delai'], 1)));
-      if (c != null) l.add(_Grp('catalogue', null, 'Catalogue A4', '21 × 29,7 cm fermé · agrafé', (210, 297), (420, 297), const ['100', '120', '160', '200'], n(c['pagesMin'], 8), n(c['pagesMax'], 80), n(c['delai'], 1)));
+      if (a != null) l.add(_Grp('livret', null, 'Livret A5', '14,8 × 21 cm fermé · agrafé', (148, 210), (297, 210), papiers(a['papiers'], pap), n(a['pagesMin'], 8), n(a['pagesMax'], 80), n(a['delai'], 1)));
+      if (c != null) l.add(_Grp('catalogue', null, 'Catalogue A4', '21 × 29,7 cm fermé · agrafé', (210, 297), (420, 297), papiers(c['papiers'], const ['100', '120', '160', '200']), n(c['pagesMin'], 8), n(c['pagesMax'], 80), n(c['delai'], 1)));
     }
     if (!mounted) return;
     setState(() => G = l);
@@ -132,7 +154,7 @@ class _ParcoursPlieState extends State<ParcoursPlie> {
   String _pxT(int? c) => c == null ? '…' : c < 0 ? '—' : euros(c);
   String _detail(_Fic f) {
     final g = G![f.g];
-    return '${dep ? 'Dépliant ${g.nom}' : '${g.nom} · ${f.pages} pages'} · ${f.couleur == 'couleur' ? (dep ? 'couleur' : 'intérieur couleur') : 'noir et blanc'} · ${dep ? '' : 'couverture '}${f.papier} g · ${f.qte} ex.';
+    return '${dep ? 'Dépliant ${g.nom}' : '${g.nom} · ${f.pages} pages'} · ${f.couleur == 'couleur' ? (dep ? 'couleur' : 'intérieur couleur') : 'noir et blanc'} · ${dep ? '' : 'couverture '}${_papNom(f.papier)} · ${f.qte} ex.';
   }
 
   // ---------------------------------------------------------------- fichiers et analyse
@@ -478,7 +500,7 @@ class _ParcoursPlieState extends State<ParcoursPlie> {
     );
   }
 
-  Widget _opt(bool on, String t, String? s, String? px, VoidCallback onTap, {String? puce}) => GestureDetector(
+  Widget _opt(bool on, String t, String? s, String? px, VoidCallback onTap, {String? puce, Color? pastille}) => GestureDetector(
         onTap: onTap,
         child: Container(
           margin: const EdgeInsets.only(top: 9),
@@ -487,6 +509,7 @@ class _ParcoursPlieState extends State<ParcoursPlie> {
           child: Row(children: [
             Container(width: 20, height: 20, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: on ? kN : const Color(0xFF9AA394), width: on ? 6 : 2))),
             const SizedBox(width: 12),
+            if (pastille != null) Container(width: 16, height: 16, margin: const EdgeInsets.only(right: 9), decoration: BoxDecoration(color: pastille, shape: BoxShape.circle, border: Border.all(color: const Color(0xFFC9CFC4), width: 1.5))),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(t, style: titre(14.5)),
@@ -590,7 +613,7 @@ class _ParcoursPlieState extends State<ParcoursPlie> {
         return (dep ? 'Quel papier ?' : 'Quel papier pour la couverture ?', [
           _s(dep ? 'Plus le papier est épais, plus le dépliant est rigide.' : 'Les pages intérieures sont en ${g.type == 'catalogue' ? '100' : '80'} g. La couverture peut être plus épaisse.'),
           for (final p in g.papiers)
-            _opt(f.papier == p, '${dep ? 'Papier' : 'Couverture'} $p g', int.parse(p) <= 90 ? 'fin, comme une feuille de bureau' : int.parse(p) <= 120 ? 'un peu plus épais' : int.parse(p) <= 160 ? 'épais, bonne tenue' : 'rigide, façon carton léger', _pxT(_prix(f, papier: p)), () => setState(() => f.papier = p)),
+            _opt(f.papier == p, '${dep ? 'Papier' : 'Couverture'} ${_papNom(p)}', _gPap(p) <= 90 ? 'fin, comme une feuille de bureau' : _gPap(p) <= 120 ? 'un peu plus épais' : _gPap(p) <= 160 ? 'épais, bonne tenue' : 'rigide, façon carton léger', pastille: _papCoul(p), _pxT(_prix(f, papier: p)), () => setState(() => f.papier = p)),
         ]);
       case 'Quantité':
         final p = _prix(f);
@@ -676,7 +699,7 @@ class _ParcoursPlieState extends State<ParcoursPlie> {
               ? null
               : FutureBuilder<ui.Image?>(
                   future: p <= f.total ? _imagePage(f, p) : Future.value(null),
-                  builder: (_, s) => CustomPaint(painter: _Page(s.data, p > f.total, gauche, f.detecte == f.g && f.fp ? _fp : 0, g.mm.$1)),
+                  builder: (_, s) => CustomPaint(painter: _Page(s.data, p > f.total, gauche, f.detecte == f.g && f.fp ? _fp : 0, g.mm.$1, p == 1 || p == n ? _papCoul(f.papier) : Colors.white)),
                 ),
         );
     return [
@@ -732,7 +755,7 @@ class _ParcoursPlieState extends State<ParcoursPlie> {
                   future: _imagePage(f, n),
                   builder: (_, s) => Container(
                     decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 12, offset: Offset(0, 4))]),
-                    child: CustomPaint(painter: _Depliant(s.data, g.ouvert.$1 + 2 * b, b, (f.bords ?? []).where((x) => x.page == n).expand((x) => x.cotes).toList())),
+                    child: CustomPaint(painter: _Depliant(s.data, _papCoul(f.papier), g.ouvert.$1 + 2 * b, b, (f.bords ?? []).where((x) => x.page == n).expand((x) => x.cotes).toList())),
                   ),
                 ),
               ),
@@ -904,7 +927,7 @@ class _ParcoursPlieState extends State<ParcoursPlie> {
               'Format' => dep ? 'Prix TTC pour 1 dépliant' : 'Prix TTC, livraison ou retrait à Chauché',
               'Pages' => '${g.nom} · ${f.total + (f.blanches == true ? _manque(f) : 0)} pages',
               'Impression' => dep ? 'Dépliant ${g.nom} · $px' : '${g.nom} · ${f.pages} pages · intérieur ${f.couleur == 'couleur' ? 'couleur' : 'noir et blanc'}',
-              'Papier' => '${dep ? 'Dépliant ${g.nom}' : g.nom} · ${f.papier} g · $px',
+              'Papier' => '${dep ? 'Dépliant ${g.nom}' : g.nom} · ${_papNom(f.papier)} · $px',
               'Quantité' => '${f.qte} ${_un}s · $px TTC',
               _ => '${f.qte} ${_un}s · ${dep ? '' : '${f.pages} pages · '}$px TTC',
             };
@@ -997,13 +1020,16 @@ class _Page extends CustomPainter {
   final ui.Image? im;
   final bool blanche, gauche;
   final double fp, largeurMm;
-  _Page(this.im, this.blanche, this.gauche, this.fp, this.largeurMm);
+  final Color papier; // maquette AM : la couverture prend la couleur du papier choisi
+  _Page(this.im, this.blanche, this.gauche, this.fp, this.largeurMm, this.papier);
   @override
   void paint(Canvas cv, Size s) {
-    cv.drawRect(Offset.zero & s, Paint()..color = Colors.white);
+    cv.drawRect(Offset.zero & s, Paint()..color = papier);
     if (im != null) {
       final iw = im!.width.toDouble(), ih = im!.height.toDouble(), b = fp * iw / (largeurMm + 2 * fp);
-      cv.drawImageRect(im!, Rect.fromLTRB(b, b, iw - b, ih - b), Offset.zero & s, Paint()..filterQuality = FilterQuality.medium);
+      cv.drawImageRect(im!, Rect.fromLTRB(b, b, iw - b, ih - b), Offset.zero & s, Paint()
+        ..filterQuality = FilterQuality.medium
+        ..blendMode = BlendMode.multiply);
     } else if (blanche) {
       final t = TextPainter(text: const TextSpan(text: 'page blanche', style: TextStyle(color: Color(0xFF9AA394), fontSize: 11, fontWeight: FontWeight.w600)), textDirection: TextDirection.ltr)..layout();
       t.paint(cv, Offset((s.width - t.width) / 2, (s.height - t.height) / 2));
@@ -1016,22 +1042,25 @@ class _Page extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _Page o) => o.im != im;
+  bool shouldRepaint(covariant _Page o) => o.im != im || o.papier != papier;
 }
 
 /// Une face du dépliant ouvert : zone de sécurité en pointillés, ligne de pli au milieu, bord trop près en orange
 class _Depliant extends CustomPainter {
   final ui.Image? im;
+  final Color papier; // maquette AM : l'aperçu prend la couleur du papier choisi
   final double largeurMm, fp;
   final List<String> cotes;
-  _Depliant(this.im, this.largeurMm, this.fp, this.cotes);
+  _Depliant(this.im, this.papier, this.largeurMm, this.fp, this.cotes);
   @override
   void paint(Canvas cv, Size s) {
     final px = s.width / largeurMm, cp = fp * px;
-    cv.drawRect(Offset.zero & s, Paint()..color = Colors.white);
+    cv.drawRect(Offset.zero & s, Paint()..color = papier);
     if (im != null) {
       final iw = im!.width.toDouble(), ih = im!.height.toDouble(), sc = math.min(s.width / iw, s.height / ih);
-      cv.drawImageRect(im!, Rect.fromLTWH(0, 0, iw, ih), Rect.fromLTWH((s.width - iw * sc) / 2, (s.height - ih * sc) / 2, iw * sc, ih * sc), Paint()..filterQuality = FilterQuality.medium);
+      cv.drawImageRect(im!, Rect.fromLTWH(0, 0, iw, ih), Rect.fromLTWH((s.width - iw * sc) / 2, (s.height - ih * sc) / 2, iw * sc, ih * sc), Paint()
+        ..filterQuality = FilterQuality.medium
+        ..blendMode = BlendMode.multiply);
     }
     void tirets(Offset a, Offset b, Color c, double t, double vide, double ep) {
       final pt = Paint()

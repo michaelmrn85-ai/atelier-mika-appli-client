@@ -32,7 +32,13 @@ const _papN = <String, List<String>>{
   '80g': ['80 g', 'courant'], '80g_recycle': ['80 g recyclé', 'courant'], '90g': ['90 g', 'plus blanc'], '100g': ['100 g', 'un peu plus épais'], '120g': ['120 g', 'épais'],
   'gloss_135g': ['Gloss 135 g', 'brillant'], '160g': ['160 g', 'très épais'], '200g': ['200 g', 'cartonné léger'], '250g': ['250 g', 'cartonné'], '300g': ['300 g', 'cartonné fort'],
 };
-String _papNom(String k) => (_papN[k] ?? [k.replaceAll(RegExp(r'g$'), ' g')])[0];
+/// Maquette AM : papiers ajoutés dans la Gestion (nom affiché, ex. « 120 g ivoire »)
+final _papGestion = <String, String>{};
+String _papNom(String k) {
+  final n = _papGestion[k];
+  if (n != null && (_papN[k] == null || !n.endsWith(' blanc'))) return n;
+  return (_papN[k] ?? [k.replaceAll(RegExp(r'g$'), ' g')])[0];
+}
 const _formats = [('a5', 'A5', '14,8 × 21', 148.0, 210.0), ('a4', 'A4', '21 × 29,7', 210.0, 297.0), ('a3', 'A3', '29,7 × 42', 297.0, 420.0)];
 // Finitions : mêmes tarifs que le serveur (assets/tarifs.js : PLASTIF, RELIURE, couverture rigide)
 const _plastif = {'a5': 0.90, 'a4': 0.90, 'a3': 1.80};
@@ -65,8 +71,10 @@ class _Tables {
         final mini = (((p['palier'] as Map)['min'] as num?) ?? 1).toInt();
         (t.tab['${p['couleur']}|${p['format']}'] ??= []).add((mini, prixDe(p), '${p['ref'] ?? ''}'));
       }
-      if (p['famille'] == 'grammage' && p['grammage'] != null && (p['format'] == 'A4A5' || p['format'] == 'A3')) {
-        t.gram[p['format']]![cle['${p['grammage']}'] ?? '${p['grammage']}g'] = (prixDe(p), '${p['ref'] ?? ''}');
+      if (p['famille'] == 'grammage' && p['grammage'] != null && (p['format'] == 'A4A5' || p['format'] == 'A3') && (p['pour'] is! List || (p['pour'] as List).contains('documents'))) {
+        final k = cle['${p['grammage']}'] ?? '${p['grammage']}g';
+        t.gram[p['format']]![k] = (prixDe(p), '${p['ref'] ?? ''}');
+        if (p['nomPapier'] is String) _papGestion[k] = p['nomPapier'] as String;
       }
     }
     for (final l in t.tab.values) {
