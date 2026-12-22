@@ -3,6 +3,7 @@ import 'theme.dart';
 import 'etat.dart';
 import 'commun.dart';
 import 'livraison.dart';
+import 'api.dart';
 
 class PanierEcran extends StatelessWidget {
   const PanierEcran({super.key});
@@ -26,27 +27,7 @@ class PanierEcran extends StatelessWidget {
           return Column(children: [
             Expanded(
               child: ListView(padding: const EdgeInsets.all(16), children: [
-                for (var i = 0; i < etat.lignes.length; i++)
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: kT))),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      ClipRRect(borderRadius: BorderRadius.circular(12), child: Container(width: 64, height: 64, color: kD, child: const Icon(Icons.inventory_2_outlined, color: kN))),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(etat.lignes[i].titre, style: titre(15)),
-                          const SizedBox(height: 2),
-                          Text(etat.lignes[i].detail, style: texte(13, c: kG)),
-                          const SizedBox(height: 6),
-                          GestureDetector(
-                              onTap: () => etat.supprimer(i),
-                              child: Text('Supprimer', style: texte(13, w: FontWeight.w700).copyWith(decoration: TextDecoration.underline))),
-                        ]),
-                      ),
-                      Text(euros(etat.lignes[i].prix), style: titre(16)),
-                    ]),
-                  ),
+                for (var i = 0; i < etat.lignes.length; i++) CarteLignePanier(i, key: ValueKey('lp-${etat.lignes[i].id}-$i')),
                 espace(14),
                 GestureDetector(
                     onTap: () => etat.aller(1), child: Text('← Ajouter un autre produit', style: texte(14.5, w: FontWeight.w700))),
@@ -65,4 +46,202 @@ class PanierEcran extends StatelessWidget {
           ]);
         },
       );
+}
+
+/// Maquette AR (22/12/2026) : chaque ligne du panier change de quantité (− / +, ou quantités à paliers dans une fenêtre).
+/// Le prix est recalculé par le serveur (/api/commande-v2/requantifier), jamais dans l'appli.
+class CarteLignePanier extends StatefulWidget {
+  final int i;
+  const CarteLignePanier(this.i, {super.key});
+  @override
+  State<CarteLignePanier> createState() => _CarteLignePanierState();
+}
+
+class _CarteLignePanierState extends State<CarteLignePanier> {
+  Map? ch;
+  bool occupe = false;
+  String? err;
+  static final _cache = <String, Map>{};
+
+  Ligne get l => etat.lignes[widget.i];
+
+  @override
+  void initState() {
+    super.initState();
+    _charger();
+  }
+
+  Future<void> _charger() async {
+    if (l.id.isEmpty) return;
+    final c = _cache[l.id];
+    if (c != null) {
+      setState(() => ch = c);
+      return;
+    }
+    final r = await Api.get('/api/commande-v2/quantites?id=${Uri.encodeComponent(l.id)}&panierId=${Uri.encodeComponent(await Api.panierId())}', silencieux: true);
+    if (!mounted || !r.ok) return;
+    _cache[l.id] = Map.from(r.m);
+    setState(() => ch = _cache[l.id]);
+  }
+
+  String _lib(Map c) {
+    if (c['mode'] == 'paliers') {
+      final o = (c['options'] as List).cast<Map>().where((x) => x['ref'] == c['actuel']);
+      return o.isEmpty ? '' : '${o.first['libelle']}';
+    }
+    return '${c['qte']}${'${c['unite'] ?? ''}'.isEmpty ? '' : ' ${c['unite']}'}';
+  }
+
+  String _detail(String d, int n) {
+    final re = RegExp(r'(\d[\d\s]*)\s*(exemplaires?|ex\.|pièce\(s\))');
+    if (!re.hasMatch(d)) return d;
+    return d.replaceFirstMapped(re, (m) => '$n ${m[2] == 'ex.' ? 'ex.' : m[2] == 'pièce(s)' ? 'pièce(s)' : 'exemplaire${n > 1 ? 's' : ''}'}');
+  }
+
+  Future<void> _envoyer(Map<String, dynamic> corps) async {
+    final ligne = l, i = widget.i;
+    setState(() {
+      occupe = true;
+      err = null;
+    });
+    final r = await Api.post('/api/commande-v2/requantifier', {...corps, 'id': ligne.id, 'panierId': await Api.panierId()});
+    if (!mounted) return;
+    if (!r.ok) {
+      setState(() {
+        occupe = false;
+        err = r.erreur;
+      });
+      return;
+    }
+    final c = Map.from(r.m['choix'] as Map);
+    _cache[ligne.id] = c;
+    final n = int.tryParse(_lib(c).split(' ').first) ?? 0;
+    etat.remplacer(i, Ligne(ligne.titre, n > 0 ? _detail(ligne.detail, n) : ligne.detail, ligne.image, centimes(r.m['total']), id: ligne.id, qte: ligne.qte));
+    setState(() {
+      occupe = false;
+      ch = c;
+    });
+  }
+
+  void _fenetre(Map c, String pre) {
+    var choisi = pre;
+    final opts = (c['options'] as List).cast<Map>();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) {
+          final o = opts.firstWhere((x) => x['ref'] == choisi);
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: const Color(0xFFCFD6C8), borderRadius: BorderRadius.circular(9)))),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Transform(transform: Matrix4.skewX(-0.35), child: Container(width: 16, height: 5, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(3)))),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('Quantité · ${l.titre}', style: titre(17))),
+                ]),
+                const SizedBox(height: 12),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final x in opts)
+                    GestureDetector(
+                      onTap: () => set(() => choisi = '${x['ref']}'),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                        decoration: BoxDecoration(color: x['ref'] == choisi ? kN : Colors.white, border: Border.all(color: x['ref'] == choisi ? kN : kT, width: 1.5), borderRadius: BorderRadius.circular(99)),
+                        child: Text('${x['libelle']}', style: titre(13.5, c: x['ref'] == choisi ? kV : kN)),
+                      ),
+                    ),
+                ]),
+                const SizedBox(height: 12),
+                Text(
+                    choisi == c['actuel']
+                        ? 'Choisissez une autre quantité.'
+                        : 'Nouveau prix : ${euros(centimes(o['prix']))} (au lieu de ${euros(l.prix)}). Le prix exact est recalculé en mettant à jour.',
+                    style: texte(13.5, c: kG)),
+                const SizedBox(height: 14),
+                Opacity(
+                  opacity: choisi == c['actuel'] ? .4 : 1,
+                  child: BoutonVert('Mettre à jour le panier', () {
+                    if (choisi == c['actuel']) return;
+                    Navigator.of(ctx).pop();
+                    _envoyer({'ref': choisi});
+                  }),
+                ),
+              ]),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _bouton(String t, bool plein, VoidCallback? f) => GestureDetector(
+        onTap: f,
+        child: Opacity(
+          opacity: f == null ? .35 : 1,
+          child: Container(width: 32, height: 30, alignment: Alignment.center, color: plein ? kN : Colors.white, child: Text(t, style: titre(17, c: plein ? kV : kN))),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = ch;
+    Widget? stepper;
+    if (c != null && c['mode'] != 'aucun') {
+      final pal = c['mode'] == 'paliers';
+      final opts = pal ? (c['options'] as List).cast<Map>() : <Map>[];
+      final k = pal ? opts.indexWhere((x) => x['ref'] == c['actuel']) : -1;
+      final q = pal ? 0 : (c['qte'] as num).toInt();
+      final moins = occupe ? null : pal ? (k > 0 ? () => _fenetre(c, '${opts[k - 1]['ref']}') : null) : (q > (c['min'] as num) ? () => _envoyer({'qte': q - 1}) : null);
+      final plus = occupe ? null : pal ? (k >= 0 && k < opts.length - 1 ? () => _fenetre(c, '${opts[k + 1]['ref']}') : null) : (q < (c['max'] as num) ? () => _envoyer({'qte': q + 1}) : null);
+      stepper = Container(
+        decoration: BoxDecoration(color: Colors.white, border: Border.all(color: kT, width: 1.5), borderRadius: BorderRadius.circular(99)),
+        clipBehavior: Clip.antiAlias,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          _bouton('−', false, moins),
+          ConstrainedBox(constraints: const BoxConstraints(minWidth: 62), child: Text(_lib(c), textAlign: TextAlign.center, style: texte(12.5, w: FontWeight.w700))),
+          _bouton('+', true, plus),
+        ]),
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: kT, width: 1.5), borderRadius: BorderRadius.circular(14)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(width: 46, height: 46, decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.inventory_2_outlined, color: kN, size: 22)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(l.titre, style: titre(14)),
+              const SizedBox(height: 2),
+              Text(l.detail, style: texte(12, c: kG)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 9),
+        Row(children: [
+          if (stepper != null) stepper,
+          if (occupe) Padding(padding: const EdgeInsets.only(left: 8), child: Text('Calcul…', style: texte(12, c: kG))),
+          const Spacer(),
+          Text(euros(l.prix), style: titre(15)),
+        ]),
+        if (err != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(err!, style: texte(12.5, c: const Color(0xFFB3261E)))),
+        const SizedBox(height: 7),
+        GestureDetector(
+          onTap: occupe ? null : () => etat.supprimer(widget.i),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            decoration: BoxDecoration(border: Border.all(color: kT, width: 1.5), borderRadius: BorderRadius.circular(99)),
+            child: Text('Retirer', style: texte(12, w: FontWeight.w700)),
+          ),
+        ),
+      ]),
+    );
+  }
 }

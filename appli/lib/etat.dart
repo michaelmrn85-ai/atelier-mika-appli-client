@@ -72,6 +72,13 @@ class Etat extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Maquette AR : la ligne recalculée par le serveur remplace l'ancienne (quantité changée dans le panier)
+  void remplacer(int i, Ligne l) {
+    if (i < 0 || i >= lignes.length) return;
+    lignes[i] = l;
+    notifyListeners();
+  }
+
   void aller(int i) {
     onglet = i;
     Mesure.ecran(i);

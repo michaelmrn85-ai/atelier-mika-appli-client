@@ -34,7 +34,7 @@ class BarreTotal extends StatelessWidget {
                   Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                     Text('Total TTC', style: texte(15, c: Colors.white)),
                     const SizedBox(width: 10),
-                    Text(total, style: titre(26, c: Colors.white)),
+                    Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(total, style: titre(26, c: Colors.white)))),
                   ]),
                   for (final l in lignes.skip(1)) Text('dont ${l.$1} : ${l.$2}', style: texte(12, c: const Color(0xFFB9C0B5))),
                 ])),
