@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'tutoriel.dart';
 import 'theme.dart';
+import 'reprise.dart';
 import 'etat.dart';
 import 'api.dart';
 import 'commun.dart';
@@ -90,6 +91,7 @@ class ParcoursSupports extends StatefulWidget {
 }
 
 class _ParcoursSupportsState extends State<ParcoursSupports> {
+  String? _modif; // maquette AR : ligne du panier en cours de modification
   List<_Grp>? G;
   final F = <_Fic>[];
   int cur = -1;
@@ -112,9 +114,45 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
   String get _un => _m.$2;
   double get _secu => cv ? 3 : 5;
 
+  /// Maquette AR : « Modifier » depuis le panier, les fichiers et les choix du client sont repris
+  Future<void> _reprendre() async {
+    final r = Reprise.prendre();
+    if (r == null) return;
+    _modif = r.id;
+    await Reprise.attendre(() => !mounted || G != null);
+    if (!mounted) return;
+    final x = r.spec;
+    final an = <Future<void>>[];
+    for (final (ch, nom) in r.fichiers) {
+      final y = _Fic(ch, nom, nom.toLowerCase().endsWith('.pdf') ? 'pdf' : 'img');
+      F.add(y);
+      an.add(_analyser(y));
+    }
+    setState(() => cur = F.isEmpty ? -1 : 0);
+    await Future.wait(an);
+    if (!mounted) return;
+    for (final f in F) {
+      if (f.erreur != null) continue;
+      for (var k = 0; k < G!.length; k++) {
+        for (final v in G![k].vs) {
+          if (v.ref == '${x['ref']}') {
+            f.g = k;
+            f.imp = v.imp;
+            f.pap = v.pap;
+            f.qte = v.qte;
+          }
+        }
+      }
+      f.etape = _ap;
+      f.max = _ap;
+    }
+    setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    _reprendre();
     WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Tutoriel.premiereFois(context); }); // tuto de la toute première commande (maquette AN)
     _charger();
   }
@@ -429,6 +467,7 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
   }
 
   void _auPanier() {
+    etat.remplace = _modif; // maquette AR : la nouvelle ligne prend la place de l'ancienne
     for (final f in F) {
       final d = (f.srv!['detail'] as String).replaceFirst(RegExp(r'^[^·]*· '), '');
       etat.ajouter(Ligne(f.srv!['titre'] as String, '${f.nom} · $d${f.decale ? ' · texte décalé par l’atelier' : ''}', 'assets/img/${cv ? 'cartes' : 'flyers'}.jpg', f.srv!['total'] as int, id: f.srv!['id'] as String, qte: 1));
@@ -765,6 +804,7 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
     final nOk = F.where((x) => x.etat == 'ok').length, tous = F.isNotEmpty && nOk == F.length;
     final totalOk = F.fold<int>(0, (a, x) => a + (x.etat == 'ok' ? x.srv!['total'] as int : 0));
     final corps = <Widget>[];
+    if (_modif != null) corps.add(const BandeauModif());
     final lien = GestureDetector(
       onTap: _sansFichier,
       child: Padding(
@@ -854,7 +894,7 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
     if (F.isEmpty) {
       bas = null;
     } else if (tous) {
-      bas = _bas(Icons.add, 'Ajouter au panier · ${euros(totalOk)}', _auPanier, envoi ? null : _choisir, info: 'Total ${euros(totalOk)} TTC');
+      bas = _bas(Icons.add, '${_modif != null ? 'Enregistrer dans le panier' : (_modif != null ? 'Enregistrer dans le panier' : 'Ajouter au panier')} · ${euros(totalOk)}', _auPanier, envoi ? null : _choisir, info: 'Total ${euros(totalOk)} TTC');
     } else if (f != null && f.etat == 'ok') {
       final j = F.indexWhere((x) => x.etat != 'ok');
       bas = _bas(null, 'Régler ${F[j].nom}', () => setState(() => cur = j), null);

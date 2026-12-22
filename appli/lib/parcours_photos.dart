@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'tutoriel.dart';
 import 'theme.dart';
+import 'reprise.dart';
 import 'etat.dart';
 import 'api.dart';
 import 'commun.dart';
@@ -51,6 +52,7 @@ class ParcoursPhotos extends StatefulWidget {
 }
 
 class _ParcoursPhotosState extends State<ParcoursPhotos> {
+  String? _modif; // maquette AR : ligne du panier en cours de modification
   Map<String, double>? T; // format → prix TTC du tirage (promo comprise)
   final F = <_Ph>[];
   int cur = -1;
@@ -58,9 +60,35 @@ class _ParcoursPhotosState extends State<ParcoursPhotos> {
   String? err;
   final _defil = ScrollController();
 
+  /// Maquette AR : « Modifier » depuis le panier, les fichiers et les choix du client sont repris
+  Future<void> _reprendre() async {
+    final r = Reprise.prendre();
+    if (r == null) return;
+    _modif = r.id;
+    await Reprise.attendre(() => !mounted || T != null);
+    if (!mounted) return;
+    final x = r.spec;
+    final an = <Future<void>>[];
+    for (final (ch, nom) in r.fichiers) {
+      final y = _Ph(ch, nom, {'format': '${x['format'] ?? _dispo.first.$1}', 'cadrage': x['bord'] == 'sans_bord' ? 'remplir' : 'entiere', 'qte': math.max(1, ((x['qte'] as num?)?.toInt() ?? 1))});
+      F.add(y);
+      an.add(_analyser(y));
+    }
+    setState(() => cur = F.isEmpty ? -1 : 0);
+    await Future.wait(an);
+    if (!mounted) return;
+    for (final f in F) {
+      if (f.erreur != null) continue;
+      f.etape = _ap;
+      f.max = _ap;
+    }
+    setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    _reprendre();
     WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Tutoriel.premiereFois(context); }); // tuto de la toute première commande (maquette AN)
     _tarifs().then((t) {
       if (!mounted) return;
@@ -237,6 +265,7 @@ class _ParcoursPhotosState extends State<ParcoursPhotos> {
   }
 
   void _auPanier() {
+    etat.remplace = _modif; // maquette AR : la nouvelle ligne prend la place de l'ancienne
     for (final g in _groupes()) {
       etat.ajouter(Ligne('Tirages photo', g.$2, 'assets/img/photos.jpg', g.$3, id: g.$1, qte: 1));
     }
@@ -527,6 +556,7 @@ class _ParcoursPhotosState extends State<ParcoursPhotos> {
     final enCours = f != null && f.etat != 'ok' && f.pret && f.erreur == null ? (_prix(f) * 100).round() : 0;
     final reste = F.where((x) => x.etat != 'ok' && x != f).length;
     final corps = <Widget>[];
+    if (_modif != null) corps.add(const BandeauModif());
     if (F.isEmpty) {
       corps.addAll([
         Row(children: [
@@ -608,7 +638,7 @@ class _ParcoursPhotosState extends State<ParcoursPhotos> {
     if (F.isEmpty) {
       bas = null;
     } else if (tous) {
-      bas = _bas(null, 'Ajouter au panier · ${euros(totalOk)}', _auPanier, null, info: 'Total ${euros(totalOk)} TTC');
+      bas = _bas(null, '${_modif != null ? 'Enregistrer dans le panier' : (_modif != null ? 'Enregistrer dans le panier' : 'Ajouter au panier')} · ${euros(totalOk)}', _auPanier, null, info: 'Total ${euros(totalOk)} TTC');
     } else if (f != null && f.etat == 'ok') {
       final j = F.indexWhere((x) => x.etat != 'ok');
       bas = _bas(null, 'Régler ${F[j].nom}', () => setState(() => cur = j), null);

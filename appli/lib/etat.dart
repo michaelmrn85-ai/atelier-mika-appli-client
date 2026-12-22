@@ -62,8 +62,20 @@ class Etat extends ChangeNotifier {
   int get reduction => !cagnotte ? 0 : (bonEnLigne < sousTotal + livraison ? bonEnLigne : sousTotal + livraison);
   int get total => sousTotal + livraison - reduction;
 
+  /// Maquette AR : ligne du panier en cours de modification (« Modifier ») ; les lignes ajoutées ensuite prennent sa place
+  String? remplace;
+  int _pos = -1;
   void ajouter(Ligne l) {
-    lignes.add(l);
+    final i = remplace == null ? -1 : lignes.indexWhere((x) => x.id == remplace);
+    remplace = null;
+    if (i >= 0) {
+      lignes[i] = l;
+      _pos = i + 1;
+    } else if (_pos >= 0 && _pos <= lignes.length) {
+      lignes.insert(_pos++, l);
+    } else {
+      lignes.add(l);
+    }
     notifyListeners();
   }
 
@@ -80,6 +92,7 @@ class Etat extends ChangeNotifier {
   }
 
   void aller(int i) {
+    _pos = -1;
     onglet = i;
     Mesure.ecran(i);
     notifyListeners();

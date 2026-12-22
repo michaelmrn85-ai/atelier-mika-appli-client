@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
 import 'tutoriel.dart';
 import 'theme.dart';
+import 'reprise.dart';
 import 'etat.dart';
 import 'api.dart';
 import 'commun.dart';
@@ -60,6 +61,7 @@ class ParcoursBache extends StatefulWidget {
 }
 
 class _ParcoursBacheState extends State<ParcoursBache> {
+  String? _modif; // maquette AR : ligne du panier en cours de modification
   bool charge = false, dispo = false, plus = false, envoi = false;
   double pm2 = 0;
   int lmax = 490, delai = 0;
@@ -73,9 +75,39 @@ class _ParcoursBacheState extends State<ParcoursBache> {
   final _cL = TextEditingController(), _cH = TextEditingController();
   bool _saisie = false;
 
+  /// Maquette AR : « Modifier » depuis le panier, les fichiers et les choix du client sont repris
+  Future<void> _reprendre() async {
+    final r = Reprise.prendre();
+    if (r == null) return;
+    _modif = r.id;
+    await Reprise.attendre(() => !mounted || charge);
+    if (!mounted) return;
+    final x = r.spec;
+    final an = <Future<void>>[];
+    for (final (ch, nom) in r.fichiers) {
+      final y = (_Fic(ch, nom, nom.toLowerCase().endsWith('.pdf') ? 'pdf' : 'img')..fin = _defaut?.id ?? '');
+      F.add(y);
+      an.add(_analyser(y));
+    }
+    setState(() => cur = F.isEmpty ? -1 : 0);
+    await Future.wait(an);
+    if (!mounted) return;
+    for (final f in F) {
+      if (f.erreur != null) continue;
+      f.l = ((x['largeur'] as num?)?.toInt() ?? f.l);
+      f.h = ((x['hauteur'] as num?)?.toInt() ?? f.h);
+      if (x['finition'] != null && '${x['finition']}'.isNotEmpty) f.fin = '${x['finition']}';
+      f.qte = math.max(1, ((x['qte'] as num?)?.toInt() ?? 1));
+      f.etape = 4;
+      f.max = 4;
+    }
+    setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    _reprendre();
     WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Tutoriel.premiereFois(context); }); // tuto de la toute première commande (maquette AN)
     _charger();
   }
@@ -312,6 +344,7 @@ class _ParcoursBacheState extends State<ParcoursBache> {
   }
 
   void _auPanier() {
+    etat.remplace = _modif; // maquette AR : la nouvelle ligne prend la place de l'ancienne
     for (final f in F) {
       etat.ajouter(Ligne('Bâche ${f.l} × ${f.h} cm', '${f.nom} · ${_finDe(f.fin)?.nom ?? ''} · ${f.qte} ex.${f.decale ? ' · texte décalé par l’atelier' : ''}', 'assets/img/baches.jpg', f.srv!['total'] as int, id: f.srv!['id'] as String, qte: 1));
     }
@@ -649,6 +682,7 @@ class _ParcoursBacheState extends State<ParcoursBache> {
     final tous = F.isNotEmpty && F.every((x) => x.etat == 'ok');
     final totalOk = F.fold<int>(0, (a, x) => a + (x.etat == 'ok' ? x.srv!['total'] as int : 0));
     final corps = <Widget>[];
+    if (_modif != null) corps.add(const BandeauModif());
     final lien = GestureDetector(
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const Devis(produit: 'Création de bâche'))),
       child: Padding(padding: const EdgeInsets.only(top: 16), child: Text('Je n’ai pas de fichier : l’atelier crée ma bâche (devis gratuit)', style: texte(13, w: FontWeight.w700).copyWith(decoration: TextDecoration.underline, decorationColor: kV, decorationThickness: 3))),
@@ -724,7 +758,7 @@ class _ParcoursBacheState extends State<ParcoursBache> {
     }
     Widget? bas;
     if (tous) {
-      bas = _bas(Icons.add, 'Ajouter au panier · ${euros(totalOk)}', _auPanier, envoi ? null : _choisir, info: 'Total ${euros(totalOk)} TTC');
+      bas = _bas(Icons.add, '${_modif != null ? 'Enregistrer dans le panier' : (_modif != null ? 'Enregistrer dans le panier' : 'Ajouter au panier')} · ${euros(totalOk)}', _auPanier, envoi ? null : _choisir, info: 'Total ${euros(totalOk)} TTC');
     } else if (f != null && f.etat == 'ok') {
       final j = F.indexWhere((x) => x.etat != 'ok');
       bas = _bas(null, 'Régler ${F[j].nom}', () => setState(() => cur = j), null);

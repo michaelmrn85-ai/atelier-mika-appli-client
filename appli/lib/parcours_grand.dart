@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'tutoriel.dart';
 import 'theme.dart';
+import 'reprise.dart';
 import 'etat.dart';
 import 'api.dart';
 import 'commun.dart';
@@ -56,6 +57,7 @@ class ParcoursGrand extends StatefulWidget {
 }
 
 class _ParcoursGrandState extends State<ParcoursGrand> {
+  String? _modif; // maquette AR : ligne du panier en cours de modification
   Map<String, double>? TG; // a3 / a2 / a1 → prix TTC par page (promo comprise)
   final F = <_Fic>[];
   int cur = -1;
@@ -69,9 +71,50 @@ class _ParcoursGrandState extends State<ParcoursGrand> {
   String get _nomLigne => _aff ? 'Impression d’affiches' : 'Impression de plans';
   List<(String, String, String)> get _formats => [for (final x in _noms) if (TG!.containsKey(x.$1)) x];
 
+  /// Maquette AR : « Modifier » depuis le panier, les fichiers et les choix du client sont repris
+  Future<void> _reprendre() async {
+    final r = Reprise.prendre();
+    if (r == null) return;
+    _modif = r.id;
+    await Reprise.attendre(() => !mounted || TG != null);
+    if (!mounted) return;
+    final x = r.spec;
+    final an = <Future<void>>[];
+    for (final (ch, nom) in r.fichiers) {
+      final y = _Fic(ch, nom, nom.toLowerCase().endsWith('.pdf') ? 'pdf' : 'img', _defaut());
+      F.add(y);
+      an.add(_analyser(y));
+    }
+    setState(() => cur = F.isEmpty ? -1 : 0);
+    await Future.wait(an);
+    if (!mounted) return;
+    for (final f in F) {
+      if (f.erreur != null) continue;
+      final c = f.c;
+      for (final k in ['format', 'orient', 'echelle', 'bord']) {
+        if (x[k] != null && '${x[k]}'.isNotEmpty) c[k] = '${x[k]}';
+      }
+      c['w'] = ((x['w'] as num?)?.toInt() ?? 0);
+      c['h'] = ((x['h'] as num?)?.toInt() ?? 0);
+      c['qte'] = math.max(1, ((x['qte'] as num?)?.toInt() ?? 1));
+      final garde = <int>{};
+      for (final p in '${x['plage'] ?? ''}'.split(',')) {
+        final m = RegExp(r'^(\d+)(?:-(\d+))?$').firstMatch(p.trim());
+        if (m != null) for (var k = int.parse(m[1]!); k <= int.parse(m[2] ?? m[1]!); k++) garde.add(k);
+      }
+      final ret = <int>{};
+      if (garde.isNotEmpty) for (var k = 1; k <= f.total; k++) if (!garde.contains(k)) ret.add(k);
+      c['ret'] = ret;
+      f.etape = _ap;
+      f.max = _seq(f).length;
+    }
+    setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    _reprendre();
     WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Tutoriel.premiereFois(context); }); // tuto de la toute première commande (maquette AN)
     _charger();
   }
@@ -301,6 +344,7 @@ class _ParcoursGrandState extends State<ParcoursGrand> {
   }
 
   void _auPanier() {
+    etat.remplace = _modif; // maquette AR : la nouvelle ligne prend la place de l'ancienne
     for (final f in F) {
       etat.ajouter(Ligne(_nomLigne, '${f.nom} · ${f.srv!['detail']}', 'assets/img/${_aff ? 'affiches' : 'plans'}.jpg', f.srv!['total'] as int, id: f.srv!['id'] as String, qte: 1));
     }
@@ -686,6 +730,7 @@ class _ParcoursGrandState extends State<ParcoursGrand> {
     final totalOk = F.fold<int>(0, (a, x) => a + (x.etat == 'ok' ? x.srv!['total'] as int : 0));
     final enCours = f != null && f.etat != 'ok' && f.pret && f.erreur == null ? (_prix(f) * 100).round() : 0;
     final corps = <Widget>[];
+    if (_modif != null) corps.add(const BandeauModif());
     if (F.isEmpty) {
       corps.addAll([
         Row(children: [
@@ -781,7 +826,7 @@ class _ParcoursGrandState extends State<ParcoursGrand> {
     if (F.isEmpty) {
       bas = null;
     } else if (tous) {
-      bas = _bas(null, 'Ajouter au panier · ${euros(totalOk)}', _auPanier, null, info: 'Total ${euros(totalOk)} TTC');
+      bas = _bas(null, '${_modif != null ? 'Enregistrer dans le panier' : (_modif != null ? 'Enregistrer dans le panier' : 'Ajouter au panier')} · ${euros(totalOk)}', _auPanier, null, info: 'Total ${euros(totalOk)} TTC');
     } else if (f != null && f.etat == 'ok') {
       final j = F.indexWhere((x) => x.etat != 'ok');
       bas = _bas(null, 'Régler ${F[j].nom}', () => setState(() => cur = j), null);

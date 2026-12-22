@@ -9,6 +9,7 @@ import 'package:printing/printing.dart';
 import 'tutoriel.dart';
 import 'hivernage.dart';
 import 'theme.dart';
+import 'reprise.dart';
 import 'etat.dart';
 import 'api.dart';
 import 'commun.dart';
@@ -129,6 +130,7 @@ class ParcoursDocs extends StatefulWidget {
 }
 
 class _ParcoursDocsState extends State<ParcoursDocs> {
+  String? _modif; // maquette AR : ligne du panier en cours de modification
   _Tables? T;
   final F = <_Fic>[];
   int cur = -1;
@@ -136,9 +138,53 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
   String? err;
   final _apercus = <String, Future<ui.Image?>>{};
 
+  /// Maquette AR : « Modifier » depuis le panier, les fichiers et les choix du client sont repris
+  Future<void> _reprendre() async {
+    final r = Reprise.prendre();
+    if (r == null) return;
+    _modif = r.id;
+    await Reprise.attendre(() => !mounted || T != null);
+    if (!mounted) return;
+    final x = r.spec;
+    final an = <Future<void>>[];
+    for (final (ch, nom) in r.fichiers) {
+      final y = _Fic(ch, nom, nom.toLowerCase().endsWith('.pdf') ? 'pdf' : RegExp(r'\.(docx?|odt)$').hasMatch(nom.toLowerCase()) ? 'word' : 'img', _defaut());
+      F.add(y);
+      an.add(_analyser(y));
+    }
+    setState(() => cur = F.isEmpty ? -1 : 0);
+    await Future.wait(an);
+    if (!mounted) return;
+    for (final f in F) {
+      if (f.erreur != null) continue;
+      final c = f.c;
+      for (final k in ['format', 'papier', 'orient', 'echelle', 'rtype']) {
+        if (x[k] != null && '${x[k]}'.isNotEmpty) c[k] = '${x[k]}';
+      }
+      c['couleur'] = x['mode'] == 'mixte' ? 'tel' : x['mode'] == 'couleur' ? 'couleur' : 'nb';
+      c['recto'] = x['recto'] == 'recto_verso' ? 'recto_verso' : 'recto';
+      c['qte'] = math.max(1, ((x['qte'] as num?)?.toInt() ?? 1));
+      c['parFeuille'] = ((x['parFeuille'] as num?)?.toInt() ?? 1);
+      c['plastif'] = x['plastif'] == true;
+      c['reliure'] = x['reliure'] == true;
+      final garde = <int>{};
+      for (final p in '${x['plage'] ?? ''}'.split(',')) {
+        final m = RegExp(r'^(\d+)(?:-(\d+))?$').firstMatch(p.trim());
+        if (m != null) for (var k = int.parse(m[1]!); k <= int.parse(m[2] ?? m[1]!); k++) garde.add(k);
+      }
+      final ret = <int>{};
+      if (garde.isNotEmpty) for (var k = 1; k <= f.total; k++) if (!garde.contains(k)) ret.add(k);
+      c['ret'] = ret;
+      f.etape = _ap;
+      f.max = _seq(f).length;
+    }
+    setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    _reprendre();
     WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Tutoriel.premiereFois(context); }); // tuto de la toute première commande (maquette AN)
     _Tables.charger().then((t) {
       if (!mounted) return;
@@ -392,6 +438,7 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
   }
 
   void _auPanier() {
+    etat.remplace = _modif; // maquette AR : la nouvelle ligne prend la place de l'ancienne
     for (final f in F) {
       etat.ajouter(Ligne('Impression de documents', '${f.nom} · ${f.srv!['detail']}', 'assets/img/documents.jpg', f.srv!['total'] as int, id: f.srv!['id'] as String, qte: 1));
     }
@@ -811,6 +858,7 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
     final totalOk = F.fold<int>(0, (a, x) => a + (x.etat == 'ok' ? x.srv!['total'] as int : 0));
     final enCours = f != null && f.etat != 'ok' && f.pret && f.erreur == null && f.type != 'word' ? (_prix(f).tot * 100).round() : 0;
     final corps = <Widget>[];
+    if (_modif != null) corps.add(const BandeauModif());
     if (F.isEmpty) {
       corps.addAll([
         Row(children: [
@@ -891,7 +939,7 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
     if (F.isEmpty) {
       bas = null;
     } else if (tous) {
-      bas = _bas(null, '${F.length > 1 ? 'Ajouter les ${F.length} fichiers au panier' : 'Ajouter au panier'} · ${euros(totalOk)}', _auPanier, null);
+      bas = _bas(null, '${F.length > 1 ? 'Ajouter les ${F.length} fichiers au panier' : (_modif != null ? 'Enregistrer dans le panier' : 'Ajouter au panier')} · ${euros(totalOk)}', _auPanier, null);
     } else if (f != null && f.etat == 'ok') {
       final j = F.indexWhere((x) => x.etat != 'ok');
       bas = _bas(null, 'Régler ${F[j].nom}', () => setState(() => cur = j), null);

@@ -4,6 +4,9 @@ import 'etat.dart';
 import 'commun.dart';
 import 'livraison.dart';
 import 'api.dart';
+import 'reprise.dart';
+import 'familles.dart';
+import 'parcours_docs.dart';
 
 class PanierEcran extends StatelessWidget {
   const PanierEcran({super.key});
@@ -123,6 +126,31 @@ class _CarteLignePanierState extends State<CarteLignePanier> {
     });
   }
 
+  bool ouvre = false;
+  /// Maquette AR : rouvre le parcours du produit avec les fichiers et les choix du client
+  Future<void> _modifier() async {
+    if (ouvre) return;
+    setState(() {
+      ouvre = true;
+      err = null;
+    });
+    try {
+      final page = await Reprise.preparer(l.id);
+      if (!mounted) return;
+      final w = page.startsWith('documents.html') ? const ParcoursDocs() : ecranDe(Tuile('', '', page));
+      if (w == null) throw Exception('Ce produit ne se modifie pas : retirez-le et ajoutez-le de nouveau.');
+      setState(() => ouvre = false);
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+    } catch (e) {
+      if (!mounted) return;
+      final t = e.toString();
+      setState(() {
+        ouvre = false;
+        err = t.startsWith('Exception: ') ? t.substring(11) : 'Ouverture impossible, réessayez.';
+      });
+    }
+  }
+
   void _fenetre(Map c, String pre) {
     var choisi = pre;
     final opts = (c['options'] as List).cast<Map>();
@@ -233,14 +261,27 @@ class _CarteLignePanierState extends State<CarteLignePanier> {
         ]),
         if (err != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(err!, style: texte(12.5, c: const Color(0xFFB3261E)))),
         const SizedBox(height: 7),
-        GestureDetector(
-          onTap: occupe ? null : () => etat.supprimer(widget.i),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-            decoration: BoxDecoration(border: Border.all(color: kT, width: 1.5), borderRadius: BorderRadius.circular(99)),
-            child: Text('Retirer', style: texte(12, w: FontWeight.w700)),
+        Row(children: [
+          if (c != null && c['modifiable'] == true) ...[
+            GestureDetector(
+              onTap: occupe ? null : _modifier,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                decoration: BoxDecoration(color: kD, border: Border.all(color: const Color(0xFFBFE9A0), width: 1.5), borderRadius: BorderRadius.circular(99)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [if (!ouvre) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.edit_outlined, size: 14, color: kN)), Text(ouvre ? 'Ouverture…' : 'Modifier', style: texte(12, w: FontWeight.w700))]),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          GestureDetector(
+            onTap: occupe ? null : () => etat.supprimer(widget.i),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              decoration: BoxDecoration(border: Border.all(color: kT, width: 1.5), borderRadius: BorderRadius.circular(99)),
+              child: Text('Retirer', style: texte(12, w: FontWeight.w700)),
+            ),
           ),
-        ),
+        ]),
       ]),
     );
   }
