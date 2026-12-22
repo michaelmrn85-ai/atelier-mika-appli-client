@@ -203,9 +203,11 @@ class Familles extends ChangeNotifier {
     if (l.startsWith('replie.html')) return fam(l.contains('t=livret') ? 'livret' : l.contains('t=depliant') ? 'depliant' : 'catalogue');
     if (l.startsWith('livrets.html')) return fam('livret') || fam('catalogue');
     if (l.startsWith('depliants.html')) return fam('depliant');
-    if (l.startsWith('flyers.html')) return sup('flyer');
+    // maquette AP : sets de table, menus et cartes de fidélité n'apparaissent que s'ils existent dans Gestion › Supports com'
+    String? mot(String x) => x.contains('t=set') || x.contains('p=set') ? 'set' : x.contains('t=menu') || x.contains('p=menu') ? 'menu' : x.contains('t=fid') || x.contains('p=fid') ? 'fidélité' : null;
+    if (l.startsWith('flyers.html')) return sup(mot(l) ?? 'flyer');
     if (l.startsWith('cartes-de-visite.html')) return sup('carte');
-    if (l.startsWith('commander.html')) return sup(l.contains('p=cv') ? 'carte' : l.contains('p=set') ? 'set' : 'flyer');
+    if (l.startsWith('commander.html')) return l.contains('support=') || l.contains('p=brochure') ? true : sup(l.contains('p=cv') ? 'carte' : mot(l) ?? 'flyer');
     if (l.startsWith('bache.html')) return fam('bache');
     if (l.startsWith('livre-photo.html')) return fam('livre');
     return true;
@@ -321,7 +323,10 @@ Widget? ecranDe(Tuile t) {
   if (l.startsWith('commander.html')) {
     if (l.contains('p=cv')) return const ParcoursSupports(type: 'cv'); // maquette AI
     if (l.contains('p=flyer')) return const ParcoursSupports(type: 'flyer');
-    final p = RegExp(r'p=(set|menu|fid)\b').firstMatch(l)?[1]; // maquette AP : même parcours que les flyers
+    final su = (RegExp(r'support=([^&]+)').firstMatch(l)?[1] ?? '').toLowerCase();
+    if (RegExp(r'^flyer').hasMatch(su)) return const ParcoursSupports(type: 'flyer');
+    if (RegExp(r'^cartes?devisite').hasMatch(su)) return const ParcoursSupports(type: 'cv');
+    final p = RegExp(r'p=(set|menu|fid)\b').firstMatch(l)?[1] ?? (su.startsWith('set') ? 'set' : su.startsWith('menu') ? 'menu' : su.contains('fidelite') ? 'fid' : null); // maquette AP : même parcours que les flyers
     if (p != null) return ParcoursSupports(type: p);
     if (l.contains('p=brochure')) return const ParcoursPlie(type: 'livret');
     return null;
