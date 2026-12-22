@@ -1,5 +1,6 @@
 import 'parcours_photos.dart';
 import 'parcours_grand.dart';
+import 'parcours_supports.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -198,6 +199,8 @@ class Familles extends ChangeNotifier {
       return fam('impression');
     }
     if (l.startsWith('replie.html')) return fam(l.contains('t=livret') ? 'livret' : l.contains('t=depliant') ? 'depliant' : 'catalogue');
+    if (l.startsWith('flyers.html')) return sup('flyer');
+    if (l.startsWith('cartes-de-visite.html')) return sup('carte');
     if (l.startsWith('commander.html')) return sup(l.contains('p=cv') ? 'carte' : l.contains('p=set') ? 'set' : 'flyer');
     if (l.startsWith('bache.html')) return fam('bache');
     if (l.startsWith('livre-photo.html')) return fam('livre');
@@ -301,6 +304,8 @@ class LivrePhoto extends StatelessWidget {
 Widget? ecranDe(Tuile t) {
   final l = t.lien;
   if (l.startsWith('photos.html')) return const ParcoursPhotos();
+  if (l.startsWith('flyers.html')) return const ParcoursSupports(type: 'flyer'); // maquette AI
+  if (l.startsWith('cartes-de-visite.html')) return const ParcoursSupports(type: 'cv');
   if (l.startsWith('grand-format.html')) return ParcoursGrand(type: l.contains('t=affiche') ? 'affiche' : 'plan'); // maquette AH
   if (l.startsWith('imprimer.html')) {
     if (l.contains('t=photo') || l.contains('photos.html')) return const ParcoursPhotos(); // maquette AG
@@ -309,7 +314,8 @@ Widget? ecranDe(Tuile t) {
     return const Deposer();
   }
   if (l.startsWith('commander.html')) {
-    if (l.contains('p=cv') || l.contains('p=flyer')) return const PageFamille('supports');
+    if (l.contains('p=cv')) return const ParcoursSupports(type: 'cv'); // maquette AI
+    if (l.contains('p=flyer')) return const ParcoursSupports(type: 'flyer');
     final g = Tarifs.supportsGestion.where((g) => '${g['produit']}'.toLowerCase().contains('set')).firstOrNull;
     return g != null ? MesFichiers(ProdGestion(g)) : null;
   }
