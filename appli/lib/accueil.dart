@@ -3,6 +3,7 @@ import 'parcours_grand.dart';
 import 'commande_live.dart';
 import 'package:flutter/material.dart';
 import 'commun.dart';
+import 'hivernage.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'deposer.dart';
@@ -122,7 +123,7 @@ class Accueil extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          visuelTuile(Tuile(nom, t.sub, t.lien, ref: t.ref, photo: t.photo, img: t.img, icone: t.icone), 146, 98, r: 0),
+          grisHivernage(t.lien, visuelTuile(Tuile(nom, t.sub, t.lien, ref: t.ref, photo: t.photo, img: t.img, icone: t.icone), 146, 98, r: 0)),
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -144,10 +145,12 @@ class Accueil extends StatelessWidget {
 
   Widget _liste(BuildContext context) {
     Familles.i.charger();
+    Hivernage.i.charger();
     if (!Vitrine.i.bansLues) Vitrine.i.bannieres(); // le premier essai a échoué : on redemande
     return ListView(padding: const EdgeInsets.all(16), children: [
         ListenableBuilder(listenable: Vitrine.i, builder: (_, __) => Vitrine.i.visuels.isEmpty ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 14), child: BanniereVitrine(Vitrine.i.visuels, Vitrine.i.delai))),
         const SizedBox(height: 14),
+        const BandeauHivernage(), // maquette AP
         ListenableBuilder(
             listenable: Horaires.i,
             builder: (_, __) => !Horaires.i.infoActive

@@ -99,8 +99,17 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
   final _defil = ScrollController();
 
   bool get cv => widget.type == 'cv';
-  String get _nom => cv ? 'Cartes de visite' : 'Flyers';
-  String get _un => cv ? 'carte' : 'flyer';
+  // Maquette AP : sets de table, menus et cartes de fidélité suivent le parcours des flyers (produits de Gestion › Supports com')
+  static const _mots = {
+    'cv': ('Cartes de visite', 'carte', 'une carte', 'mes cartes', 'une autre carte', 'chaque carte', r'carte.*visite'),
+    'flyer': ('Flyers', 'flyer', 'un flyer', 'mon flyer', 'un autre flyer', 'chaque flyer', r'flyer'),
+    'set': ('Sets de table', 'set', 'un set de table', 'mon set de table', 'un autre set', 'chaque set', r'set.*table'),
+    'menu': ('Menus', 'menu', 'un menu', 'mon menu', 'un autre menu', 'chaque menu', r'menu'),
+    'fid': ('Cartes de fidélité', 'carte', 'une carte', 'mes cartes', 'une autre carte', 'chaque carte', r'carte.*fidelite'),
+  };
+  (String, String, String, String, String, String, String) get _m => _mots[widget.type] ?? _mots['flyer']!;
+  String get _nom => _m.$1;
+  String get _un => _m.$2;
   double get _secu => cv ? 3 : 5;
 
   @override
@@ -126,7 +135,7 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
     for (final s in S) {
       if (s is! Map) continue;
       final p = _sans('${s['produit'] ?? ''}');
-      if (cv ? !RegExp(r'carte.*visite').hasMatch(p) : !p.contains('flyer')) continue;
+      if (!RegExp(_m.$7).hasMatch(p)) continue;
       final vs = <_Var>[];
       for (final v in (s['variantes'] is List ? s['variantes'] as List : const [])) {
         if (v is! Map || v['actifAppli'] == false || v['ttc'] is! num || (v['ttc'] as num) <= 0 || v['qte'] is! num || (v['qte'] as num) <= 0) continue;
@@ -242,7 +251,7 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
         const dpi = 30.0;
         await for (final pg in Printing.raster(octets, dpi: dpi)) {
           f.total++;
-          if (f.total > 2) throw Exception('Votre fichier contient plus de 2 pages. ${cv ? 'Une carte' : 'Un flyer'} fait 1 page (recto) ou 2 pages (recto verso) : déposez un PDF d’une ou deux pages.');
+          if (f.total > 2) throw Exception('Votre fichier contient plus de 2 pages. ${_m.$3[0].toUpperCase()}${_m.$3.substring(1)} fait 1 page (recto) ou 2 pages (recto verso) : déposez un PDF d’une ou deux pages.');
           f.tailles.add((pg.width * 25.4 / dpi, pg.height * 25.4 / dpi));
           f.vign.add(await pg.toImage());
         }
@@ -382,7 +391,7 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
       'total': r.m['total'] != null ? centimes(r.m['total']) : (v.prix * 100).round(),
       'detail': _detail(f),
       'delai': r.m['delaiFabrication'] ?? v.delai,
-      'titre': cv ? 'Cartes de visite ${G![f.g].nom.toLowerCase()}' : 'Flyers ${G![f.g].format}',
+      'titre': cv ? 'Cartes de visite ${G![f.g].nom.toLowerCase()}' : '$_nom ${G![f.g].format}',
     };
     f.etat = 'ok';
   }
@@ -435,7 +444,7 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
         err = null;
       });
 
-  void _sansFichier() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => Devis(produit: cv ? 'Création de cartes de visite' : 'Création de flyers')));
+  void _sansFichier() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => Devis(produit: 'Création de ${_nom.toLowerCase()}')));
 
   // ---------------------------------------------------------------- éléments d'affichage
   Widget _pastille(String t) => Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1), decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0xFFBFE9A0))), child: Text(t, style: texte(11, c: _vertF, w: FontWeight.w700)));
@@ -646,7 +655,7 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
           if (best == null || v.prix / v.qte < best.prix / best.qte) best = v;
         }
         return ('Combien de ${_un}s ?', [
-          _s('Plus vous en prenez, moins ${cv ? 'chaque carte' : 'chaque flyer'} coûte.'),
+          _s('Plus vous en prenez, moins ${_m.$6} coûte.'),
           for (final v in L)
             _opt(f.qte == v.qte, '${_mil(v.qte)} ${_un}s', 'soit ${_eurU(v.prix / v.qte)} ${cv ? 'la' : 'le'} $_un', _eur(v.prix), () => setState(() => f.qte = v.qte), puce: v == best && L.length > 2 ? 'meilleur prix' : null),
           if (_var(f) != null && _var(f)!.delai > 0) _note('Prêts en ${_var(f)!.delai} jours ouvrés · retrait à l’atelier de Chauché, livraison ou point relais.'),
@@ -760,7 +769,7 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
       onTap: _sansFichier,
       child: Padding(
         padding: const EdgeInsets.only(top: 16),
-        child: Text('Je n’ai pas de fichier : l’atelier crée ${cv ? 'mes cartes' : 'mon flyer'} (devis gratuit)', style: texte(13, w: FontWeight.w700).copyWith(decoration: TextDecoration.underline, decorationColor: kV, decorationThickness: 3)),
+        child: Text('Je n’ai pas de fichier : l’atelier crée ${_m.$4} (devis gratuit)', style: texte(13, w: FontWeight.w700).copyWith(decoration: TextDecoration.underline, decorationColor: kV, decorationThickness: 3)),
       ),
     );
     if (F.isEmpty) {
@@ -768,10 +777,10 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
         Row(children: [
           Transform(transform: Matrix4.skewX(-0.3), child: Container(width: 6, height: 24, color: kV)),
           const SizedBox(width: 10),
-          Flexible(child: Text(cv ? 'Imprimer mes cartes de visite' : 'Imprimer mes flyers', style: titre(22))),
+          Flexible(child: Text('Imprimer mes ${_nom.toLowerCase()}', style: titre(22))),
         ]),
         const SizedBox(height: 6),
-        _s('${cv ? 'Cartes ${G!.map((g) => g.nom.toLowerCase()).join(' ou ')}' : 'Flyers ${G!.map((g) => g.format).join(', ')}'}, recto ou recto verso. Déposez un ou plusieurs fichiers : on reconnaît le format tout seul.'),
+        _s('${cv ? 'Cartes ${G!.map((g) => g.nom.toLowerCase()).join(' ou ')}' : '$_nom ${G!.map((g) => g.format).join(', ')}'}, recto ou recto verso. Déposez un ou plusieurs fichiers : on reconnaît le format tout seul.'),
         const SizedBox(height: 14),
         GestureDetector(
           onTap: _choisir,
@@ -816,7 +825,7 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
             ),
           ]),
         ));
-        corps.add(_note('Vous pouvez ajouter ${cv ? 'une autre carte' : 'un autre flyer'} avec le + : chacun a ses propres réglages.'));
+        corps.add(_note('Vous pouvez ajouter ${_m.$5} avec le + : chacun a ses propres réglages.'));
         if (!tous) {
           corps.add(const SizedBox(height: 12));
           corps.add(Row(children: [
@@ -861,7 +870,7 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
               2 => '${cv ? G![f.g].sous : G![f.g].format} · ${f.imp == 'RV' ? 'recto verso' : 'recto'}',
               3 => '${cv ? G![f.g].sous : G![f.g].format} · ${f.imp == 'RV' ? 'recto verso' : 'recto'} · ${_papNom(f.pap).toLowerCase()}',
               4 => '${_mil(f.qte)} ${_un}s · ${_eur(v?.prix ?? 0)} TTC',
-              _ => cv ? '${_mil(f.qte)} cartes · ${_papNom(f.pap).toLowerCase()} · ${_eur(v?.prix ?? 0)} TTC' : '${f.imp == 'RV' ? 'Recto et verso tels qu’ils seront coupés' : 'Votre flyer tel qu’il sera coupé'} · ${_eur(v?.prix ?? 0)}',
+              _ => cv ? '${_mil(f.qte)} cartes · ${_papNom(f.pap).toLowerCase()} · ${_eur(v?.prix ?? 0)} TTC' : '${f.imp == 'RV' ? 'Recto et verso tels qu’ils seront coupés' : widget.type == 'flyer' ? 'Votre flyer tel qu’il sera coupé' : 'Votre impression telle qu’elle sera coupée'} · ${_eur(v?.prix ?? 0)}',
             };
       bas = _bas(f.etape <= 1 || !ok ? Icons.delete_outline : Icons.arrow_back, lab, !bloque && !envoi ? () => _suivant(f) : null, envoi ? null : (f.etape <= 1 || !ok ? _retirer : () => setState(() {
             f.etape--;

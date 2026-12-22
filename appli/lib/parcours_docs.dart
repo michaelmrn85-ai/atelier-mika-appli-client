@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'tutoriel.dart';
+import 'hivernage.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'api.dart';
@@ -231,7 +232,7 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
           if (((t0.$1 - x.$4).abs() < 6 && (t0.$2 - x.$5).abs() < 6) || ((t0.$1 - x.$5).abs() < 6 && (t0.$2 - x.$4).abs() < 6)) f.detecte = x.$1;
         }
         if (f.detecte != null) {
-          f.c['format'] = f.detecte;
+          f.c['format'] = f.detecte == 'a3' && Hivernage.i.actif ? 'a4' : f.detecte; // maquette AP : pas d'A3 pendant l'hivernage
           final ps = T!.papiers(f.detecte!);
           if (!ps.contains(f.c['papier'])) f.c['papier'] = ps.contains('80g') ? '80g' : ps.first;
         }
@@ -505,15 +506,15 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
         ),
       );
 
-  Widget _puces(List<(String, String, String?)> l, String v, ValueChanged<String> onTap) => Wrap(spacing: 8, runSpacing: 8, children: [
+  Widget _puces(List<(String, String, String?)> l, String v, ValueChanged<String> onTap, {Set<String> off = const {}}) => Wrap(spacing: 8, runSpacing: 8, children: [
         for (final x in l)
           GestureDetector(
-            onTap: () => onTap(x.$1),
-            child: Container(
+            onTap: off.contains(x.$1) ? null : () => onTap(x.$1),
+            child: Opacity(opacity: off.contains(x.$1) ? .45 : 1, child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: x.$1 == v ? kN : const Color(0xFFCFD6CA), width: x.$1 == v ? 2 : 1.5), boxShadow: x.$1 == v ? const [BoxShadow(color: kV, spreadRadius: 3)] : null),
               child: Column(mainAxisSize: MainAxisSize.min, children: [Text(x.$2, style: texte(14, w: FontWeight.w700)), if (x.$3 != null) Text(x.$3!, style: texte(11, c: kG))]),
-            ),
+            )),
           ),
       ]);
 
@@ -569,7 +570,8 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
                 Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2), decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0xFFBFE9A0))), child: Text('détecté', style: texte(11.5, c: _vertF, w: FontWeight.w700))),
               ]),
             ),
-          _puces([for (final x in _formats) if (x.$1 != 'a3' || T!.f3) (x.$1, x.$2, x.$3)], c['format'], (v) => _c(f, 'format', v)),
+          _puces([for (final x in _formats) if (x.$1 != 'a3' || T!.f3) (x.$1, x.$2, x.$1 == 'a3' && Hivernage.i.actif ? '❄ De retour le 4 janvier' : x.$3)], c['format'], (v) => _c(f, 'format', v), off: Hivernage.i.actif ? const {'a3'} : const {}),
+          if (Hivernage.i.actif && f.detecte == 'a3') Padding(padding: const EdgeInsets.only(top: 10), child: _s('Mode hivernage : votre fichier A3 sera imprimé en A4 (réduit). Vous préférez l’A3 ? Il revient le lundi 4 janvier.')),
           const SizedBox(height: 12),
           _s('Si vous changez de taille, le contenu est agrandi ou réduit pour remplir la feuille.'),
         ]);

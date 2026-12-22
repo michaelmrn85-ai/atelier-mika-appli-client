@@ -8,10 +8,10 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'commun.dart';
+import 'hivernage.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'deposer.dart';
-import 'fichiers.dart';
 import 'tarifs.dart';
 import 'avent.dart';
 import 'documents.dart' show eurosDe;
@@ -308,7 +308,8 @@ class LivrePhoto extends StatelessWidget {
 Widget? ecranDe(Tuile t) {
   final l = t.lien;
   if (l.startsWith('photos.html')) return const ParcoursPhotos();
-  if (l.startsWith('flyers.html')) return const ParcoursSupports(type: 'flyer'); // maquette AI
+  final tS = RegExp(r't=(set|menu|fid)\b').firstMatch(l)?[1];
+  if (l.startsWith('flyers.html')) return ParcoursSupports(type: tS ?? 'flyer'); // maquette AI ; sets, menus, cartes de fidélité : maquette AP
   if (l.startsWith('cartes-de-visite.html')) return const ParcoursSupports(type: 'cv');
   if (l.startsWith('grand-format.html')) return ParcoursGrand(type: l.contains('t=affiche') ? 'affiche' : 'plan'); // maquette AH
   if (l.startsWith('imprimer.html')) {
@@ -320,13 +321,16 @@ Widget? ecranDe(Tuile t) {
   if (l.startsWith('commander.html')) {
     if (l.contains('p=cv')) return const ParcoursSupports(type: 'cv'); // maquette AI
     if (l.contains('p=flyer')) return const ParcoursSupports(type: 'flyer');
-    final g = Tarifs.supportsGestion.where((g) => '${g['produit']}'.toLowerCase().contains('set')).firstOrNull;
-    return g != null ? MesFichiers(ProdGestion(g)) : null;
+    final p = RegExp(r'p=(set|menu|fid)\b').firstMatch(l)?[1]; // maquette AP : même parcours que les flyers
+    if (p != null) return ParcoursSupports(type: p);
+    if (l.contains('p=brochure')) return const ParcoursPlie(type: 'livret');
+    return null;
   }
   if (l.startsWith('bache.html')) return const ParcoursBache(); // maquette AL
   if (l.startsWith('livrets.html')) return const ParcoursPlie(type: 'livret');
   if (l.startsWith('depliants.html')) return const ParcoursPlie(type: 'depliant');
   if (l.startsWith('livre-photo.html')) return const LivrePhoto();
+  if (l.startsWith('atelier.html')) return ParcoursPlie(type: l.contains('t=depliant') ? 'depliant' : 'livret'); // maquette AP
   if (l.startsWith('replie.html')) {
     if (l.contains('t=depliant')) return const ParcoursPlie(type: 'depliant'); // maquette AL
     return const ParcoursPlie(type: 'livret');
@@ -345,6 +349,8 @@ void ouvrirTuile(BuildContext context, Tuile t) {
     etat.maj();
     return;
   }
+  final hs = Hivernage.horsSaison(t.lien); // maquette AP : livrets et dépliants reviennent le 4 janvier
+  if (hs != null) { fenetreHivernage(context, hs); return; }
   final e = ecranDe(t);
   if (e != null) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => e));
@@ -393,7 +399,7 @@ class LigneProduit extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: kT))),
         child: Row(children: [
-          visuelTuile(Tuile(nom, sub, t.lien, ref: t.ref, photo: t.photo, img: t.img, icone: t.icone), 72, 72),
+          grisHivernage(t.lien, visuelTuile(Tuile(nom, sub, t.lien, ref: t.ref, photo: t.photo, img: t.img, icone: t.icone), 72, 72), court: true),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

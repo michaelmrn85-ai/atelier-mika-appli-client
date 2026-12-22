@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'hivernage.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'api.dart';
@@ -296,8 +297,8 @@ class _LivraisonState extends State<Livraison> {
           body: ListView(padding: const EdgeInsets.all(16), children: [
             const Etape(1, 'Retrait ou livraison'),
             espace(14),
-            Option(etat.mode == 'atelier', Icons.place_outlined, 'Retrait à l’atelier',
-                '3 rue de la Fragonnette, Chauché\n${Horaires.i.texteAtelier}', () => setState(() => etat.mode = 'atelier'),
+            Option(etat.mode == 'atelier', Icons.place_outlined, Hivernage.i.actif ? 'Retrait à l’atelier provisoire' : 'Retrait à l’atelier',
+                Hivernage.i.actif ? '${Hivernage.i.adresse}\nDu lundi au samedi, sauf les 25 décembre et 1er janvier' : '3 rue de la Fragonnette, Chauché\n${Horaires.i.texteAtelier}', () => setState(() => etat.mode = 'atelier'),
                 droite: 'Gratuit', plus: _creneaux()),
             espace(12),
             Option(etat.mode == 'livraison', Icons.local_shipping_outlined, 'Livraison par l’atelier',

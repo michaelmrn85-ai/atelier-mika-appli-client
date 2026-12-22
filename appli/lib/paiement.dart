@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'hivernage.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'commun.dart';
@@ -37,8 +38,9 @@ class _PaiementState extends State<Paiement> {
   /// Moyens proposés selon le type de client (mêmes règles que le site) : particulier = carte ou espèces à l'atelier ;
   /// pro, association, administration = carte en ligne ou à l'atelier, virement, chèque (Chorus Pro en plus pour les administrations) ; compte différé = sur facture.
   List<(String, String, String)> get _moyens {
-    final atelier = etat.mode == 'atelier';
-    final r = <(String, String, String)>[('en_ligne', 'Payer en ligne par carte', 'Paiement sécurisé')];
+    // Maquette AP : pendant l'hivernage, plus de paiement à l'atelier (ni carte, ni espèces, ni chèque)
+    final atelier = etat.mode == 'atelier' && !Hivernage.i.actif;
+    final r = <(String, String, String)>[('en_ligne', 'Payer en ligne par carte', 'SumUp · carte, Apple Pay, Google Pay · 1 € minimum')];
     if (_type == 'particulier') {
       if (atelier) {
         r.add(('cb', 'Carte bancaire à l’atelier', 'Au retrait de votre commande'));
