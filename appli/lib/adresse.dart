@@ -122,35 +122,33 @@ class _AdresseTroisState extends State<AdresseTrois> {
         ),
       ]);
 
+  // Maquette 2.1-A (23/12/2026) : les adresses trouvées en boutons verts, en ligne ; un clic remplit les trois cases
+  Widget _puce(String t, String s, {bool main = false, required VoidCallback onTap}) => Material(
+        color: main ? Colors.white : kV,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: main ? const BorderSide(color: kN, width: 1.5) : BorderSide.none),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(13, 8, 13, 8),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t, style: titre(13.5)),
+              if (s.isNotEmpty) Text(s, style: texte(11.5, c: const Color(0xFF22301A))),
+            ]),
+          ),
+        ),
+      );
+
   Widget _menu() => TextFieldTapRegion(
-        child: Container(
-          margin: const EdgeInsets.only(top: 4),
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: kN, width: 1.5)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (var i = 0; i < propositions.length; i++)
-              InkWell(
-                onTap: () => _choisir(propositions[i]),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                  decoration: BoxDecoration(color: i == 0 ? const Color(0xFFE9FFD9) : Colors.white, border: const Border(bottom: BorderSide(color: Color(0xFFEEF1EA)))),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(propositions[i]['rue']!, style: texte(14, w: FontWeight.w600)),
-                    Text('${propositions[i]['cp']} ${propositions[i]['ville']}', style: texte(12, c: kG)),
-                  ]),
-                ),
-              ),
-            InkWell(
-              onTap: () {
-                aLaMain = true;
-                _fermer();
-                fCp.requestFocus();
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                child: Text('Saisir l’adresse à la main', style: texte(14, w: FontWeight.w500).copyWith(decoration: TextDecoration.underline)),
-              ),
-            ),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final a in propositions) _puce(a['rue']!, '${a['cp']} ${a['ville']}'.trim(), onTap: () => _choisir(a)),
+            _puce('Saisir à la main', '', main: true, onTap: () {
+              aLaMain = true;
+              _fermer();
+              fCp.requestFocus();
+            }),
           ]),
         ),
       );
