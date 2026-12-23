@@ -777,8 +777,9 @@ class _ParcoursGrandState extends State<ParcoursGrand> {
         ));
         corps.add(Padding(padding: const EdgeInsets.only(top: 12), child: _s('Touchez un fichier en haut pour modifier ses réglages.')));
       } else if (nOk > 0 && f != null && f.etat != 'ok') {
-        final r = F.where((x) => x.etat != 'ok').map((x) => x.nom).toList();
-        corps.add(_bandeau(false, '${ref.nom} est validé. Il reste ${pl(r.length, 'fichier')} à régler avant d’ajouter au panier : ${r.join(', ')}.'));
+        // 23/12 : plus d'erreur rouge après un fichier validé ; on indique le fichier à régler maintenant
+        final reste = F.where((x) => x.etat != 'ok' && !identical(x, f)).length;
+        corps.add(_suite('${ref.nom} validé ✓', 'Fichier ${F.indexOf(f) + 1} sur ${F.length} : ${f.nom}', reste == 0 ? 'C’est le dernier, ensuite le panier.' : 'Encore ${pl(reste, 'fichier')} ensuite.'));
       }
       if (f != null && f.etat == 'ok' && !tous) {
         corps.addAll([
@@ -889,14 +890,20 @@ class _ParcoursGrandState extends State<ParcoursGrand> {
     );
   }
 
-  Widget _bandeau(bool vert, String t) => Container(
+  Widget _suite(String fait, String maintenant, String apres) => Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        decoration: BoxDecoration(color: vert ? const Color(0xFFE4F7D0) : const Color(0xFFFFE3E0), borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: kV, width: 2)),
         child: Row(children: [
-          Container(width: 20, height: 20, alignment: Alignment.center, decoration: BoxDecoration(shape: BoxShape.circle, color: vert ? kV : _rouge), child: Text(vert ? '✓' : '!', style: titre(11, c: vert ? kN : Colors.white))),
+          Container(width: 28, height: 28, alignment: Alignment.center, decoration: const BoxDecoration(shape: BoxShape.circle, color: kN), child: const Icon(Icons.arrow_forward_rounded, size: 16, color: kV)),
           const SizedBox(width: 10),
-          Expanded(child: Text(t, style: texte(13.5, c: vert ? const Color(0xFF1D5A00) : const Color(0xFFA01010), w: FontWeight.w600))),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(fait, style: texte(12, c: kG, w: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(maintenant, style: titre(14.5), maxLines: 2, overflow: TextOverflow.ellipsis),
+              Text(apres, style: texte(12, c: kG)),
+            ]),
+          ),
         ]),
       );
 

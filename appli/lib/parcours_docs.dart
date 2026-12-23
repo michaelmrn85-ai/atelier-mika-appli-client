@@ -890,8 +890,9 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
       if (tous) {
         corps.add(_bandeau(true, F.length > 1 ? 'Tous les fichiers sont validés.' : 'Votre fichier est validé.'));
       } else if (nOk > 0 && f != null && f.etat != 'ok') {
-        final r = F.where((x) => x.etat != 'ok').map((x) => x.nom).toList();
-        corps.add(_bandeau(false, '${ref.nom} est validé. Il reste ${pl(r.length, 'fichier')} à régler avant d’ajouter au panier : ${r.join(', ')}.'));
+        // 23/12 : plus d'erreur rouge après un fichier validé ; on indique le fichier à régler maintenant
+        final reste = F.where((x) => x.etat != 'ok' && !identical(x, f)).length;
+        corps.add(_suite('${ref.nom} validé ✓', 'Fichier ${F.indexOf(f) + 1} sur ${F.length} : ${f.nom}', reste == 0 ? 'C’est le dernier, ensuite le panier.' : 'Encore ${pl(reste, 'fichier')} ensuite.'));
       }
       if (f != null && f.etat == 'ok') {
         corps.addAll([
@@ -973,6 +974,23 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
       ),
     );
   }
+
+  Widget _suite(String fait, String maintenant, String apres) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: kV, width: 2)),
+        child: Row(children: [
+          Container(width: 28, height: 28, alignment: Alignment.center, decoration: const BoxDecoration(shape: BoxShape.circle, color: kN), child: const Icon(Icons.arrow_forward_rounded, size: 16, color: kV)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(fait, style: texte(12, c: kG, w: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(maintenant, style: titre(14.5), maxLines: 2, overflow: TextOverflow.ellipsis),
+              Text(apres, style: texte(12, c: kG)),
+            ]),
+          ),
+        ]),
+      );
 
   Widget _bandeau(bool vert, String t) => Container(
         margin: const EdgeInsets.only(bottom: 12),

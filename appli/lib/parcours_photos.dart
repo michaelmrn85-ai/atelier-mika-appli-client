@@ -601,12 +601,23 @@ class _ParcoursPhotosState extends State<ParcoursPhotos> {
           ]),
         ));
       } else if (nOk > 0 && f != null && f.etat != 'ok') {
-        final r = F.where((x) => x.etat != 'ok').length;
+        // 23/12 : plus d'erreur rouge après une photo validée ; on indique la photo à régler maintenant
+        final reste = F.where((x) => x.etat != 'ok' && !identical(x, f)).length;
         corps.add(Container(
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          decoration: BoxDecoration(color: const Color(0xFFFFE3E0), borderRadius: BorderRadius.circular(12)),
-          child: Text('${pl(nOk, 'photo validée')}. Il reste ${pl(r, 'photo')} à régler avant d’ajouter au panier.', style: texte(13.5, c: const Color(0xFFA01010), w: FontWeight.w600)),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: kV, width: 2)),
+          child: Row(children: [
+            Container(width: 28, height: 28, alignment: Alignment.center, decoration: const BoxDecoration(shape: BoxShape.circle, color: kN), child: const Icon(Icons.arrow_forward_rounded, size: 16, color: kV)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${pl(nOk, 'photo validée')} ✓', style: texte(12, c: kG, w: FontWeight.w600)),
+                Text('Photo ${F.indexOf(f) + 1} sur ${F.length} : ${f.nom}', style: titre(14.5), maxLines: 2, overflow: TextOverflow.ellipsis),
+                Text(reste == 0 ? 'C’est la dernière, ensuite le panier.' : 'Encore ${pl(reste, 'photo')} ensuite.', style: texte(12, c: kG)),
+              ]),
+            ),
+          ]),
         ));
       }
       if (f != null && f.etat == 'ok' && !tous) {
