@@ -81,3 +81,4 @@ Fri Dec 11 12:57:50 CET 2026
 3.0.79+223 · quantité modifiable dans le panier · 2026-12-22
 3.0.80+224 · modifier un produit du panier · 2026-12-22
 3.0.81+225 · badge TEST, commande annulée avec motif, Suivre mon colis · 2026-12-23
+3.0.82+226 · adresse : propositions en boutons verts · 2026-12-23
