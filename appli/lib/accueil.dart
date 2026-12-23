@@ -138,19 +138,30 @@ class Accueil extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Column(children: [
-        const LigneAnnonce(),
-        Expanded(child: _liste(context)),
-      ]);
+  Widget build(BuildContext context) => _liste(context);   // maquette 2.2-A : plus de bande « thème » sous l'en-tête
 
   Widget _liste(BuildContext context) {
     Familles.i.charger();
     Hivernage.i.charger();
     if (!Vitrine.i.bansLues) Vitrine.i.bannieres(); // le premier essai a échoué : on redemande
-    return ListView(padding: const EdgeInsets.all(16), children: [
-        ListenableBuilder(listenable: Vitrine.i, builder: (_, __) => Vitrine.i.visuels.isEmpty ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 14), child: BanniereVitrine(Vitrine.i.visuels, Vitrine.i.delai))),
-        const SizedBox(height: 14),
-        const BandeauHivernage(), // maquette AP
+    // Maquette 2.2-A (23/12/2026) : Bonjour en premier, une seule bande (promo + hivernage), Commande en live sur une ligne
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 16), children: [
+        ListenableBuilder(
+            listenable: etat,
+            builder: (_, __) {
+              final prenom = '${etat.profil?['prenom'] ?? ''}'.trim();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 6, height: 24, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
+                  const SizedBox(width: 10),
+                  Flexible(child: Text(prenom.isNotEmpty ? 'Bonjour $prenom' : 'Bonjour', style: titre(23), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  const SizedBox(width: 10),
+                  Padding(padding: const EdgeInsets.only(bottom: 3), child: Text('Que voulez-vous faire ?', style: texte(14, c: kG))),
+                ]),
+              );
+            }),
+        ListenableBuilder(listenable: Listenable.merge([Vitrine.i, Hivernage.i]), builder: (_, __) => const BandeAccueil()),
         ListenableBuilder(
             listenable: Horaires.i,
             builder: (_, __) => !Horaires.i.infoActive
@@ -178,16 +189,12 @@ class Accueil extends StatelessWidget {
         const CarteCommandeLive(),
         // Accueil de la maquette validée (11/12/2026) : « Que voulez-vous faire ? » et les 4 familles
         ListenableBuilder(
-            listenable: Listenable.merge([Familles.i, etat, aventLu]),
+            listenable: Listenable.merge([Familles.i, aventLu]),
             builder: (_, __) {
               final F = Familles.i;
-              final prenom = '${etat.profil?['prenom'] ?? ''}'.trim();
               const noms = {'impression': 'Impression à l’atelier', 'supports': 'Supports com’', 'creation': 'Création atelier', 'saison': 'Saison'};
               const subs = {'impression': 'Impressions, documents, photos', 'supports': 'Flyers, cartes, bâches', 'creation': 'Fait main à l’atelier', 'saison': 'Idées cadeaux'};
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                TitreSection(prenom.isNotEmpty ? 'Bonjour $prenom' : 'Bonjour', s: 24),
-                Padding(padding: const EdgeInsets.only(top: 4, left: 16), child: Text('Que voulez-vous faire ?', style: texte(14.5, c: kG))),
-                const SizedBox(height: 14),
                 // toutes les familles qui ont des produits, visibles d'un coup d'œil (pas de défilement)
                 LayoutBuilder(builder: (ctx, box) {
                   final w = (box.maxWidth - 12) / 2;
@@ -569,4 +576,132 @@ class _MotifsSaison extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _MotifsSaison o) => o.cle != cle || o.fond != fond;
+}
+
+
+/// Maquette 2.2-A : une seule bande fine sous « Bonjour » (promo du moment, puis hivernage), qui tourne toutes les 5 s
+class BandeAccueil extends StatefulWidget {
+  const BandeAccueil({super.key});
+  @override
+  State<BandeAccueil> createState() => _BandeAccueilState();
+}
+
+class _BandeAccueilState extends State<BandeAccueil> {
+  final pc = PageController();
+  int k = 0;
+  Timer? t;
+
+  // promo -26 % : jusqu'au 31/12/2026 inclus (heure de Paris)
+  bool get _promo => DateTime.now().toUtc().add(const Duration(hours: 1)).isBefore(DateTime.utc(2027, 1, 1));
+
+  List<String> get _slides => [if (_promo) 'promo', if (Hivernage.i.actif) 'hiver'];
+
+  @override
+  void initState() {
+    super.initState();
+    t = Timer.periodic(const Duration(seconds: 5), (_) {
+      final n = _slides.length;
+      if (!mounted || n < 2 || !pc.hasClients) return;
+      pc.animateToPage((k + 1) % n, duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
+    });
+  }
+
+  @override
+  void dispose() {
+    t?.cancel();
+    pc.dispose();
+    super.dispose();
+  }
+
+  void _detail(String s) => showModalBottomSheet(
+        context: context,
+        backgroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        builder: (_) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: s == 'promo'
+                ? [
+                    TitreSection('−26 % sur tout le site', s: 21),
+                    const SizedBox(height: 10),
+                    Text('Jusqu’au 31 décembre, −26 % sur tout le site et l’appli. Livraison offerte dès 9 € d’achat.', style: texte(14.5)),
+                  ]
+                : [
+                    TitreSection('❄ Mode hivernage · 22 déc. → 3 janv.', s: 19),
+                    const SizedBox(height: 10),
+                    Text('On imprime toujours. Retrait à l’atelier provisoire de Montréverd, paiement par carte dans l’appli.', style: texte(14.5)),
+                  ]),
+          ),
+        ),
+      );
+
+  Widget _barre(Color c) => Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 5, height: 36, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(2))));
+
+  Widget _slide(String s) {
+    if (s == 'hiver') {
+      return GestureDetector(
+        onTap: () => _detail(s),
+        child: Container(
+          decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(14)),
+          padding: const EdgeInsets.only(left: 12, right: 12),
+          child: Row(children: [
+            _barre(kV),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('❄ Hivernage · 22 déc. → 3 janv.', style: titre(15, c: kV), maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text('Retrait à Montréverd, paiement par carte dans l’appli', style: texte(12, c: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ]),
+            ),
+          ]),
+        ),
+      );
+    }
+    final v = Vitrine.i.visuels;
+    return GestureDetector(
+      onTap: () => _detail(s),
+      child: Container(
+        decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFBF6E6), Color(0xFFF3E7C2)]), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFEADBA6))),
+        clipBehavior: Clip.antiAlias,
+        padding: const EdgeInsets.only(left: 12),
+        child: Row(children: [
+          _barre(const Color(0xFFD9A92A)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('−26 % sur tout le site', style: titre(15.5), maxLines: 1, overflow: TextOverflow.ellipsis),
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('Jusqu’au 31 décembre · livraison offerte dès 9 €', style: texte(12, c: const Color(0xFF5D4A10)), maxLines: 1)),
+            ]),
+          ),
+          if (v.isNotEmpty)
+            SizedBox(
+              width: 76,
+              height: double.infinity,
+              child: ImgSrv('${Api.base}/accueil-photo/${v.first.cle}?v=${Vitrine.i.vBan}', fit: BoxFit.cover, alignment: Alignment.centerRight, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final L = _slides;
+    if (L.isEmpty) return const SizedBox.shrink();
+    if (k >= L.length) k = 0;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(children: [
+        SizedBox(height: 62, child: PageView(controller: pc, onPageChanged: (i) => setState(() => k = i), children: [for (final s in L) _slide(s)])),
+        if (L.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 7),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (var i = 0; i < L.length; i++)
+                AnimatedContainer(duration: const Duration(milliseconds: 200), margin: const EdgeInsets.symmetric(horizontal: 2.5), width: i == k ? 18 : 6, height: 6, decoration: BoxDecoration(color: i == k ? kN : const Color(0xFFC9CFC4), borderRadius: BorderRadius.circular(3))),
+            ]),
+          ),
+      ]),
+    );
+  }
 }

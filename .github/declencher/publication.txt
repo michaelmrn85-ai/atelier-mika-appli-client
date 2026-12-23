@@ -82,3 +82,4 @@ Fri Dec 11 12:57:50 CET 2026
 3.0.80+224 · modifier un produit du panier · 2026-12-22
 3.0.81+225 · badge TEST, commande annulée avec motif, Suivre mon colis · 2026-12-23
 3.0.82+226 · adresse : propositions en boutons verts · 2026-12-23
+Publication 3.0.83 : accueil 2.2-A, fichier suivant à régler 2026-12-23T22:27:22Z

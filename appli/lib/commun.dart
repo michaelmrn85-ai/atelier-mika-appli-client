@@ -296,7 +296,8 @@ class ImgSrv extends StatefulWidget {
   final double? width, height;
   final BoxFit? fit;
   final ImageErrorWidgetBuilder? errorBuilder;
-  const ImgSrv(this.url, {super.key, this.width, this.height, this.fit, this.errorBuilder});
+  final Alignment alignment;
+  const ImgSrv(this.url, {super.key, this.width, this.height, this.fit, this.errorBuilder, this.alignment = Alignment.center});
   @override
   State<ImgSrv> createState() => _ImgSrvState();
 }
@@ -353,5 +354,5 @@ class _ImgSrvState extends State<ImgSrv> {
   }
 
   @override
-  Widget build(BuildContext context) => Image(image: PhotoDisque(widget.url), width: widget.width, height: widget.height, fit: widget.fit, gaplessPlayback: true, errorBuilder: widget.errorBuilder);
+  Widget build(BuildContext context) => Image(image: PhotoDisque(widget.url), width: widget.width, height: widget.height, fit: widget.fit, alignment: widget.alignment, gaplessPlayback: true, errorBuilder: widget.errorBuilder);
 }

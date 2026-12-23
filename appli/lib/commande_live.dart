@@ -64,36 +64,42 @@ class _CarteCommandeLiveState extends State<CarteCommandeLive> {
 
   @override
   Widget build(BuildContext context) {
-    Widget bouton(IconData ic, String t, String mode) => Expanded(
-          child: GestureDetector(
-            onTap: () => _ouvrir(mode),
-            child: Container(
-              height: 52,
-              decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(14)),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(ic, size: 19, color: kN), const SizedBox(width: 7), Text(t, style: titre(15.5))]),
-            ),
+    // Maquette 2.2-A : sur une ligne (badge + titre à gauche, Fichiers / Photo à droite)
+    Widget bouton(IconData ic, String t, String mode) => GestureDetector(
+          onTap: () => _ouvrir(mode),
+          child: Container(
+            height: 42,
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(11)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(ic, size: 16, color: kN), const SizedBox(width: 4), Text(t, style: titre(13))]),
           ),
         );
     return Container(
-      margin: const EdgeInsets.only(bottom: 20, right: 6),
-      decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(20), boxShadow: const [BoxShadow(color: kV, offset: Offset(6, 6))]),
-      padding: const EdgeInsets.all(18),
+      margin: const EdgeInsets.only(bottom: 16, right: 5),
+      decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: kV, offset: Offset(5, 5))]),
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-          decoration: BoxDecoration(color: enLigne ? kV : const Color(0xFF2B302B), borderRadius: BorderRadius.circular(99)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 8, height: 8, decoration: BoxDecoration(color: enLigne ? kN : const Color(0xFF9AA394), shape: BoxShape.circle)),
-            const SizedBox(width: 7),
-            Text(enLigne ? 'En ligne' : 'Fermé · préparé dès l’ouverture', style: texte(12.5, w: FontWeight.w800, c: enLigne ? kN : const Color(0xFFC8CFC5))),
-          ]),
-        ),
-        const SizedBox(height: 10),
-        Text('Commande en live', style: titre(23, c: Colors.white)),
-        const SizedBox(height: 6),
-        Text('Déposez vos fichiers, dites ce que vous voulez : l’atelier prépare tout en direct.', style: texte(14, c: const Color(0xFFC8CFC5))),
-        const SizedBox(height: 14),
-        Row(children: [bouton(Icons.attach_file, 'Fichiers', 'fichiers'), const SizedBox(width: 10), bouton(Icons.photo_camera_outlined, 'Photo', 'photo')]),
+        Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(color: enLigne ? kV : const Color(0xFF2B302B), borderRadius: BorderRadius.circular(99)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(width: 7, height: 7, decoration: BoxDecoration(color: enLigne ? kN : const Color(0xFF9AA394), shape: BoxShape.circle)),
+                  const SizedBox(width: 6),
+                  Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(enLigne ? 'En ligne' : 'Fermé · préparé dès l’ouverture', maxLines: 1, style: texte(10.5, w: FontWeight.w700, c: enLigne ? kN : const Color(0xFFC8CFC5))))),
+                ]),
+              ),
+              const SizedBox(height: 4),
+              Text('Commande en live', style: titre(18, c: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ]),
+          ),
+          const SizedBox(width: 6),
+          bouton(Icons.attach_file, 'Fichiers', 'fichiers'),
+          const SizedBox(width: 6),
+          bouton(Icons.photo_camera_outlined, 'Photo', 'photo'),
+        ]),
         if (enCours != null)
           GestureDetector(
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SuiviCommandeLive('${enCours!['id']}', '${enCours!['jeton']}'))),
