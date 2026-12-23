@@ -4,6 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'apercu_bat.dart';
 import 'theme.dart';
@@ -57,9 +58,10 @@ class _CommandesEcranState extends State<CommandesEcran> {
                       child: Row(children: [
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('Commande du ${_dateFr(o['date'])}', style: titre(15.5)),
+                            Row(children: [Flexible(child: Text('Commande du ${_dateFr(o['date'])}', style: titre(15.5))), if (o['test'] == true) ...[const SizedBox(width: 8), const BadgeTest()]]),
                             const SizedBox(height: 3),
-                            Text('${o['statut'] ?? 'En cours'}', style: texte(13.5, w: FontWeight.w700)),
+                            o['annulee'] is Map ? const PastilleAnnulee() : Text('${o['statut'] ?? 'En cours'}', style: texte(13.5, w: FontWeight.w700)),
+                            if (o['annulee'] is Map) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Motif : ${(o['annulee'] as Map)['motif'] ?? ''}', style: texte(12.5, c: kG))),
                             if ((o['retrait'] ?? '').toString().isNotEmpty) Text(jolieDate('${o['retrait']}'), style: texte(12.5, c: kG)),
                             if (o['bat'] is Map && (o['bat'] as Map)['statut'] == 'attente')
                               Padding(
@@ -176,6 +178,16 @@ class _CommandeDetailState extends State<CommandeDetail> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  Widget _colis(Map c) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: kD, border: Border.all(color: kV, width: 2), borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [const Icon(Icons.local_shipping_outlined, size: 20), const SizedBox(width: 8), Expanded(child: Text('${c['transporteur'] ?? 'Colis'}${'${c['numero'] ?? ''}'.isNotEmpty ? ' · n° ${c['numero']}' : ''}', style: titre(15)))]),
+          if ('${c['statut'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${c['statut']}', style: texte(13.5, c: kG))),
+          if ('${c['url'] ?? ''}'.startsWith('https://')) ...[espace(10), BoutonVert('Suivre mon colis', () => launchUrl(Uri.parse('${c['url']}'), mode: LaunchMode.externalApplication))],
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
     final etapes = [for (final e in ((o['suivi'] is Map ? (o['suivi'] as Map)['etapes'] : null) as List? ?? [])) e as Map];
@@ -183,8 +195,17 @@ class _CommandeDetailState extends State<CommandeDetail> {
     return Scaffold(
       appBar: Haut(titreTxt: 'Commande du ${_dateFr(o['date'])}', retour: true, panier: false),
       body: ListView(padding: const EdgeInsets.all(16), children: [
+        if (o['test'] == true) ...[const Align(alignment: Alignment.centerLeft, child: BadgeTest()), espace(8)],
+        if (o['annulee'] is Map) ...[
+          const Align(alignment: Alignment.centerLeft, child: PastilleAnnulee(grand: true)),
+          espace(8),
+          Text('Motif : ${(o['annulee'] as Map)['motif'] ?? ''}', style: texte(14.5, w: FontWeight.w600)),
+          if (_dateFr((o['annulee'] as Map)['le']).isNotEmpty) Text('le ${_dateFr((o['annulee'] as Map)['le'])}', style: texte(13, c: kG)),
+          espace(6),
+          Text('Une question ? Écrivez-nous dans le chat Atelier live.', style: texte(13.5, c: kG)),
+        ] else
         Text('${o['statut'] ?? 'En cours'}', style: titre(20)),
-        if ((o['code'] ?? '').toString().isNotEmpty) ...[
+        if (o['annulee'] is! Map && (o['code'] ?? '').toString().isNotEmpty) ...[
           espace(4),
           Text('Code de retrait : ${o['code']}', style: texte(14, c: kG, w: FontWeight.w700)),
           espace(8),
@@ -193,10 +214,13 @@ class _CommandeDetailState extends State<CommandeDetail> {
           Center(child: Text('À présenter à l’atelier au retrait', style: texte(12, c: kG))),
         ],
         if ((o['retrait'] ?? '').toString().isNotEmpty) ...[espace(2), Text(jolieDate('${o['retrait']}'), style: texte(13.5, c: kG))],
+        if (o['suivi'] is Map && (o['suivi'] as Map)['colis'] is Map && o['annulee'] is! Map) ...[espace(14), _colis((o['suivi'] as Map)['colis'] as Map)],
+        if (o['annulee'] is! Map) ...[
         espace(18),
         const Titre('Suivi'),
         espace(12),
-        for (final (i, e) in etapes.indexed)
+        ],
+        for (final (i, e) in (o['annulee'] is Map ? <Map>[] : etapes).indexed)
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: e['noter'] == true
@@ -230,7 +254,7 @@ class _CommandeDetailState extends State<CommandeDetail> {
               ),
             ]),
           )),
-        if (bat != null) ...[
+        if (bat != null && o['annulee'] is! Map) ...[
           espace(18),
           const Titre('Bon à tirer (BAT)'),
           espace(10),
@@ -427,5 +451,32 @@ class _AvisCommandeEcranState extends State<AvisCommandeEcran> {
         bottomNavigationBar: fait
             ? BarreBouton(BoutonVert('Retour', () => Navigator.of(context).pop()))
             : BarreBouton(occupe ? const SizedBox(height: 54, child: Center(child: CircularProgressIndicator(color: kN))) : BoutonVert('Envoyer mon avis', _envoyer)),
+      );
+}
+
+
+/// Commande passée avec le compte test de l'atelier : rien n'est envoyé ni facturé
+class BadgeTest extends StatelessWidget {
+  const BadgeTest({super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(6),
+          gradient: const LinearGradient(begin: Alignment(-1, -1), end: Alignment(-0.82, -0.6), colors: [kN, kN, Color(0xFF2A2F2A), Color(0xFF2A2F2A)], stops: [0, .5, .5, 1], tileMode: TileMode.repeated),
+        ),
+        child: Text('TEST', style: titre(11, c: kV).copyWith(letterSpacing: .8)),
+      );
+}
+
+/// Commande annulée par l'atelier (le client a été prévenu avec le motif)
+class PastilleAnnulee extends StatelessWidget {
+  final bool grand;
+  const PastilleAnnulee({super.key, this.grand = false});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: EdgeInsets.symmetric(horizontal: grand ? 12 : 9, vertical: grand ? 4 : 2),
+        decoration: BoxDecoration(color: const Color(0xFFFDECEA), border: Border.all(color: const Color(0xFFB3261E), width: 1.5), borderRadius: BorderRadius.circular(99)),
+        child: Text('Annulée', style: texte(grand ? 15 : 12.5, c: const Color(0xFFB3261E), w: FontWeight.w800)),
       );
 }
