@@ -12,6 +12,7 @@ import 'reprise.dart';
 import 'etat.dart';
 import 'api.dart';
 import 'commun.dart';
+import 'visuels.dart';
 import 'devis.dart';
 import 'fichiers.dart';
 
@@ -617,17 +618,19 @@ class _ParcoursPlieState extends State<ParcoursPlie> {
               ]),
             )
           else
-            for (var i = 0; i < G!.length; i++)
-              _opt(f.g == i, G![i].nom, G![i].sous, () {
-                final p = _prix(f, g: i, qte: 1, couleur: 'nb', papier: G![i].papiers.first, pages: G![i].pagesMin);
-                return p == null ? '…' : p < 0 ? null : 'dès ${_eur0(p / 100)}';
-              }(), () => setState(() {
-                    if (f.g != i) {
-                      f.g = i;
-                      if (!G![i].papiers.contains(f.papier)) f.papier = G![i].papiers.first;
-                      _controler(f);
-                    }
-                  }), puce: f.detecte == i ? 'détecté' : null),
+            GrilleV([
+              for (var i = 0; i < G!.length; i++)
+                CarteV(f.g == i, VFormat(G![i].mm.$1.toDouble(), G![i].mm.$2.toDouble(), G!.fold(0.0, (m, g) => math.max(m, math.max(g.mm.$1, g.mm.$2).toDouble())), img: f.vign.isNotEmpty ? f.vign.first : null, on: f.g == i, boite: 100), G![i].nom, sous: G![i].sous, px: () {
+                  final p = _prix(f, g: i, qte: 1, couleur: 'nb', papier: G![i].papiers.first, pages: G![i].pagesMin);
+                  return p == null ? '…' : p < 0 ? null : 'dès ${_eur0(p / 100)}';
+                }(), puce: f.detecte == i ? 'détecté' : null, onTap: () => setState(() {
+                      if (f.g != i) {
+                        f.g = i;
+                        if (!G![i].papiers.contains(f.papier)) f.papier = G![i].papiers.first;
+                        _controler(f);
+                      }
+                    })),
+            ]),
           _note(dep ? 'Page 1 = l’extérieur (dos à gauche, couverture à droite), page 2 = l’intérieur.' : 'De ${g.pagesMin} à ${g.pagesMax} pages, couverture comprise. Prix pour 1 exemplaire de ${g.pagesMin} pages.'),
         ]);
       case 'Pages':
@@ -645,15 +648,20 @@ class _ParcoursPlieState extends State<ParcoursPlie> {
         final coul = [for (var i = 1; i < f.total - 1; i++) if (f.couleurs[i]) i + 1];
         return ('En couleur ou en noir et blanc ?', [
           _s(dep ? 'Les deux faces sont imprimées pareil.' : 'La couverture est toujours en couleur. Ce choix vaut pour les pages intérieures.'),
-          for (final o in [('couleur', dep ? 'En couleur' : 'Intérieur en couleur', 'photos, illustrations'), ('nb', dep ? 'En noir et blanc' : 'Intérieur en noir et blanc', 'textes, programmes')])
-            _opt(f.couleur == o.$1, o.$2, o.$3, _pxT(_prix(f, couleur: o.$1)), () => setState(() => f.couleur = o.$1)),
+          GrilleV([
+            for (final o in [('couleur', dep ? 'En couleur' : 'Intérieur en couleur', 'photos, illustrations'), ('nb', dep ? 'En noir et blanc' : 'Intérieur en noir et blanc', 'textes, programmes')])
+              CarteV(f.couleur == o.$1, vCouleur(f.vign.length > 1 && !dep ? f.vign[1] : (f.vign.isNotEmpty ? f.vign.first : null), o.$1 == 'nb', on: f.couleur == o.$1), o.$2, sous: o.$3, px: _pxT(_prix(f, couleur: o.$1)), onTap: () => setState(() => f.couleur = o.$1)),
+          ]),
           if (!dep && coul.isNotEmpty) _note('Votre fichier a des photos en couleur (pages ${coul.length > 6 ? '${coul.take(6).join(', ')}…' : coul.join(', ')}) : on vous propose l’intérieur en couleur.') else if (!dep && f.total > 2) _note('Les pages intérieures de votre fichier sont en noir et blanc.'),
         ]);
       case 'Papier':
         return (dep ? 'Quel papier ?' : 'Quel papier pour la couverture ?', [
           _s(dep ? 'Plus le papier est épais, plus le dépliant est rigide.' : 'Les pages intérieures sont en ${g.type == 'catalogue' ? '100' : '80'} g. La couverture peut être plus épaisse.'),
-          for (final p in g.papiers)
-            _opt(f.papier == p, '${dep ? 'Papier' : 'Couverture'} ${_papNom(p)}', _gPap(p) <= 90 ? 'fin, comme une feuille de bureau' : _gPap(p) <= 120 ? 'un peu plus épais' : _gPap(p) <= 160 ? 'épais, bonne tenue' : 'rigide, façon carton léger', pastille: _papCoul(p), _pxT(_prix(f, papier: p)), () => setState(() => f.papier = p)),
+          GrilleV([
+            for (final p in g.papiers)
+              CarteV(f.papier == p, Column(mainAxisSize: MainAxisSize.min, children: [vEpaisseur(_gPap(p), on: f.papier == p), Container(margin: const EdgeInsets.only(top: 6), width: 28, height: 10, decoration: BoxDecoration(color: _papCoul(p), borderRadius: BorderRadius.circular(3), border: Border.all(color: const Color(0xFFCFD6CA))))]), _papNom(p),
+                  sous: _gPap(p) <= 90 ? 'fin, comme une feuille de bureau' : _gPap(p) <= 120 ? 'un peu plus épais' : _gPap(p) <= 160 ? 'épais, bonne tenue' : 'rigide, façon carton léger', px: _pxT(_prix(f, papier: p)), haut: 56, onTap: () => setState(() => f.papier = p)),
+          ], col: 3),
         ]);
       case 'Quantité':
         final p = _prix(f);

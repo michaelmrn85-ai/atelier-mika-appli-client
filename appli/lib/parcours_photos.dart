@@ -10,6 +10,7 @@ import 'reprise.dart';
 import 'etat.dart';
 import 'api.dart';
 import 'commun.dart';
+import 'visuels.dart';
 import 'fichiers.dart';
 import 'ajuster.dart';
 
@@ -408,21 +409,6 @@ class _ParcoursPhotosState extends State<ParcoursPhotos> {
         ]),
       );
 
-  Widget _opt(bool on, String t, String? s, String? px, VoidCallback onTap) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          margin: const EdgeInsets.only(top: 9),
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: on ? kN : _bord, width: on ? 2 : 1.5), boxShadow: on ? const [BoxShadow(color: kV, spreadRadius: 3)] : null),
-          child: Row(children: [
-            Container(width: 20, height: 20, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: on ? kN : const Color(0xFF9AA394), width: on ? 6 : 2))),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: titre(14.5)), if (s != null) Text(s, style: texte(12.5, c: kG))])),
-            if (px != null) ...[const SizedBox(width: 8), Text(px, style: titre(14.5))],
-          ]),
-        ),
-      );
-
   Widget _s(String t) => Text(t, style: texte(13.5, c: kG));
 
   /// Le tirage dessiné : photo entière (bandes blanches) ou tirage rempli (photo coupée au centre)
@@ -445,14 +431,18 @@ class _ParcoursPhotosState extends State<ParcoursPhotos> {
     switch (f.etape) {
       case 1:
         return ('Quel format de tirage ?', 'Tirage sur papier photo brillant.', [
-          for (final x in _dispo) _opt(c['format'] == x.$1, x.$2, x.$3, _eur(T![x.$1]!), () => setState(() {
-                c['format'] = x.$1;
-                if (f.recadree) {
-                  f.chemin = f.orig;
-                  f.recadree = false;
-                  _analyser(f);
-                }
-              })),
+          Padding(padding: const EdgeInsets.only(top: 4), child: Text('À côté d’un téléphone', style: texte(13, w: FontWeight.w700))),
+          GrilleV([
+            for (final x in _dispo)
+              CarteV(c['format'] == x.$1, VFormat(x.$4, x.$5, 297, img: f.vign ?? f.image, on: c['format'] == x.$1, repere: 'telephone', boite: 96), x.$2, sous: x.$3, px: _eur(T![x.$1]!), onTap: () => setState(() {
+                    c['format'] = x.$1;
+                    if (f.recadree) {
+                      f.chemin = f.orig;
+                      f.recadree = false;
+                      _analyser(f);
+                    }
+                  })),
+          ]),
         ]);
       case 2:
         Widget carte(String k, String t, String s) => Expanded(

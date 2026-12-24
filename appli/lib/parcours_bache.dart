@@ -12,6 +12,7 @@ import 'reprise.dart';
 import 'etat.dart';
 import 'api.dart';
 import 'commun.dart';
+import 'visuels.dart';
 import 'devis.dart';
 import 'fichiers.dart';
 
@@ -522,6 +523,17 @@ class _ParcoursBacheState extends State<ParcoursBache> {
           _s(f.reelle ? 'Votre fichier fait ${mil(f.mm!.$1)} × ${mil(f.mm!.$2)} mm : on vous propose la même taille.' : 'Votre fichier est aux proportions ${_prop(f.ratio)} : choisissez la taille, on garde les proportions.'),
           const SizedBox(height: 12),
           Row(children: [_champ('Largeur', _cL, (v) => taille(true, v)), const SizedBox(width: 10), _champ('Hauteur', _cH, (v) => taille(false, v))]),
+          // 2.2-E : la bâche dessinée aux mesures tapées, à côté d'une personne de 1,70 m
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
+            child: Column(children: [
+              SizedBox(height: 130, child: Center(child: FittedBox(child: VFormat(f.l * 10.0, f.h * 10.0, math.max(f.l, f.h) * 10.0, img: f.image, on: true, repere: 'personne', boite: 130)))),
+              const SizedBox(height: 6),
+              Text('${f.l} × ${f.h} cm, à côté d’une personne de 1,70 m', style: texte(12.5, c: kG)),
+            ]),
+          ),
           const SizedBox(height: 10),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final x in pre)

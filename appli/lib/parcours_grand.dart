@@ -12,6 +12,7 @@ import 'reprise.dart';
 import 'etat.dart';
 import 'api.dart';
 import 'commun.dart';
+import 'visuels.dart';
 import 'deposer.dart';
 import 'fichiers.dart';
 
@@ -446,6 +447,15 @@ class _ParcoursGrandState extends State<ParcoursGrand> {
         ]),
       );
 
+  Widget _bordV(_Fic f, bool bord, bool on) {
+    final im = f.vign.isNotEmpty ? f.vign.first : f.image;
+    return Container(
+      width: 66, height: 92, padding: EdgeInsets.all(bord ? 6 : 0),
+      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: on ? kN : const Color(0xFFB7BFB2), width: on ? 1.6 : 1.2), boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 3, offset: Offset(0, 1))]),
+      child: im == null ? null : RawImage(image: im, fit: BoxFit.cover),
+    );
+  }
+
   Widget _opt(bool on, String t, String? s, String? px, VoidCallback onTap) => GestureDetector(
         onTap: onTap,
         child: Container(
@@ -512,7 +522,11 @@ class _ParcoursGrandState extends State<ParcoursGrand> {
             _s('${_aff ? 'Affiche' : 'Plan'} en couleur sur papier ${_aff ? '180' : '90'} g.${f.detecte != null ? ' Votre fichier est en ${f.detecte!.toUpperCase()} ' : ''}'),
             if (f.detecte != null) Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2), decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0xFFBFE9A0))), child: Text('détecté', style: texte(11.5, c: _vertF, w: FontWeight.w700))),
           ]),
-          for (final x in _formats) _opt(c['format'] == x.$1, x.$2, '${x.$3} · ${_eur(TG![x.$1]!)} la page', _eur(_prix(f, {'format': x.$1})), () => _c(f, 'format', x.$1)),
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text('À côté d’une personne de 1,70 m', style: texte(13, w: FontWeight.w700))),
+          GrilleV([
+            for (final x in _formats)
+              CarteV(c['format'] == x.$1, VFormat(_mm[x.$1]!.$1, _mm[x.$1]!.$2, 841, img: f.vign.isNotEmpty ? f.vign.first : f.image, on: c['format'] == x.$1, repere: 'personne', boite: 100), x.$2, sous: x.$3, px: _eur(_prix(f, {'format': x.$1})), onTap: () => _c(f, 'format', x.$1)),
+          ]),
           _opt(c['format'] == 'perso', 'Taille personnalisée', 'Jusqu’à 59,4 × 84,1 cm · au tarif de la taille juste au-dessus', c['format'] == 'perso' && _prix(f) > 0 ? _eur(_prix(f)) : null, () => _c(f, 'format', 'perso')),
           if (c['format'] == 'perso') ...[
             const SizedBox(height: 10),
@@ -576,8 +590,10 @@ class _ParcoursGrandState extends State<ParcoursGrand> {
       case 3:
         return ('Avec ou sans bord blanc ?', [
           _s('Même prix dans les deux cas.'),
-          _opt(c['bord'] == 'sans_bord', 'Sans bord', 'Votre visuel va jusqu’au bord de la feuille', null, () => _c(f, 'bord', 'sans_bord')),
-          _opt(c['bord'] == 'standard', 'Avec un bord blanc', 'Un fin cadre blanc tout autour, comme sur une imprimante de bureau', null, () => _c(f, 'bord', 'standard')),
+          GrilleV([
+            CarteV(c['bord'] == 'sans_bord', _bordV(f, false, c['bord'] == 'sans_bord'), 'Sans bord', sous: 'le visuel va jusqu’au bord', onTap: () => _c(f, 'bord', 'sans_bord')),
+            CarteV(c['bord'] == 'standard', _bordV(f, true, c['bord'] == 'standard'), 'Avec un bord blanc', sous: 'un fin cadre blanc tout autour', onTap: () => _c(f, 'bord', 'standard')),
+          ]),
         ]);
       case 4:
         return ('Orientation et mise à l’échelle ?', [

@@ -12,6 +12,7 @@ import 'reprise.dart';
 import 'etat.dart';
 import 'api.dart';
 import 'commun.dart';
+import 'visuels.dart';
 import 'devis.dart';
 import 'fichiers.dart';
 
@@ -562,6 +563,12 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
     );
   }
 
+  /// 2.2-E : finition lue dans le nom du papier (pour le dessin)
+  String _finDe(String p) {
+    final n = p.toLowerCase();
+    return n.contains('demi') ? 'demi' : n.contains('satin') ? 'satine' : RegExp(r'brillant|gloss').hasMatch(n) ? 'brillant' : n.contains('mat') ? 'mat' : 'mat';
+  }
+
   Widget _opt(bool on, String t, String? s, String? px, VoidCallback onTap, {String? puce}) => GestureDetector(
         onTap: onTap,
         child: Container(
@@ -642,8 +649,12 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
         }
         return ('Quel format ?', [
           _s(intro),
-          for (var i = 0; i < G!.length; i++)
-            _opt(f.g == i, G![i].format, '${G![i].sous}${G![i].format.toLowerCase() == 'a6' ? ' · carte postale' : G![i].format.toLowerCase() == 'dl' ? ' · format enveloppe' : ''}', 'dès ${_eur0(G![i].des)}', () => choisir(i), puce: f.detecte == i ? 'détecté' : null),
+          if (RegExp('table', caseSensitive: false).hasMatch(G!.first.produit)) Padding(padding: const EdgeInsets.only(top: 8), child: Text('À côté d’une assiette', style: texte(13, w: FontWeight.w700))),
+          GrilleV([
+            for (var i = 0; i < G!.length; i++)
+              CarteV(f.g == i, VFormat(G![i].mm.$1, G![i].mm.$2, G!.fold(0.0, (m, g) => math.max(m, math.max(g.mm.$1, g.mm.$2))), img: f.vign.isNotEmpty ? f.vign.first : null, on: f.g == i, repere: RegExp('table', caseSensitive: false).hasMatch(G![i].produit) ? 'assiette' : null, boite: 100), G![i].format,
+                  sous: '${G![i].sous}${G![i].format.toLowerCase() == 'a6' ? ' · carte postale' : G![i].format.toLowerCase() == 'dl' ? ' · format enveloppe' : G![i].format.toLowerCase() == 'a5' ? ' · moitié d’un A4' : G![i].format.toLowerCase() == 'a4' ? ' · feuille classique' : ''}', px: 'dès ${_eur0(G![i].des)}', puce: f.detecte == i ? 'détecté' : null, onTap: () => choisir(i)),
+          ]),
         ]);
       case 2:
         final I = _imps(f);
@@ -682,11 +693,19 @@ class _ParcoursSupportsState extends State<ParcoursSupports> {
         final P = _paps(f);
         return ('Quel papier ?', [
           _s('Les papiers proposés par l’atelier pour ce format.'),
-          for (var i = 0; i < P.length; i++)
-            _opt(f.pap == P[i], _papNom(P[i]), i == 0 ? 'le plus courant' : RegExp('mat', caseSensitive: false).hasMatch(P[i]) ? 'plus sobre, sans reflet' : 'couleurs vives', _var(f, pap: P[i]) != null ? _eur(_var(f, pap: P[i])!.prix) : null, () => setState(() {
-                  f.pap = P[i];
-                  _resoudre(f);
-                })),
+          GrilleV([
+            for (var i = 0; i < P.length; i++)
+              CarteV(f.pap == P[i], Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                VPapier(_finDe(P[i]), img: f.vign.isNotEmpty ? f.vign.first : null, on: f.pap == P[i]),
+                if (grammageDe(P[i]) > 0) ...[const SizedBox(width: 8), Padding(padding: const EdgeInsets.only(bottom: 4), child: SizedBox(width: 34, child: FittedBox(child: vEpaisseur(grammageDe(P[i]), on: f.pap == P[i]))))],
+              ]), _papNom(P[i]),
+                  sous: switch (_finDe(P[i])) { 'mat' => 'sans reflet', 'demi' => 'léger reflet', 'brillant' => 'couleurs éclatantes', 'satine' => 'toucher doux', _ => i == 0 ? 'le plus courant' : '' },
+                  px: _var(f, pap: P[i]) != null ? _eur(_var(f, pap: P[i])!.prix) : null,
+                  onTap: () => setState(() {
+                        f.pap = P[i];
+                        _resoudre(f);
+                      })),
+          ]),
           _note('Prix pour ${_mil(f.qte)} ${_un}s. Le prix change avec la quantité à la question suivante.'),
         ]);
       case 4:

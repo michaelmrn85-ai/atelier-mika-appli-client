@@ -13,6 +13,7 @@ import 'reprise.dart';
 import 'etat.dart';
 import 'api.dart';
 import 'commun.dart';
+import 'visuels.dart';
 import 'fichiers.dart';
 
 const _orange = Color(0xFFFF8A00), _orangeF = Color(0xFFD96F00);
@@ -613,6 +614,7 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
     switch (f.etape) {
       case 1:
         String px(String v) => '${_eur(_prix(f, {'couleur': v}).tot)}';
+        final im = f.vign.isNotEmpty ? f.vign.first : f.image;
         if (f.type == 'word') {
           return ('Votre document Word : noir et blanc ou couleur ?', [
             _note('L’atelier convertit votre document et compte ses pages ; le prix exact s’affiche à la validation du fichier.'),
@@ -623,22 +625,28 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
         final nC = f.coul.where((x) => x).length, nN = f.total - nC;
         if (f.type == 'img') {
           return ('Votre image est ${nC > 0 ? 'en couleur' : 'en noir et blanc'}. Que voulez-vous faire ?', [
-            if (nC > 0) _opt(c['couleur'] != 'nb', 'Garder en couleur', null, px('couleur'), () => _c(f, 'couleur', 'couleur')),
-            _opt(nC == 0 || c['couleur'] == 'nb', nC > 0 ? 'En noir et blanc' : 'Noir et blanc', null, px('nb'), () => _c(f, 'couleur', 'nb')),
+            GrilleV([
+              if (nC > 0) CarteV(c['couleur'] != 'nb', vCouleur(im, false, on: c['couleur'] != 'nb'), 'Garder en couleur', px: px('couleur'), onTap: () => _c(f, 'couleur', 'couleur')),
+              CarteV(nC == 0 || c['couleur'] == 'nb', vCouleur(im, true, on: nC == 0 || c['couleur'] == 'nb'), nC > 0 ? 'En noir et blanc' : 'Noir et blanc', px: px('nb'), onTap: () => _c(f, 'couleur', 'nb')),
+            ]),
           ]);
         }
         // Maquette 2.2-C : les chiffres sont dans les pastilles ; « Mixte » ou « Tout en noir et blanc » (plus de « Tout en couleur »)
-        if (nC == 0) return ('Toutes les pages sont en noir et blanc.', [_opt(true, 'Noir et blanc', null, px('tel'), () => _c(f, 'couleur', 'tel'))]);
+        if (nC == 0) return ('Toutes les pages sont en noir et blanc.', [GrilleV([CarteV(true, vCouleur(im, true, on: true), 'Noir et blanc', px: px('tel'), onTap: () => _c(f, 'couleur', 'tel'))])]);
         if (c['couleur'] == 'couleur') c['couleur'] = 'tel';
         if (nN == 0) {
           return ('Toutes les pages sont en couleur. Que voulez-vous faire ?', [
-            _opt(c['couleur'] != 'nb', 'Garder en couleur', null, px('tel'), () => _c(f, 'couleur', 'tel')),
-            _opt(c['couleur'] == 'nb', 'Tout en noir et blanc', 'Le moins cher', px('nb'), () => _c(f, 'couleur', 'nb')),
+            GrilleV([
+              CarteV(c['couleur'] != 'nb', vCouleur(im, false, on: c['couleur'] != 'nb'), 'Garder en couleur', sous: 'toutes les pages', px: px('tel'), onTap: () => _c(f, 'couleur', 'tel')),
+              CarteV(c['couleur'] == 'nb', vCouleur(im, true, on: c['couleur'] == 'nb'), 'Tout en noir et blanc', sous: 'le moins cher', px: px('nb'), onTap: () => _c(f, 'couleur', 'nb')),
+            ]),
           ]);
         }
         return ('Mixte ou tout en noir et blanc ?', [
-          _opt(c['couleur'] != 'nb', 'Mixte', 'Couleur seulement sur ${nC > 1 ? 'les $nC pages' : 'la page'} en couleur, le reste en noir et blanc', px('tel'), () => _c(f, 'couleur', 'tel')),
-          _opt(c['couleur'] == 'nb', 'Tout en noir et blanc', 'Le moins cher', px('nb'), () => _c(f, 'couleur', 'nb')),
+          GrilleV([
+            CarteV(c['couleur'] != 'nb', vCouleur(im, false, on: c['couleur'] != 'nb', mixte: true), 'Mixte', sous: 'couleur sur ${nC > 1 ? 'les $nC pages' : 'la page'} en couleur, le reste en noir et blanc', px: px('tel'), onTap: () => _c(f, 'couleur', 'tel')),
+            CarteV(c['couleur'] == 'nb', vCouleur(im, true, on: c['couleur'] == 'nb'), 'Tout en noir et blanc', sous: 'le moins cher', px: px('nb'), onTap: () => _c(f, 'couleur', 'nb')),
+          ]),
         ]);
       case 2:
         final det = f.detecte == null ? null : _formats.firstWhere((x) => x.$1 == f.detecte);
@@ -651,7 +659,12 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
                 Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2), decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(99), border: Border.all(color: const Color(0xFFBFE9A0))), child: Text('détecté', style: texte(11.5, c: _vertF, w: FontWeight.w700))),
               ]),
             ),
-          _puces([for (final x in _formats) if (x.$1 != 'a3' || T!.f3) (x.$1, x.$2, x.$1 == 'a3' && Hivernage.i.actif ? '❄ De retour le 4 janvier' : x.$3)], c['format'], (v) => _c(f, 'format', v), off: Hivernage.i.actif ? const {'a3'} : const {}),
+          GrilleV([
+            for (final x in _formats)
+              if (x.$1 != 'a3' || T!.f3)
+                CarteV(c['format'] == x.$1, VFormat(x.$4, x.$5, 420, img: f.vign.isNotEmpty ? f.vign.first : f.image, on: c['format'] == x.$1, boite: 100), x.$2,
+                    sous: '${x.$3} cm${x.$1 == 'a4' ? ' · feuille classique' : x.$1 == 'a5' ? ' · moitié d’un A4' : ''}', puce: x.$1 == 'a3' && Hivernage.i.actif ? '❄ De retour le 4 janvier' : null, off: x.$1 == 'a3' && Hivernage.i.actif, onTap: () => _c(f, 'format', x.$1)),
+          ], col: 3),
           if (Hivernage.i.actif && f.detecte == 'a3') Padding(padding: const EdgeInsets.only(top: 10), child: _s('Mode hivernage : votre fichier A3 sera imprimé en A4 (réduit). Vous préférez l’A3 ? Il revient le lundi 4 janvier.')),
           const SizedBox(height: 12),
           _s('Si vous changez de taille, le contenu est agrandi ou réduit pour remplir la feuille.'),
@@ -660,13 +673,19 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
         return ('Grammage du papier ?', [
           _s('Plus le chiffre est grand, plus le papier est épais.'),
           const SizedBox(height: 10),
-          _puces([for (final k in T!.papiers(c['format'])) (k, _papNom(k), (_papN[k] ?? const ['', ''])[1].isEmpty ? null : _papN[k]![1])], c['papier'], (v) => _c(f, 'papier', v)),
+          GrilleV([
+            for (final k in T!.papiers(c['format']))
+              CarteV(c['papier'] == k, k.contains('gloss') ? VPapier('brillant', img: f.vign.isNotEmpty ? f.vign.first : f.image, on: c['papier'] == k) : vEpaisseur(grammageDe(_papNom(k)) > 0 ? grammageDe(_papNom(k)) : grammageDe(k), on: c['papier'] == k), _papNom(k),
+                  sous: (_papN[k] ?? const ['', ''])[1], haut: k.contains('gloss') ? 96 : 54, onTap: () => _c(f, 'papier', k)),
+          ], col: 3),
         ]);
       case 4:
         final p1 = _prix(f, {'recto': 'recto'}), p2 = _prix(f, {'recto': 'recto_verso'});
         return ('Recto seul ou recto verso ?', [
-          _opt(c['recto'] == 'recto', 'Recto seul', pl(p1.feuilles, 'feuille'), _eur(p1.tot), () => _c(f, 'recto', 'recto')),
-          _opt(c['recto'] == 'recto_verso', 'Recto verso', pl(p2.feuilles, 'feuille'), _eur(p2.tot), () => _c(f, 'recto', 'recto_verso')),
+          GrilleV([
+            CarteV(c['recto'] == 'recto', vRecto(f.vign.isNotEmpty ? f.vign.first : f.image, false, on: c['recto'] == 'recto'), 'Recto seul', sous: pl(p1.feuilles, 'feuille'), px: _eur(p1.tot), onTap: () => _c(f, 'recto', 'recto')),
+            CarteV(c['recto'] == 'recto_verso', vRecto(f.vign.isNotEmpty ? f.vign.first : f.image, true, on: c['recto'] == 'recto_verso'), 'Recto verso', sous: pl(p2.feuilles, 'feuille'), px: _eur(p2.tot), onTap: () => _c(f, 'recto', 'recto_verso')),
+          ]),
           if (c['recto'] == 'recto_verso') _note('Recto verso : un léger décalage de 1 mm entre les faces est possible (2 à 3 mm au-dessus de 200 g).'),
         ]);
       case 5:
@@ -754,9 +773,11 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
         final P = _prix(f), aucune = c['plastif'] != true && c['reliure'] != true;
         return ('Des finitions ?', [
           _s('Facultatif : vous pouvez en choisir une, les deux, ou aucune.'),
-          _opt(aucune, 'Sans finition', 'Feuilles rendues à plat', 'inclus', () => setState(() => c..['plastif'] = false..['reliure'] = false), carre: true),
-          _opt(c['plastif'] == true, 'Plastification', 'Film brillant, rigide et lavable · ${_eur(P.puPl)} la feuille × ${pl(P.feuilles, 'feuille')}', '+ ${_eur(P.feuilles * P.puPl)}', () => _c(f, 'plastif', c['plastif'] != true), carre: true),
-          _opt(c['reliure'] == true && P.okRel, 'Reliure spirale', P.okRel ? 'Percée et reliée sur le bord gauche · ${_eur(P.puRel)} par exemplaire' : 'Disponible en A5 et A4 seulement', P.okRel ? '+ ${_eur((c['qte'] as int) * P.puRel)}' : '—', () => _c(f, 'reliure', c['reliure'] != true), carre: true, off: !P.okRel),
+          GrilleV([
+            CarteV(aucune, VFinition('aucune', on: aucune), 'Aucune', sous: 'feuilles rendues à plat', px: 'inclus', onTap: () => setState(() => c..['plastif'] = false..['reliure'] = false)),
+            CarteV(c['plastif'] == true, VFinition('plastif', img: f.vign.isNotEmpty ? f.vign.first : f.image, on: c['plastif'] == true), 'Plastifié', sous: 'résiste à l’eau · ${_eur(P.puPl)} la feuille', px: '+ ${_eur(P.feuilles * P.puPl)}', onTap: () => _c(f, 'plastif', c['plastif'] != true)),
+            CarteV(c['reliure'] == true && P.okRel, VFinition('spirale', img: f.vign.isNotEmpty ? f.vign.first : f.image, on: c['reliure'] == true && P.okRel), 'Reliure spirale', sous: P.okRel ? 's’ouvre à plat · ${_eur(P.puRel)} l’exemplaire' : 'en A5 et A4 seulement', px: P.okRel ? '+ ${_eur((c['qte'] as int) * P.puRel)}' : null, off: !P.okRel, onTap: () => _c(f, 'reliure', c['reliure'] != true)),
+          ]),
           if (c['reliure'] == true && P.okRel) ...[
             _lb('Couvertures de la reliure'),
             _puces([('classique', 'Classique', 'transparente devant, rigide couleur derrière · + ${_eur(_couv)}'), ('transparentes', 'Deux transparentes', 'devant et derrière · inclus')], c['rtype'], (v) => _c(f, 'rtype', v)),
