@@ -69,7 +69,7 @@ class _ParcoursGrandState extends State<ParcoursGrand> {
   final _defil = ScrollController();
 
   bool get _aff => widget.type == 'affiche';
-  String get _sous => _aff ? 'Mes affiches' : 'Mes plans';
+  String get _sous => _aff ? 'mes affiches' : 'mes plans';
   String get _nomLigne => _aff ? 'Impression d’affiches' : 'Impression de plans';
   List<(String, String, String)> get _formats => [for (final x in _noms) if (TG!.containsKey(x.$1)) x];
 
@@ -724,7 +724,7 @@ class _ParcoursGrandState extends State<ParcoursGrand> {
   // ---------------------------------------------------------------- écran
   @override
   Widget build(BuildContext context) {
-    if (TG == null) return Scaffold(backgroundColor: const Color(0xFFF4F6F2), body: Column(children: [EnteteM('Imprimer', _sous), const Expanded(child: Center(child: CircularProgressIndicator(color: kN)))]));
+    if (TG == null) return Scaffold(backgroundColor: const Color(0xFFF4F6F2), body: Column(children: [EnteteM(_aff ? 'Affiches' : 'Plans', _sous, ligne: true), const Expanded(child: Center(child: CircularProgressIndicator(color: kN)))]));
     _etats();
     final f = cur >= 0 && cur < F.length ? F[cur] : null;
     final nOk = F.where((x) => x.etat == 'ok').length, tous = F.isNotEmpty && nOk == F.length;
@@ -859,7 +859,7 @@ class _ParcoursGrandState extends State<ParcoursGrand> {
       child: Scaffold(
         backgroundColor: const Color(0xFFF4F6F2),
         body: Column(children: [
-          EnteteM('Imprimer', _sous),
+          EnteteM(_aff ? 'Affiches' : 'Plans', _sous, ligne: true),
           Expanded(child: ListView(controller: _defil, padding: const EdgeInsets.fromLTRB(16, 12, 16, 20), children: corps)),
         ]),
         bottomNavigationBar: bas,

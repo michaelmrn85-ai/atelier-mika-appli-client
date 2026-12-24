@@ -676,9 +676,9 @@ class _ParcoursBacheState extends State<ParcoursBache> {
 
   @override
   Widget build(BuildContext context) {
-    const sous = 'Envoyez, on vérifie, on imprime';
-    if (!charge) return Scaffold(backgroundColor: const Color(0xFFF4F6F2), body: Column(children: [EnteteM('Bâches', sous), const Expanded(child: Center(child: CircularProgressIndicator(color: kN)))]));
-    if (!dispo) return Scaffold(backgroundColor: const Color(0xFFF4F6F2), body: Column(children: [EnteteM('Bâches', sous), Expanded(child: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Ce service sera bientôt disponible.', style: texte(15, c: kG)))))]));
+    const sous = 'mes fichiers';
+    if (!charge) return Scaffold(backgroundColor: const Color(0xFFF4F6F2), body: Column(children: [EnteteM('Bâches', sous, ligne: true), const Expanded(child: Center(child: CircularProgressIndicator(color: kN)))]));
+    if (!dispo) return Scaffold(backgroundColor: const Color(0xFFF4F6F2), body: Column(children: [EnteteM('Bâches', sous, ligne: true), Expanded(child: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Ce service sera bientôt disponible.', style: texte(15, c: kG)))))]));
     _etats();
     final f = cur >= 0 && cur < F.length ? F[cur] : null;
     final tous = F.isNotEmpty && F.every((x) => x.etat == 'ok');
@@ -778,7 +778,7 @@ class _ParcoursBacheState extends State<ParcoursBache> {
       },
       child: Scaffold(
         backgroundColor: const Color(0xFFF4F6F2),
-        body: Column(children: [EnteteM('Bâches', sous), Expanded(child: ListView(controller: _defil, padding: const EdgeInsets.fromLTRB(16, 12, 16, 20), children: corps))]),
+        body: Column(children: [EnteteM('Bâches', sous, ligne: true), Expanded(child: ListView(controller: _defil, padding: const EdgeInsets.fromLTRB(16, 12, 16, 20), children: corps))]),
         bottomNavigationBar: bas,
       ),
     );

@@ -861,9 +861,9 @@ class _ParcoursPlieState extends State<ParcoursPlie> {
   // ---------------------------------------------------------------- écran
   @override
   Widget build(BuildContext context) {
-    const sous = 'Envoyez, on vérifie, on imprime';
-    if (G == null) return Scaffold(backgroundColor: const Color(0xFFF4F6F2), body: Column(children: [EnteteM(_nom, sous), const Expanded(child: Center(child: CircularProgressIndicator(color: kN)))]));
-    if (G!.isEmpty) return Scaffold(backgroundColor: const Color(0xFFF4F6F2), body: Column(children: [EnteteM(_nom, sous), Expanded(child: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Ce service sera bientôt disponible.', style: texte(15, c: kG)))))]));
+    const sous = 'mes fichiers';
+    if (G == null) return Scaffold(backgroundColor: const Color(0xFFF4F6F2), body: Column(children: [EnteteM(_nom, sous, ligne: true), const Expanded(child: Center(child: CircularProgressIndicator(color: kN)))]));
+    if (G!.isEmpty) return Scaffold(backgroundColor: const Color(0xFFF4F6F2), body: Column(children: [EnteteM(_nom, sous, ligne: true), Expanded(child: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Ce service sera bientôt disponible.', style: texte(15, c: kG)))))]));
     _etats();
     final f = cur >= 0 && cur < F.length ? F[cur] : null;
     final nOk = F.where((x) => x.etat == 'ok').length, tous = F.isNotEmpty && nOk == F.length;
@@ -985,7 +985,7 @@ class _ParcoursPlieState extends State<ParcoursPlie> {
       child: Scaffold(
         backgroundColor: const Color(0xFFF4F6F2),
         body: Column(children: [
-          EnteteM(_nom, sous),
+          EnteteM(_nom, sous, ligne: true),
           Expanded(child: ListView(controller: _defil, padding: const EdgeInsets.fromLTRB(16, 12, 16, 20), children: corps)),
         ]),
         bottomNavigationBar: bas,

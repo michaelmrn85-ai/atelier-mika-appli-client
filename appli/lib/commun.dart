@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'api.dart';
 import 'theme.dart';
 import 'accueil.dart';
@@ -231,8 +232,9 @@ String jolieDate(String s) {
 /// En-tête des pages (charte 2027, maquette validée le 12/12/2026) : « ‹ / Titre » sur une ligne, phrase d'accroche en petit dessous
 class EnteteM extends StatelessWidget {
   final String titreTxt, sous;
-  final bool retour;
-  const EnteteM(this.titreTxt, this.sous, {super.key, this.retour = true});
+  final bool retour, ligne;
+  /// ligne : maquette 2.2-D, nom du produit en gras et « mes … » à côté, plus petit et non gras (parcours)
+  const EnteteM(this.titreTxt, this.sous, {super.key, this.retour = true, this.ligne = false});
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: AnnonceAppli.i,
@@ -251,9 +253,15 @@ class EnteteM extends StatelessWidget {
                     if (retour && Navigator.of(context).canPop()) IconButton(onPressed: () => Navigator.maybePop(context), icon: Icon(Icons.arrow_back, color: enc)),
                     Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 6, height: 24, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
                     const SizedBox(width: 10),
-                    Expanded(child: Text(titreTxt, style: titre(19, c: enc), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    Expanded(
+                        child: ligne
+                            ? Text.rich(TextSpan(children: [
+                                TextSpan(text: titreTxt, style: GoogleFonts.outfit(fontSize: 21, fontWeight: FontWeight.w800, color: enc, letterSpacing: -0.2)),
+                                if (sous.isNotEmpty) TextSpan(text: '  $sous', style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.w400, color: const Color(0xFFB9C2B4))),
+                              ]), maxLines: 1, overflow: TextOverflow.ellipsis)
+                            : Text(titreTxt, style: titre(19, c: enc), maxLines: 1, overflow: TextOverflow.ellipsis)),
                   ]),
-                  if (sous.isNotEmpty) Padding(padding: EdgeInsets.fromLTRB(retour && Navigator.of(context).canPop() ? 52 : 16, 0, 0, 0), child: Text(sous, style: texte(12.5, c: const Color(0xFFB9C2B4), w: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  if (sous.isNotEmpty && !ligne) Padding(padding: EdgeInsets.fromLTRB(retour && Navigator.of(context).canPop() ? 52 : 16, 0, 0, 0), child: Text(sous, style: texte(12.5, c: const Color(0xFFB9C2B4), w: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis)),
                 ]),
               ),
             ]),

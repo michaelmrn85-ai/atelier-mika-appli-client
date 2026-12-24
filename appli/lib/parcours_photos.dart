@@ -550,7 +550,7 @@ class _ParcoursPhotosState extends State<ParcoursPhotos> {
   // ---------------------------------------------------------------- écran
   @override
   Widget build(BuildContext context) {
-    if (T == null) return Scaffold(backgroundColor: const Color(0xFFF4F6F2), body: Column(children: const [EnteteM('Imprimer', 'Mes photos'), Expanded(child: Center(child: CircularProgressIndicator(color: kN)))]));
+    if (T == null) return Scaffold(backgroundColor: const Color(0xFFF4F6F2), body: Column(children: const [EnteteM('Tirages photo', 'mes photos', ligne: true), Expanded(child: Center(child: CircularProgressIndicator(color: kN)))]));
     _etats();
     final f = cur >= 0 && cur < F.length ? F[cur] : null;
     final nOk = F.where((x) => x.etat == 'ok').length, tous = F.isNotEmpty && nOk == F.length;
@@ -678,7 +678,7 @@ class _ParcoursPhotosState extends State<ParcoursPhotos> {
       child: Scaffold(
         backgroundColor: const Color(0xFFF4F6F2),
         body: Column(children: [
-          const EnteteM('Imprimer', 'Mes photos'),
+          const EnteteM('Tirages photo', 'mes photos', ligne: true),
           Expanded(child: ListView(controller: _defil, padding: const EdgeInsets.fromLTRB(16, 12, 16, 20), children: corps)),
         ]),
         bottomNavigationBar: bas,
