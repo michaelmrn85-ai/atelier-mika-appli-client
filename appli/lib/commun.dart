@@ -384,3 +384,48 @@ Widget barreEtapes(int ici, int n, String gauche) => Padding(
         ]),
       ]),
     );
+
+// ---------------------------------------------------------------- Maquette 2.2-M (24/12/2026) : espace client comme les parcours
+const kFondM = Color(0xFFF4F6F2), kBordM = Color(0xFFE3E8DE);
+
+/// Carte blanche de l'espace client, avec le titre à barre verte si [t] est donné
+class CarteM extends StatelessWidget {
+  final String? t;
+  final Widget child;
+  final EdgeInsets padding;
+  const CarteM({super.key, this.t, required this.child, this.padding = const EdgeInsets.fromLTRB(14, 14, 14, 14)});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: padding,
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kBordM, width: 1.5)),
+        child: t == null
+            ? child
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Transform(transform: Matrix4.skewX(-0.24), child: Container(width: 5, height: 18, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
+                  const SizedBox(width: 9),
+                  Expanded(child: Text(t!, style: titre(17))),
+                ]),
+                const SizedBox(height: 10),
+                child,
+              ]),
+      );
+}
+
+/// Pastille d'état (vert, orange ou gris)
+class PastilleM extends StatelessWidget {
+  final String t;
+  final int ton; // 0 gris, 1 vert, 2 orange
+  const PastilleM(this.t, {super.key, this.ton = 0});
+  @override
+  Widget build(BuildContext context) {
+    final (f, b, c) = ton == 1 ? (const Color(0xFFF1FFE5), const Color(0xFFBDF59A), kN) : ton == 2 ? (const Color(0xFFFFF4E0), const Color(0xFFF0C77A), const Color(0xFF7A4B00)) : (const Color(0xFFEEF1EA), const Color(0xFFDCE3D5), kN);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(color: f, borderRadius: BorderRadius.circular(99), border: Border.all(color: b, width: 1.5)),
+      child: Text(t, style: GoogleFonts.outfit(fontSize: 11.5, fontWeight: FontWeight.w800, color: c)),
+    );
+  }
+}

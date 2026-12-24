@@ -34,54 +34,85 @@ class _CommandesEcranState extends State<CommandesEcran> {
     etat.charger();
   }
 
+  // Maquette 2.2-M : en-tête des parcours, fond gris clair, une carte blanche par commande avec son état en pastille
+  static IconData _icone(String p) {
+    final t = p.toLowerCase();
+    if (t.contains('photo')) return Icons.photo_camera_outlined;
+    if (t.contains('carte')) return Icons.style_outlined;
+    if (t.contains('bâche') || t.contains('bache')) return Icons.flag_outlined;
+    if (t.contains('cartouche') || t.contains('toner')) return Icons.water_drop_outlined;
+    if (t.contains('affiche') || t.contains('plan')) return Icons.crop_portrait_outlined;
+    return Icons.print_outlined;
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: const Haut(titreTxt: 'Mes commandes', retour: true, panier: false),
-        body: ListenableBuilder(
-          listenable: etat,
-          builder: (c, _) {
-            final l = etat.commandesWeb;
-            if (!etat.charge) return const Center(child: CircularProgressIndicator(color: kN));
-            if (l.isEmpty) {
-              return Center(child: Padding(padding: const EdgeInsets.all(32), child: Text('Aucune commande pour le moment.', textAlign: TextAlign.center, style: texte(14.5, c: kG))));
-            }
-            return RefreshIndicator(
-              onRefresh: etat.charger,
-              child: ListView(padding: const EdgeInsets.all(16), children: [
-                for (final o in l)
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CommandeDetail(o))),
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-                      decoration: BoxDecoration(border: Border.all(color: kT, width: 1.5), borderRadius: BorderRadius.circular(18)),
-                      child: Row(children: [
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Row(children: [Flexible(child: Text('Commande du ${_dateFr(o['date'])}', style: titre(15.5))), if (o['test'] == true) ...[const SizedBox(width: 8), const BadgeTest()]]),
-                            const SizedBox(height: 3),
-                            o['annulee'] is Map ? const PastilleAnnulee() : Text('${o['statut'] ?? 'En cours'}', style: texte(13.5, w: FontWeight.w700)),
-                            if (o['annulee'] is Map) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Motif : ${(o['annulee'] as Map)['motif'] ?? ''}', style: texte(12.5, c: kG))),
-                            if ((o['retrait'] ?? '').toString().isNotEmpty) Text(jolieDate('${o['retrait']}'), style: texte(12.5, c: kG)),
-                            if (o['bat'] is Map && (o['bat'] as Map)['statut'] == 'attente')
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                                    decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(10)),
-                                    child: Text('BAT à valider', style: texte(12, c: const Color(0xFF92400E), w: FontWeight.w700))),
-                              ),
-                          ]),
-                        ),
-                        const Icon(Icons.chevron_right, color: kG, size: 20),
-                      ]),
-                    ),
-                  ),
-              ]),
-            );
-          },
-        ),
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: etat,
+        builder: (c, _) {
+          final l = etat.commandesWeb;
+          return Scaffold(
+            backgroundColor: kFondM,
+            body: Column(children: [
+              EnteteM('Mes commandes', etat.charge && l.isNotEmpty ? '${l.length} commande${l.length > 1 ? 's' : ''}' : '', ligne: true),
+              Expanded(
+                child: !etat.charge
+                    ? const Center(child: CircularProgressIndicator(color: kN))
+                    : l.isEmpty
+                        ? Center(child: Padding(padding: const EdgeInsets.all(32), child: Text('Aucune commande pour le moment.', textAlign: TextAlign.center, style: texte(14.5, c: kG))))
+                        : RefreshIndicator(
+                            onRefresh: etat.charger,
+                            child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 24), children: [
+                              for (final o in l) _carte(context, o),
+                            ]),
+                          ),
+              ),
+            ]),
+          );
+        },
       );
+
+  Widget _carte(BuildContext context, Map o) {
+    final ref = '${o['ref'] ?? ''}', produit = '${o['produit'] ?? ''}', n = (o['nbLignes'] as num?)?.toInt() ?? 0;
+    final b = o['bat'] is Map ? '${(o['bat'] as Map)['statut']}' : '';
+    final st = '${o['statut'] ?? 'En cours'}', fini = o['termine'] == true;
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CommandeDetail(Map<String, dynamic>.from(o)))),
+      child: Opacity(
+        opacity: fini ? 0.8 : 1,
+        child: CarteM(
+          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(width: 40, height: 40, decoration: BoxDecoration(color: const Color(0xFFF1FFE5), borderRadius: BorderRadius.circular(12)), child: Icon(fini ? Icons.check_rounded : _icone(produit), size: 21, color: kN)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [Flexible(child: Text(ref.isNotEmpty ? '$ref · ${_dateCourte(o['date'])}' : 'Commande du ${_dateFr(o['date'])}', style: titre(15))), if (o['test'] == true) ...[const SizedBox(width: 8), const BadgeTest()]]),
+                if (produit.isNotEmpty) Text(n > 1 ? '$produit · $n lignes' : produit, style: texte(12.5, c: kG), maxLines: 1, overflow: TextOverflow.ellipsis),
+                if ((o['retrait'] ?? '').toString().isNotEmpty) Text(jolieDate('${o['retrait']}'), style: texte(12.5, c: kG)),
+                const SizedBox(height: 6),
+                if (o['annulee'] is Map) ...[
+                  const PastilleAnnulee(),
+                  Padding(padding: const EdgeInsets.only(top: 4), child: Text('Motif : ${(o['annulee'] as Map)['motif'] ?? ''}', style: texte(12.5, c: kG))),
+                ] else
+                  Wrap(spacing: 5, runSpacing: 5, children: [
+                    if (b == 'attente') const PastilleM('BAT à valider', ton: 2),
+                    if (b == 'accepte' && !fini) const PastilleM('BAT accepté', ton: 1),
+                    if (b == 'refuse') const PastilleM('Corrections demandées', ton: 2),
+                    PastilleM(st, ton: RegExp(r'^Prête', caseSensitive: false).hasMatch(st) ? 1 : 0),
+                  ]),
+              ]),
+            ),
+            const Icon(Icons.chevron_right, color: Color(0xFF9AA394), size: 20),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+String _dateCourte(dynamic d) {
+  final x = _dateFr(d);
+  return x.length >= 5 ? x.substring(0, 5) : x;
 }
 
 class CommandeDetail extends StatefulWidget {
@@ -192,100 +223,143 @@ class _CommandeDetailState extends State<CommandeDetail> {
   Widget build(BuildContext context) {
     final etapes = [for (final e in ((o['suivi'] is Map ? (o['suivi'] as Map)['etapes'] : null) as List? ?? [])) e as Map];
     final attente = bat != null && bat!['statut'] == 'attente';
+    final ref = '${o['ref'] ?? ''}', annulee = o['annulee'] is Map;
+    final dateRep = bat != null && bat!['reponse'] is Map ? _dateFr((bat!['reponse'] as Map)['le']) : '';
+    // Maquette 2.2-M : en-tête des parcours, fond gris clair, une carte blanche par partie
     return Scaffold(
-      appBar: Haut(titreTxt: 'Commande du ${_dateFr(o['date'])}', retour: true, panier: false),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        if (o['test'] == true) ...[const Align(alignment: Alignment.centerLeft, child: BadgeTest()), espace(8)],
-        if (o['annulee'] is Map) ...[
-          const Align(alignment: Alignment.centerLeft, child: PastilleAnnulee(grand: true)),
-          espace(8),
-          Text('Motif : ${(o['annulee'] as Map)['motif'] ?? ''}', style: texte(14.5, w: FontWeight.w600)),
-          if (_dateFr((o['annulee'] as Map)['le']).isNotEmpty) Text('le ${_dateFr((o['annulee'] as Map)['le'])}', style: texte(13, c: kG)),
-          espace(6),
-          Text('Une question ? Écrivez-nous dans le chat Atelier live.', style: texte(13.5, c: kG)),
-        ] else
-        Text('${o['statut'] ?? 'En cours'}', style: titre(20)),
-        if (o['annulee'] is! Map && (o['code'] ?? '').toString().isNotEmpty) ...[
-          espace(4),
-          Text('Code de retrait : ${o['code']}', style: texte(14, c: kG, w: FontWeight.w700)),
-          espace(8),
-          Center(child: Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: Colors.white, border: Border.all(color: kT, width: 1.5), borderRadius: BorderRadius.circular(12)), child: QrImageView(data: '${o['code']}', size: 150, padding: EdgeInsets.zero))),
-          espace(4),
-          Center(child: Text('À présenter à l’atelier au retrait', style: texte(12, c: kG))),
-        ],
-        if ((o['retrait'] ?? '').toString().isNotEmpty) ...[espace(2), Text(jolieDate('${o['retrait']}'), style: texte(13.5, c: kG))],
-        if (o['suivi'] is Map && (o['suivi'] as Map)['colis'] is Map && o['annulee'] is! Map) ...[espace(14), _colis((o['suivi'] as Map)['colis'] as Map)],
-        if (o['annulee'] is! Map) ...[
-        espace(18),
-        const Titre('Suivi'),
-        espace(12),
-        ],
-        for (final (i, e) in (o['annulee'] is Map ? <Map>[] : etapes).indexed)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: e['noter'] == true
-                ? () async {
-                    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AvisCommandeEcran('${o['cle']}')));
-                    await etat.charger();
-                    if (mounted) Navigator.of(context).pop();
-                  }
-                : null,
-            child: Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Column(children: [
-                Container(
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(color: e['fait'] == true ? kV : null, shape: BoxShape.circle, border: Border.all(color: e['fait'] == true ? kN : (e['actif'] == true ? kN : kT), width: 2)),
-                    child: e['fait'] == true ? const Icon(Icons.check, size: 16) : null),
-                if (i < etapes.length - 1) Container(width: 2, height: 22, color: kT),
-              ]),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${e['nom']}', style: texte(14.5, c: e['fait'] == true || e['actif'] == true ? kN : kG, w: e['actif'] == true ? FontWeight.w800 : FontWeight.w600)),
-                    if (_dateFr(e['date']).isNotEmpty) Text(_dateFr(e['date']), style: texte(12.5, c: kG)),
-                    if (e['noter'] == true && e['fait'] != true) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Appuyez pour noter votre commande', style: texte(12.5, c: kN, w: FontWeight.w700))),
-                  ]),
-                ),
+      backgroundColor: kFondM,
+      body: Column(children: [
+        EnteteM(ref.isNotEmpty ? 'Commande $ref' : 'Commande', 'du ${_dateCourte(o['date'])}', ligne: true),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 24), children: [
+            if (o['test'] == true) ...[const Align(alignment: Alignment.centerLeft, child: BadgeTest()), espace(8)],
+            if (annulee)
+              CarteM(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const PastilleAnnulee(grand: true),
+                  espace(8),
+                  Text('Motif : ${(o['annulee'] as Map)['motif'] ?? ''}', style: texte(14.5, w: FontWeight.w600)),
+                  if (_dateFr((o['annulee'] as Map)['le']).isNotEmpty) Text('le ${_dateFr((o['annulee'] as Map)['le'])}', style: texte(13, c: kG)),
+                  espace(6),
+                  Text('Une question ? Écrivez-nous dans le chat Atelier live.', style: texte(13.5, c: kG)),
+                ]),
+              )
+            else
+              CarteM(
+                child: Row(children: [
+                  if ((o['code'] ?? '').toString().isNotEmpty) ...[
+                    Container(padding: const EdgeInsets.all(5), decoration: BoxDecoration(color: Colors.white, border: Border.all(color: kBordM, width: 1.5), borderRadius: BorderRadius.circular(10)), child: QrImageView(data: '${o['code']}', size: 96, padding: EdgeInsets.zero)),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${o['statut'] ?? 'En cours'}', style: titre(16)),
+                      if ((o['retrait'] ?? '').toString().isNotEmpty) Text(jolieDate('${o['retrait']}'), style: texte(13, c: kG)),
+                      if ((o['code'] ?? '').toString().isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(color: const Color(0xFFF1FFE5), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFFBDF59A), width: 1.5)),
+                            child: Text('code ${o['code']}', style: titre(13))),
+                        const SizedBox(height: 4),
+                        Text('À présenter à l’atelier au retrait', style: texte(11.5, c: kG)),
+                      ],
+                    ]),
+                  ),
+                ]),
               ),
-            ]),
-          )),
-        if (bat != null && o['annulee'] is! Map) ...[
-          espace(18),
-          const Titre('Bon à tirer (BAT)'),
-          espace(10),
-          Text(attente ? 'Vérifiez le texte, les couleurs et le format avant l’impression.' : (bat!['statut'] == 'accepte' ? 'Vous avez accepté ce BAT.' : bat!['statut'] == 'refuse' ? 'Vous avez demandé des corrections.' : 'BAT envoyé.'), style: texte(14, c: kG)),
-          if ((bat!['commentaire'] ?? '').toString().isNotEmpty) ...[espace(6), Text('Message de l’atelier : ${bat!['commentaire']}', style: texte(13.5))],
-          if (bat!['fichier'] == true || bat!['signe'] == true) ...[
-            espace(10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: ApercuBat(key: ValueKey('${_idCmd}|${bat!['n']}|${bat!['statut']}'), idCommande: _idCmd, nomFichier: '${bat!['nomFichier'] ?? ''}', signe: bat!['signe'] == true && bat!['statut'] == 'accepte', onVoir: _voirBat),
-            ),
-          ],
-          espace(10),
-          DetailsBat(detailsBat),
-          if (bat!['fichier'] == true || bat!['signe'] == true) ...[BoutonContour(bat!['signe'] == true && bat!['statut'] == 'accepte' ? 'Voir mon BAT signé' : 'Voir le BAT', _voirBat, noir: true)],
-          if (attente) ...[
-            espace(12),
-            if (refus) ...[
-              TextField(controller: texteRefus, maxLines: 3, style: texte(14.5), decoration: InputDecoration(hintText: 'Dites-nous ce qu’il faut corriger', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
-              espace(10),
-            ],
-            if (erreur != null) ...[Text(erreur!, style: texte(13, c: const Color(0xFFB3261E), w: FontWeight.w700)), espace(10)],
-            occupe
-                ? const SizedBox(height: 54, child: Center(child: CircularProgressIndicator(color: kN)))
-                : Column(children: [
-                    if (!refus) BoutonVert('J’accepte ce BAT', () => _decider(true)),
-                    if (!refus) espace(10),
-                    BoutonContour(refus ? 'Envoyer mes corrections' : 'Je demande des corrections', () => _decider(false), noir: true),
-                  ]),
-          ],
-        ],
+            if (o['suivi'] is Map && (o['suivi'] as Map)['colis'] is Map && !annulee) CarteM(child: _colis((o['suivi'] as Map)['colis'] as Map)),
+            if (!annulee && etapes.isNotEmpty)
+              CarteM(
+                t: 'Suivi',
+                child: Column(children: [
+                  for (final (i, e) in etapes.indexed)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: e['noter'] == true
+                          ? () async {
+                              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AvisCommandeEcran('${o['cle']}')));
+                              await etat.charger();
+                              if (mounted) Navigator.of(context).pop();
+                            }
+                          : null,
+                      child: IntrinsicHeight(
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Column(children: [
+                            Container(
+                                width: 24,
+                                height: 24,
+                                decoration: BoxDecoration(
+                                    color: e['fait'] == true ? kV : Colors.white,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: e['fait'] == true || e['actif'] == true ? kV : const Color(0xFFDFE4DB), width: 2),
+                                    boxShadow: e['actif'] == true && e['fait'] != true ? const [BoxShadow(color: Color(0xFFE4FFD0), spreadRadius: 4)] : null),
+                                child: e['fait'] == true ? const Icon(Icons.check, size: 15, color: kN) : null),
+                            if (i < etapes.length - 1) Expanded(child: Container(width: 2, constraints: const BoxConstraints(minHeight: 12), color: e['fait'] == true ? kV : kBordM)),
+                          ]),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 2, bottom: 12),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text('${e['nom']}', style: texte(14, c: e['fait'] == true || e['actif'] == true ? kN : const Color(0xFF9AA394), w: e['fait'] == true || e['actif'] == true ? FontWeight.w700 : FontWeight.w600)),
+                                if (_dateFr(e['date']).isNotEmpty) Text(_dateFr(e['date']), style: texte(12.5, c: kG)),
+                                if (e['noter'] == true && e['fait'] != true) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Appuyez pour noter votre commande', style: texte(12.5, c: kN, w: FontWeight.w700))),
+                              ]),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ),
+                ]),
+              ),
+            if (bat != null && !annulee)
+              CarteM(
+                t: 'Bon à tirer (BAT)',
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: bat!['statut'] == 'accepte'
+                        ? PastilleM(dateRep.length >= 5 ? '✓ Accepté le ${dateRep.substring(0, 5)}' : '✓ Accepté', ton: 1)
+                        : bat!['statut'] == 'refuse'
+                            ? const PastilleM('Corrections demandées', ton: 2)
+                            : attente
+                                ? const PastilleM('À valider', ton: 2)
+                                : const PastilleM('Envoyé'),
+                  ),
+                  espace(6),
+                  Text(attente ? 'Vérifiez le texte, les couleurs et le format avant l’impression.' : (bat!['statut'] == 'accepte' ? 'Vous avez accepté ce BAT.' : bat!['statut'] == 'refuse' ? 'Vous avez demandé des corrections.' : 'BAT envoyé.'), style: texte(13.5, c: kG)),
+                  if ((bat!['commentaire'] ?? '').toString().isNotEmpty) ...[espace(6), Text('Message de l’atelier : ${bat!['commentaire']}', style: texte(13.5))],
+                  if (bat!['fichier'] == true || bat!['signe'] == true) ...[
+                    espace(10),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: ApercuBat(key: ValueKey('${_idCmd}|${bat!['n']}|${bat!['statut']}'), idCommande: _idCmd, nomFichier: '${bat!['nomFichier'] ?? ''}', signe: bat!['signe'] == true && bat!['statut'] == 'accepte', onVoir: _voirBat),
+                    ),
+                  ],
+                  espace(10),
+                  DetailsBat(detailsBat),
+                  if (!attente && (bat!['fichier'] == true || bat!['signe'] == true)) BoutonVert(bat!['signe'] == true && bat!['statut'] == 'accepte' ? 'Voir mon BAT signé' : 'Voir le BAT', _voirBat),
+                  if (attente) ...[
+                    if (bat!['fichier'] == true) BoutonContour('Voir le BAT', _voirBat, noir: true),
+                    espace(12),
+                    if (refus) ...[
+                      TextField(controller: texteRefus, maxLines: 3, style: texte(14.5), decoration: InputDecoration(hintText: 'Dites-nous ce qu’il faut corriger', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)))),
+                      espace(10),
+                    ],
+                    if (erreur != null) ...[Text(erreur!, style: texte(13, c: const Color(0xFFB3261E), w: FontWeight.w700)), espace(10)],
+                    occupe
+                        ? const SizedBox(height: 54, child: Center(child: CircularProgressIndicator(color: kN)))
+                        : Column(children: [
+                            if (!refus) BoutonVert('J’accepte ce BAT', () => _decider(true)),
+                            if (!refus) espace(10),
+                            BoutonContour(refus ? 'Envoyer mes corrections' : 'Je demande des corrections', () => _decider(false), noir: true),
+                          ]),
+                  ],
+                ]),
+              ),
+          ]),
+        ),
       ]),
     );
   }
@@ -348,28 +422,33 @@ class _InfosEcranState extends State<InfosEcran> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: const Haut(titreTxt: 'Mes informations', retour: true, panier: false),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
-          Row(children: [
-            Transform(transform: Matrix4.skewX(-0.32), child: Container(width: 5, height: 20, color: kV)),
-            const SizedBox(width: 10),
-            Text('Mes coordonnées', style: texte(20, w: FontWeight.w800)),
-          ]),
-          espace(16),
-          Text('E-mail', style: texte(13, c: kG, w: FontWeight.w700)),
-          espace(4),
-          Text('${p['email'] ?? ''}', style: texte(15.5, w: FontWeight.w700)),
-          Text('Pour changer d’adresse e-mail, écrivez-nous dans le chat.', style: texte(12.5, c: kG)),
-          espace(16),
-          if (particulier) ...[Champ('Prénom', prenom), espace(12), Champ('Nom', nomF)] else ...[Champ('Nom de la structure', nom), espace(12), Champ('SIRET (14 chiffres)', siret, type: TextInputType.number)],
-          espace(12),
-          Champ('Téléphone', tel, type: TextInputType.phone),
-          espace(12),
-          AdresseTrois(adr, cpSecours: '${p['codePostal'] ?? ''}', villeSecours: '${p['ville'] ?? ''}'),
-          if (p['majEnAttente'] == true) ...[espace(12), Note(const Text('Vos dernières modifications sont en cours de vérification par l’atelier.'))],
-          if (!particulier) ...[espace(12), Note(const Text('Les changements de nom, d’adresse ou de SIRET d’une structure sont vérifiés par l’atelier.'))],
-          if (erreur != null) ...[espace(12), Text(erreur!, style: texte(13, c: const Color(0xFFB3261E), w: FontWeight.w700))],
-          if (fait) ...[espace(12), Text('Vos informations sont enregistrées.', style: texte(14, c: const Color(0xFF2F7A06), w: FontWeight.w700))],
+        backgroundColor: kFondM,
+        // Maquette 2.2-M : en-tête des parcours, coordonnées dans une carte blanche
+        body: Column(children: [
+          const EnteteM('Mes informations', 'coordonnées', ligne: true),
+          Expanded(
+            child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 20), children: [
+              CarteM(
+                t: 'Mes coordonnées',
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('E-mail', style: texte(13, c: kG, w: FontWeight.w700)),
+                  espace(4),
+                  Text('${p['email'] ?? ''}', style: texte(15.5, w: FontWeight.w700)),
+                  Text('Pour changer d’adresse e-mail, écrivez-nous dans le chat.', style: texte(12.5, c: kG)),
+                  espace(16),
+                  if (particulier) ...[Champ('Prénom', prenom), espace(12), Champ('Nom', nomF)] else ...[Champ('Nom de la structure', nom), espace(12), Champ('SIRET (14 chiffres)', siret, type: TextInputType.number)],
+                  espace(12),
+                  Champ('Téléphone', tel, type: TextInputType.phone),
+                  espace(12),
+                  AdresseTrois(adr, cpSecours: '${p['codePostal'] ?? ''}', villeSecours: '${p['ville'] ?? ''}'),
+                ]),
+              ),
+              if (p['majEnAttente'] == true) ...[Note(const Text('Vos dernières modifications sont en cours de vérification par l’atelier.')), espace(12)],
+              if (!particulier) ...[Note(const Text('Les changements de nom, d’adresse ou de SIRET d’une structure sont vérifiés par l’atelier.')), espace(12)],
+              if (erreur != null) Text(erreur!, style: texte(13, c: const Color(0xFFB3261E), w: FontWeight.w700)),
+              if (fait) Text('Vos informations sont enregistrées.', style: texte(14, c: const Color(0xFF2F7A06), w: FontWeight.w700)),
+            ]),
+          ),
         ]),
         bottomNavigationBar: BarreBouton(occupe ? const SizedBox(height: 54, child: Center(child: CircularProgressIndicator(color: kN))) : BoutonVert('Enregistrer', _enregistrer)),
       );

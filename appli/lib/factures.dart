@@ -43,10 +43,13 @@ class _FacturesState extends State<Factures> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: Haut(titreTxt: widget.genre == 'devis' ? 'Mes devis' : 'Mes factures', retour: true, panier: false),
-        body: ListenableBuilder(
+        backgroundColor: kFondM,
+        // Maquette 2.2-M : en-tête des parcours, fond gris clair, cartes blanches
+        body: Column(children: [
+          EnteteM(widget.genre == 'devis' ? 'Mes devis' : 'Mes factures', widget.genre == 'devis' ? 'à valider · historique' : 'à télécharger', ligne: true),
+          Expanded(child: ListenableBuilder(
           listenable: etat,
-          builder: (_, __) => ListView(padding: const EdgeInsets.all(16), children: [
+          builder: (_, __) => ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 20), children: [
             if (widget.genre != 'devis') const BlocFacturesAtelier(),
             if ((widget.genre == 'devis' ? etat.devis : etat.factures).isEmpty) Text(widget.genre == 'devis' ? 'Vous n’avez pas encore de devis.' : 'Vous n’avez pas encore de facture.', style: texte(14, c: kG)),
             for (final f in (widget.genre == 'devis' ? etat.devis : etat.factures))
@@ -56,7 +59,7 @@ class _FacturesState extends State<Factures> {
                   onTap: () => _pdf(f),
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                    decoration: BoxDecoration(border: Border.all(color: kT, width: 1.5), borderRadius: BorderRadius.circular(16)),
+                    decoration: BoxDecoration(color: Colors.white, border: Border.all(color: kBordM, width: 1.5), borderRadius: BorderRadius.circular(16)),
                     child: Row(children: [
                       Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -76,7 +79,8 @@ class _FacturesState extends State<Factures> {
                 ),
               ),
           ]),
-        ),
+        )),
+        ]),
       );
 }
 

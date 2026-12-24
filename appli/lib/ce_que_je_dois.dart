@@ -83,7 +83,7 @@ class _CeQueJeDoisState extends State<CeQueJeDois> {
       Container(width: 40, height: 4, decoration: BoxDecoration(color: kT, borderRadius: BorderRadius.circular(2))),
       Padding(
         padding: const EdgeInsets.fromLTRB(18, 14, 8, 4),
-        child: Row(children: [const Expanded(child: TitreSection('Ce que je dois', s: 22)), IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close))]),
+        child: Row(children: [const Expanded(child: TitreSection('À payer', s: 22)), IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close))]),
       ),
       Expanded(
         child: !charge

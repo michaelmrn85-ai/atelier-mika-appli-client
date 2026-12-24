@@ -1,6 +1,5 @@
 import 'tutoriel.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'theme.dart';
@@ -34,29 +33,31 @@ class _CompteState extends State<Compte> {
     if (mounted) setState(() => differe = x);
   }
 
-  Widget _rangee(String t, VoidCallback onTap, {bool bas = false}) => GestureDetector(
+  // Maquette 2.2-M : rangée de la liste (dans une carte blanche)
+  Widget _rangee(String t, VoidCallback onTap, {bool bas = false, Color c = kN}) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 17, 14, 17),
-          decoration: BoxDecoration(border: bas ? const Border(bottom: BorderSide(color: kT, width: 1.5)) : null),
-          child: Row(children: [Expanded(child: Text(t, style: texte(15.5, w: FontWeight.w500))), const Icon(Icons.chevron_right, color: kN)]),
+          padding: const EdgeInsets.fromLTRB(4, 15, 0, 15),
+          decoration: BoxDecoration(border: bas ? const Border(bottom: BorderSide(color: Color(0xFFEEF1EB), width: 1.5)) : null),
+          child: Row(children: [Expanded(child: Text(t, style: texte(15, c: c, w: FontWeight.w700))), const Icon(Icons.chevron_right, color: Color(0xFF9AA394))]),
         ),
       );
 
+  // Maquette 2.2-M : tuile blanche, icône sur pastille vert pâle
   Widget _doc(IconData i, String t, String s, int n, VoidCallback onTap) => GestureDetector(
         onTap: onTap,
         child: Stack(clipBehavior: Clip.none, children: [
           Container(
             height: 112,
             width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(12, 14, 8, 12),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
+            padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: kBordM, width: 1.5)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(i, size: 26, color: kN),
+              Container(width: 34, height: 34, decoration: BoxDecoration(color: const Color(0xFFF1FFE5), borderRadius: BorderRadius.circular(10)), child: Icon(i, size: 20, color: kN)),
               const Spacer(),
-              Text(t, style: titre(16)),
-              Text(s, style: texte(12.5, c: kG), maxLines: 1, overflow: TextOverflow.ellipsis),
+              Text(t, style: titre(15)),
+              Text(s, style: texte(12, c: kG), maxLines: 1, overflow: TextOverflow.ellipsis),
             ]),
           ),
           if (n > 0)
@@ -139,100 +140,111 @@ class _CompteState extends State<Compte> {
           final prenom = '${p['prenom'] ?? ''}'.trim().isNotEmpty ? '${p['prenom']}'.trim() : '${p['nom'] ?? ''}'.trim().split(' ').first;
           const paliers = [(50.0, 2), (100.0, 5), (200.0, 10)];
           final prochain = paliers.where((x) => achats < x.$1).firstOrNull;
-          return ListenableBuilder(
-            listenable: Compteurs.i,
-            builder: (_, __) => ListView(padding: EdgeInsets.fromLTRB(18, 20 + MediaQuery.of(context).padding.top, 18, 100), children: [
-              TitreSection(prenom.isEmpty ? 'Bonjour' : 'Bonjour $prenom', s: 28),
-              espace(16),
-              Container(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-                decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(18)),
-                child: Stack(children: [
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Text('Carte de fidélité', style: titre(18, c: kV)),
-                    Text(cli, style: texte(12, c: const Color(0xFFC9D2C4), w: FontWeight.w600)),
-                  ]),
-                  const SizedBox(height: 8),
-                  Text.rich(TextSpan(children: [
-                    TextSpan(text: euros((achats * 100).round()), style: titre(30, c: Colors.white)),
-                    TextSpan(text: '  d’achats sur 200 €', style: texte(13, c: const Color(0xFFC9D2C4))),
-                  ])),
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    for (final (k, x) in paliers.indexed) ...[
-                      if (k > 0) const SizedBox(width: 6),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(99),
-                            child: LinearProgressIndicator(
-                                value: ((achats - (k == 0 ? 0 : paliers[k - 1].$1)) / (x.$1 - (k == 0 ? 0 : paliers[k - 1].$1))).clamp(0.0, 1.0).toDouble(),
-                                minHeight: 6,
-                                backgroundColor: const Color(0xFF3A403A),
-                                valueColor: const AlwaysStoppedAnimation(kV)),
-                          ),
-                          const SizedBox(height: 6),
-                          Text('${x.$1.toInt()} € → ${x.$2} €',
-                              style: texte(12, c: achats >= x.$1 ? kV : (prochain == x ? Colors.white : const Color(0xFF9AA396)), w: FontWeight.w700)),
+          final nom = '${p['prenom'] ?? ''} ${p['nomFamille'] ?? ''}'.trim().isNotEmpty ? '${p['prenom'] ?? ''} ${p['nomFamille'] ?? ''}'.trim() : '${p['nom'] ?? ''}'.trim();
+          final initiale = (prenom.isNotEmpty ? prenom : nom).isNotEmpty ? (prenom.isNotEmpty ? prenom : nom).substring(0, 1).toUpperCase() : '?';
+          // Maquette 2.2-M (24/12/2026) : en-tête des parcours, fond gris clair, cartes blanches
+          return ColoredBox(
+            color: kFondM,
+            child: Column(children: [
+              EnteteM('Mon compte', nom, retour: false, ligne: true),
+              Expanded(
+                child: ListenableBuilder(
+                  listenable: Compteurs.i,
+                  builder: (_, __) => ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 100), children: [
+                    CarteM(
+                      child: Row(children: [
+                        Container(width: 44, height: 44, alignment: Alignment.center, decoration: const BoxDecoration(color: kV, shape: BoxShape.circle), child: Text(initiale, style: titre(18))),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(prenom.isEmpty ? 'Bonjour' : 'Bonjour $prenom', style: titre(17)),
+                            Text([if (cli.isNotEmpty) cli, (p['type'] ?? 'particulier') == 'particulier' ? 'client particulier' : 'client professionnel'].join(' · '), style: texte(12.5, c: kG)),
+                          ]),
+                        ),
+                      ]),
+                    ),
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                      decoration: BoxDecoration(color: const Color(0xFFF1FFE5), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFBDF59A), width: 1.5)),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('MA CAGNOTTE D’IMPRESSION', style: texte(11, c: const Color(0xFF3E9A0B), w: FontWeight.w800).copyWith(letterSpacing: 1)),
+                        Text(euros(etat.credit), style: titre(26)),
+                        Text('à utiliser sur votre prochaine commande', style: texte(12.5, c: const Color(0xFF3E5A2B))),
+                      ]),
+                    ),
+                    CarteM(
+                      t: 'Carte de fidélité',
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text.rich(TextSpan(children: [
+                          TextSpan(text: euros((achats * 100).round()), style: titre(22)),
+                          TextSpan(text: '  d’achats sur 200 €', style: texte(13, c: kG)),
+                        ])),
+                        const SizedBox(height: 10),
+                        Row(children: [
+                          for (final (k, x) in paliers.indexed) ...[
+                            if (k > 0) const SizedBox(width: 6),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(99),
+                                  child: LinearProgressIndicator(
+                                      value: ((achats - (k == 0 ? 0 : paliers[k - 1].$1)) / (x.$1 - (k == 0 ? 0 : paliers[k - 1].$1))).clamp(0.0, 1.0).toDouble(),
+                                      minHeight: 6,
+                                      backgroundColor: const Color(0xFFEEF1EA),
+                                      valueColor: const AlwaysStoppedAnimation(kV)),
+                                ),
+                                const SizedBox(height: 6),
+                                Text('${x.$1.toInt()} € → ${x.$2} €', style: texte(12, c: achats >= x.$1 || prochain == x ? kN : const Color(0xFF9AA394), w: FontWeight.w700)),
+                              ]),
+                            ),
+                          ],
                         ]),
-                      ),
-                    ],
-                  ]),
-                  if (prochain != null) ...[
+                        if (prochain != null) ...[
+                          const SizedBox(height: 10),
+                          Text.rich(TextSpan(style: texte(13.5), children: [
+                            const TextSpan(text: 'Plus que '),
+                            TextSpan(text: euros(((prochain.$1 - achats) * 100).round()), style: texte(13.5, w: FontWeight.w800)),
+                            TextSpan(text: ' pour gagner ${prochain.$2} €'),
+                          ])),
+                        ],
+                      ]),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(2, 4, 0, 10),
+                      child: Row(children: [
+                        Transform(transform: Matrix4.skewX(-0.24), child: Container(width: 5, height: 18, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
+                        const SizedBox(width: 9),
+                        Text('Mes documents', style: titre(17)),
+                      ]),
+                    ),
+                    Row(children: [
+                      Expanded(child: _doc(Icons.description_outlined, 'Devis', Compteurs.i.devis > 0 ? '${Compteurs.i.devis} à valider' : 'à valider · historique', Compteurs.i.devis, () => ouvrirMesDevis(context))),
+                      const SizedBox(width: 10),
+                      Expanded(child: _doc(Icons.receipt_long_outlined, 'Factures', 'à télécharger', 0, () => ouvrirMesFactures(context))),
+                    ]),
                     const SizedBox(height: 10),
-                    Padding(padding: const EdgeInsets.only(right: 62), child: Text.rich(TextSpan(style: texte(13.5, c: Colors.white), children: [
-                      const TextSpan(text: 'Plus que '),
-                      TextSpan(text: euros(((prochain.$1 - achats) * 100).round()), style: texte(13.5, c: kV, w: FontWeight.w800)),
-                      TextSpan(text: ' pour gagner ${prochain.$2} €'),
-                    ]))),
-                  ],
-                ]),
-                  // le M du logo, glissé sur la carte (maquette validée le 12/12/2026)
-                  Positioned(right: 0, bottom: 0, child: SvgPicture.asset('assets/logo/m-blanc-vert.svg', width: 52)),
-                ]),
+                    Row(children: [
+                      Expanded(child: _doc(Icons.task_alt_rounded, 'Mes BAT', Compteurs.i.bats > 0 ? '${Compteurs.i.bats} à valider' : 'historique', Compteurs.i.bats, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesBat())).then((_) => Compteurs.i.charger()))),
+                      const SizedBox(width: 10),
+                      Expanded(child: _doc(Icons.euro_rounded, 'À payer', 'acompte et reste', 0, () => ouvrirCeQueJeDois(context))),
+                    ]),
+                    const SizedBox(height: 12),
+                    CarteM(
+                      padding: const EdgeInsets.fromLTRB(12, 2, 10, 2),
+                      child: Column(children: [
+                        if (differe != null) _rangee('${(differe!['charte'] as Map?)?['etat'] == 'validee' ? 'Mon compte différé' : 'Charte 2027 · compte différé'}', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CharteEcran(donnees: differe))).then((_) => _differe()), bas: true),
+                        _rangee('Mes commandes', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommandesEcran())), bas: true),
+                        _rangee('Mes informations', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfosEcran())).then((_) => setState(() {})), bas: true),
+                        _rangee('Revoir le tutoriel', () => Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const TutorielCommande())), bas: true),
+                        _rangee('Me déconnecter', _deconnexion, c: const Color(0xFFC43A3A)),
+                      ]),
+                    ),
+                    espace(10),
+                    Center(child: GestureDetector(onTap: _supprimerCompte, child: Text('Supprimer mon compte', style: texte(13.5, c: const Color(0xFFC62828), w: FontWeight.w600)))),
+                  ]),
+                ),
               ),
-              espace(14),
-              Container(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
-                child: Row(children: [
-                  Expanded(child: Text('MA CAGNOTTE D’IMPRESSION', style: texte(12.5, w: FontWeight.w800).copyWith(letterSpacing: 1.2))),
-                  Text(euros(etat.credit), style: titre(20, c: const Color(0xFF2F7A06))),
-                ]),
-              ),
-              espace(24),
-              const TitreSection('Mes documents', s: 22),
-              espace(14),
-              Row(children: [
-                Expanded(child: _doc(Icons.description_outlined, 'Devis', Compteurs.i.devis > 0 ? '${Compteurs.i.devis} à valider' : 'Historique', Compteurs.i.devis, () => ouvrirMesDevis(context))),
-                const SizedBox(width: 10),
-                Expanded(child: _doc(Icons.image_outlined, 'BAT', Compteurs.i.bats > 0 ? '${Compteurs.i.bats} à valider' : 'Historique', Compteurs.i.bats, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MesBat())).then((_) => Compteurs.i.charger()))),
-                const SizedBox(width: 10),
-                Expanded(child: _doc(Icons.receipt_long_outlined, 'Factures', 'PDF', 0, () => ouvrirMesFactures(context))),
-              ]),
-              espace(10),
-              Row(children: [
-                Expanded(child: _doc(Icons.payments_outlined, 'Ce que je dois', 'Acompte et reste', 0, () => ouvrirCeQueJeDois(context))),
-                const SizedBox(width: 10),
-                const Expanded(child: SizedBox()),
-                const SizedBox(width: 10),
-                const Expanded(child: SizedBox()),
-              ]),
-              espace(18),
-              Container(
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
-                child: Column(children: [
-                  if (differe != null) _rangee('${(differe!['charte'] as Map?)?['etat'] == 'validee' ? 'Mon compte différé' : 'Charte 2027 · compte différé'}', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CharteEcran(donnees: differe))).then((_) => _differe()), bas: true),
-                  _rangee('Mes commandes', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CommandesEcran())), bas: true),
-                  _rangee('Mes informations', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const InfosEcran())).then((_) => setState(() {})), bas: true),
-                  _rangee('Revoir le tutoriel', () => Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const TutorielCommande())), bas: false),
-                ]),
-              ),
-              espace(26),
-              GestureDetector(onTap: _deconnexion, child: Text('Me déconnecter', style: titre(17))),
-              espace(22),
-              GestureDetector(onTap: _supprimerCompte, child: Text('Supprimer mon compte', style: texte(15, c: const Color(0xFFC62828), w: FontWeight.w600))),
             ]),
           );
         },
