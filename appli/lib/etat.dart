@@ -308,7 +308,7 @@ class Etat extends ChangeNotifier {
     urlPaiement = null;
     idCommande = '${j['id']}';
     paye = false;
-    attentePaiement = j['moyenPaiement'] == 'en_ligne' && du >= 1;
+    attentePaiement = j['moyenPaiement'] == 'en_ligne' && du >= 100;   // 2.2-J : 1 € minimum (du est en centimes)
     if (attentePaiement) {
       final pr = await Api.post('/api/paiement/creer', {'orderId': j['id']});
       if (pr.ok && pr.m['url'] != null) urlPaiement = _abs(pr.m['url']);

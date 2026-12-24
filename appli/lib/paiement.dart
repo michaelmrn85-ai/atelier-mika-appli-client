@@ -56,6 +56,72 @@ class _PaiementState extends State<Paiement> {
     return r;
   }
 
+  // 2.2-J : la carte (en ligne ou à l'atelier) demande 1 € minimum (SumUp)
+  bool get _sousMin => etat.total > 0 && etat.total < 100;
+  bool _bloque(String k) => _sousMin && (k == 'en_ligne' || k == 'cb');
+  bool get _toutBloque => _moyens.every((m) => _bloque(m.$1));
+  String get _manque => euros(100 - etat.total);
+  static const _icones = {'en_ligne': '💳', 'cb': '💳', 'especes': '💶', 'virement': '🏦', 'cheque': '🧾', 'chorus': '🏛️', 'compte': '📄'};
+  void _corrigerMoyen() {
+    if (!_bloque(etat.moyen)) return;
+    for (final m in _moyens) {
+      if (!_bloque(m.$1)) {
+        etat.moyen = m.$1;
+        return;
+      }
+    }
+  }
+
+  Widget _carteMoyen(String k, String t, String s) {
+    final off = _bloque(k), on = !off && etat.moyen == k;
+    return GestureDetector(
+      onTap: off ? null : () => setState(() => etat.moyen = k),
+      child: Opacity(
+        opacity: off ? .5 : 1,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+          decoration: BoxDecoration(
+            color: off ? const Color(0xFFEEF1EB) : Colors.white,
+            border: Border.all(color: on ? kN : kT, width: on ? 3 : 1.5),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: on ? const [BoxShadow(color: kV, spreadRadius: 3)] : null,
+          ),
+          child: Row(children: [
+            Container(width: 34, height: 34, alignment: Alignment.center, decoration: BoxDecoration(color: const Color(0xFFF4F6F2), borderRadius: BorderRadius.circular(10)), child: Text(_icones[k] ?? '💳', style: const TextStyle(fontSize: 17))),
+            const SizedBox(width: 10),
+            Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t, style: texte(14, c: kN, w: FontWeight.w700)),
+              if (s.isNotEmpty) Text(off ? s.replaceAll(' · 1 € minimum', '') : s, style: texte(12, c: kG)),
+              if (off)
+                Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                  decoration: BoxDecoration(color: const Color(0xFFFFF1D6), border: Border.all(color: const Color(0xFFE8A33A), width: 1.5), borderRadius: BorderRadius.circular(7)),
+                  child: Text(k == 'en_ligne' ? '1 € minimum · il manque $_manque' : '1 € minimum', style: texte(11.5, c: const Color(0xFF7A4B00), w: FontWeight.w700)),
+                ),
+            ])),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _alerteMin() => Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(color: const Color(0xFFFFFBEB), border: Border.all(color: const Color(0xFFE8A33A), width: 2), borderRadius: BorderRadius.circular(14)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_toutBloque ? 'Il manque $_manque pour payer par carte' : 'Moins de 1 € : pas de carte', style: titre(14, c: kN)),
+          const SizedBox(height: 2),
+          Text(
+              _toutBloque
+                  ? 'Pendant l’hivernage (ou en livraison), le paiement se fait uniquement par carte en ligne. Ajoutez un article pour atteindre 1 €.'
+                  : 'La carte demande 1 € minimum. Réglez en espèces au retrait, ou ajoutez un article.',
+              style: texte(13, c: const Color(0xFF5A3A00)).copyWith(height: 1.45)),
+        ]),
+      );
+
   Widget _lig(String a, String b, {bool gras = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -93,7 +159,9 @@ class _PaiementState extends State<Paiement> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: etat,
-        builder: (_, __) => Scaffold(
+        builder: (_, __) {
+          _corrigerMoyen();
+          return Scaffold(
           appBar: const Haut(titreTxt: 'Paiement', retour: true, panier: false),
           body: ListView(padding: const EdgeInsets.all(16), children: [
             const Etape(2, 'Paiement'),
@@ -171,21 +239,9 @@ class _PaiementState extends State<Paiement> {
             // Compte différé suspendu (facture en retard, maquette K) : la commande se paie maintenant
             if (etat.profil?['differeSuspendu'] is Map)
               BandeauSuspendu('Cette commande se paie maintenant. Le compte différé revient dès que la facture de ${'${(etat.profil!['differeSuspendu'] as Map)['moisLib'] ?? ''}'.split(' ').first} est payée par le trésorier.'),
-            Bloc('Moyen de paiement', Column(children: [
-              for (final (k, t, s) in _moyens)
-                GestureDetector(
-                  onTap: () => setState(() => etat.moyen = k),
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
-                    decoration: BoxDecoration(color: etat.moyen == k ? kD : null, border: Border.all(color: etat.moyen == k ? kN : kT, width: etat.moyen == k ? 2 : 1.5), borderRadius: BorderRadius.circular(16)),
-                    child: Row(children: [
-                      Pastille(etat.moyen == k),
-                      const SizedBox(width: 12),
-                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: titre(15)), if (s.isNotEmpty) Text(s, style: texte(12.5, c: kG))])),
-                    ]),
-                  ),
-                ),
+            Bloc('Moyen de paiement', Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final (k, t, s) in _moyens) _carteMoyen(k, t, s),
+              if (_sousMin) _alerteMin(),
             ])),
             if (etat.moyen == 'en_ligne' && etat.acompteEst != null) ...[
               espace(10),
@@ -211,7 +267,12 @@ class _PaiementState extends State<Paiement> {
             ],
             if (erreur != null) ...[espace(12), Text(erreur!, style: texte(13.5, c: const Color(0xFFB3261E), w: FontWeight.w700))],
           ]),
-          bottomNavigationBar: BarreBouton(occupe ? const SizedBox(height: 54, child: Center(child: CircularProgressIndicator(color: kN))) : BoutonVert(etat.moyen == 'en_ligne' ? 'Commander et payer · ${euros(etat.acompteEst != null && !etat.paiementTotal ? etat.acompteEst!.acompte : etat.total)}' : 'Valider ma commande · ${euros(etat.total)}', _commander)),
-        ),
+          bottomNavigationBar: BarreBouton(occupe
+              ? const SizedBox(height: 54, child: Center(child: CircularProgressIndicator(color: kN)))
+              : _sousMin && _toutBloque
+                  ? Container(height: 54, alignment: Alignment.center, decoration: BoxDecoration(color: const Color(0xFFDFE4DB), border: Border.all(color: const Color(0xFFB9C2B3), width: 2), borderRadius: BorderRadius.circular(99)), child: Text('Minimum 1 € pour payer par carte', style: titre(15, c: const Color(0xFF6F776B))))
+                  : BoutonVert(etat.moyen == 'en_ligne' ? 'Commander et payer · ${euros(etat.acompteEst != null && !etat.paiementTotal ? etat.acompteEst!.acompte : etat.total)}' : 'Valider ma commande · ${euros(etat.total)}', _commander)),
+          );
+        },
       );
 }
