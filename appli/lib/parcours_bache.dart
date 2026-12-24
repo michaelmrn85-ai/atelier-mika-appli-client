@@ -365,8 +365,8 @@ class _ParcoursBacheState extends State<ParcoursBache> {
   Widget _note(String t) => Container(width: double.infinity, margin: const EdgeInsets.only(top: 12), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFF4F5F2), borderRadius: BorderRadius.circular(12)), child: Text(t, style: texte(13, c: kG)));
 
   Widget _mini(_Fic f, int i) {
-    final (lab, coul) = switch (f.etat) { 'ok' => ('✓ prêt', _vertF), 'ko' => ('à régler', _rouge), 'cur' => ('en cours', kN), _ => (f.erreur != null ? 'illisible' : 'lecture…', kG) };
-    final contour = switch (f.etat) { 'ok' => kV, 'ko' => _rouge, 'cur' => kN, _ => null };
+    final (lab, coul) = switch (f.etat) { 'ok' => ('✓ prêt', _vertF), 'ko' => ('à faire', kG), 'cur' => ('en cours', kN), _ => (f.erreur != null ? 'illisible' : 'lecture…', kG) };
+    final contour = switch (f.etat) { 'ok' => kV, 'ko' => null, 'cur' => kN, _ => null };
     return GestureDetector(
       onTap: () => setState(() {
         cur = i;
@@ -384,8 +384,8 @@ class _ParcoursBacheState extends State<ParcoursBache> {
               alignment: Alignment.center,
               child: f.image != null ? RawImage(image: f.image, fit: BoxFit.contain) : Text('…', style: titre(20, c: kG)),
             ),
-            if (f.etat == 'ok' || f.etat == 'ko')
-              Positioned(right: -2, top: -4, child: Container(width: 20, height: 20, alignment: Alignment.center, decoration: BoxDecoration(color: f.etat == 'ok' ? kV : _rouge, shape: BoxShape.circle), child: Text(f.etat == 'ok' ? '✓' : '!', style: titre(11, c: f.etat == 'ok' ? kN : Colors.white)))),
+            if (f.etat == 'ok')
+              Positioned(right: 0, top: 0, child: Container(width: 20, height: 20, alignment: Alignment.center, decoration: BoxDecoration(color: f.etat == 'ok' ? kV : _rouge, shape: BoxShape.circle), child: Text(f.etat == 'ok' ? '✓' : '!', style: titre(11, c: f.etat == 'ok' ? kN : Colors.white)))),
           ]),
           const SizedBox(height: 3),
           Text(f.nom, maxLines: 1, overflow: TextOverflow.ellipsis, style: texte(11, w: FontWeight.w700)),

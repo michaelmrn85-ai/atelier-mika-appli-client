@@ -368,11 +368,11 @@ class _ParcoursGrandState extends State<ParcoursGrand> {
   Widget _mini(_Fic f, int i) {
     final (lab, coul) = switch (f.etat) {
       'ok' => ('validé', _vertF),
-      'ko' => ('à régler', _rouge),
+      'ko' => ('à faire', kG),
       'cur' => ('en cours', kN),
       _ => (f.total > 0 ? pl(f.total, 'page') : f.erreur != null ? 'illisible' : 'lecture…', kG),
     };
-    final contour = switch (f.etat) { 'ok' => kV, 'ko' => _rouge, 'cur' => kN, _ => null };
+    final contour = switch (f.etat) { 'ok' => kV, 'ko' => null, 'cur' => kN, _ => null };
     return GestureDetector(
       onTap: () => setState(() {
         cur = i;
@@ -391,8 +391,8 @@ class _ParcoursGrandState extends State<ParcoursGrand> {
               child: f.vign.isNotEmpty ? RawImage(image: f.vign.first, fit: BoxFit.contain) : Text('…', style: titre(20, c: kG)),
             ),
             if (f.total > 1) Positioned(right: 7, bottom: 6, child: Container(color: const Color(0xCCFFFFFF), padding: const EdgeInsets.symmetric(horizontal: 2), child: Text('${f.total} p', style: titre(8.5, c: kG)))),
-            if (f.etat == 'ok' || f.etat == 'ko')
-              Positioned(right: -2, top: -4, child: Container(width: 20, height: 20, alignment: Alignment.center, decoration: BoxDecoration(color: f.etat == 'ok' ? kV : _rouge, shape: BoxShape.circle), child: Text(f.etat == 'ok' ? '✓' : '!', style: titre(11, c: f.etat == 'ok' ? kN : Colors.white)))),
+            if (f.etat == 'ok')
+              Positioned(right: 0, top: 0, child: Container(width: 20, height: 20, alignment: Alignment.center, decoration: BoxDecoration(color: f.etat == 'ok' ? kV : _rouge, shape: BoxShape.circle), child: Text(f.etat == 'ok' ? '✓' : '!', style: titre(11, c: f.etat == 'ok' ? kN : Colors.white)))),
           ]),
           const SizedBox(height: 4),
           Text(f.nom, maxLines: 1, overflow: TextOverflow.ellipsis, style: texte(11.5, w: FontWeight.w700)),
