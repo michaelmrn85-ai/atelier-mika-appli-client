@@ -367,7 +367,7 @@ class _ParcoursBacheState extends State<ParcoursBache> {
   Widget _note(String t) => Container(width: double.infinity, margin: const EdgeInsets.only(top: 12), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFF4F5F2), borderRadius: BorderRadius.circular(12)), child: Text(t, style: texte(13, c: kG)));
 
   Widget _mini(_Fic f, int i) {
-    final (lab, coul) = switch (f.etat) { 'ok' => ('✓ prêt', _vertF), 'ko' => ('à faire', kG), 'cur' => ('en cours', _orangeF), _ => (f.erreur != null ? 'illisible' : 'lecture…', kG) };
+    final (lab, coul) = switch (f.etat) { 'ok' => ('✓ prêt', _vertF), 'ko' => ('à faire', kG), 'cur' => ('en cours', _orangeF), _ => (f.erreur != null ? 'illisible' : f.pret ? 'à faire' : 'lecture…', kG) };
     final contour = switch (f.etat) { 'ok' => kV, 'cur' => _orange, _ => const Color(0xFFC3CABD) };   // 24/12 : en cours orange, les autres gris dès le départ
     return GestureDetector(
       onTap: () => setState(() {

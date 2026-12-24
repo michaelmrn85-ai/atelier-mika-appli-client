@@ -461,7 +461,7 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
       'ok' => ('validé', _vertF),
       'ko' => ('à faire', kG),
       'cur' => ('en cours', _orangeF),
-      _ => (f.type == 'word' ? 'Word' : f.total > 0 ? pl(f.total, 'page') : f.erreur != null ? 'illisible' : 'lecture…', kG),
+      _ => (f.erreur != null ? 'illisible' : f.type == 'word' || f.total > 0 ? 'à faire' : 'lecture…', kG),
     };
     final contour = switch (f.etat) { 'ok' => kV, 'cur' => _orange, _ => const Color(0xFFC3CABD) };   // 24/12 : en cours orange, les autres gris dès le départ
     return GestureDetector(

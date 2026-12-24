@@ -320,7 +320,7 @@ class _ParcoursPhotosState extends State<ParcoursPhotos> {
       'ok' => ('validée', _vertF),
       'ko' => ('à faire', kG),
       'cur' => ('en cours', _orangeF),
-      _ => (f.erreur != null ? 'illisible' : f.pret ? (f.max > 1 || f.etape == _ap ? _fmt(f.c['format']).$2.replaceAll(' cm', '') : 'à régler') : 'lecture…', kG),
+      _ => (f.erreur != null ? 'illisible' : f.pret ? 'à faire' : 'lecture…', kG),
     };
     final contour = switch (f.etat) { 'ok' => kV, 'cur' => _orange, _ => const Color(0xFFC3CABD) };   // 24/12 : en cours orange, les autres gris dès le départ
     return GestureDetector(

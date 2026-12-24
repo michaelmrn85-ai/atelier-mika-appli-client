@@ -468,7 +468,7 @@ class _ParcoursPlieState extends State<ParcoursPlie> {
       'ok' => ('✓ prêt', _vertF),
       'ko' => ('à faire', kG),
       'cur' => ('en cours', _orangeF),
-      _ => (f.total > 0 ? pl(f.total, 'page') : f.erreur != null ? 'illisible' : 'lecture…', kG),
+      _ => (f.erreur != null ? 'illisible' : f.total > 0 ? 'à faire' : 'lecture…', kG),
     };
     final contour = switch (f.etat) { 'ok' => kV, 'cur' => _orange, _ => const Color(0xFFC3CABD) };   // 24/12 : en cours orange, les autres gris dès le départ
     return GestureDetector(
