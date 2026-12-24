@@ -636,7 +636,7 @@ class _ParcoursPhotosState extends State<ParcoursPhotos> {
         final q = _question(f);
         corps.addAll([
           if (f.pret && f.erreur == null) ...[_puces(f), const SizedBox(height: 12)],
-          if (f.pret && f.erreur == null) Text('Question ${f.etape} sur $_ap · ${f.nom}${f.etape == 2 ? ' · facultatif' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: texte(12.5, c: kG, w: FontWeight.w700)),
+          if (f.pret && f.erreur == null) barreEtapes(f.etape, _ap, '${f.nom}${f.etape == 2 ? ' · facultatif' : ''}'),
           const SizedBox(height: 4),
           Text(q.$1, style: titre(19)),
           if (q.$2 != null) ...[const SizedBox(height: 4), _s(q.$2!)],

@@ -356,3 +356,23 @@ class _ImgSrvState extends State<ImgSrv> {
   @override
   Widget build(BuildContext context) => Image(image: PhotoDisque(widget.url), width: widget.width, height: widget.height, fit: widget.fit, alignment: widget.alignment, gaplessPlayback: true, errorBuilder: widget.errorBuilder);
 }
+
+
+/// Maquette 2.2-C (24/12/2026) : barre de progression à la place de « Question X sur Y »
+/// vert = étapes faites, orange = étape en cours, gris = à venir ; dessous le nom de l'étape (ou du fichier) et « X / Y »
+Widget barreEtapes(int ici, int n, String gauche) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          for (var i = 1; i <= n; i++) ...[
+            if (i > 1) const SizedBox(width: 4),
+            Expanded(child: Container(height: 7, decoration: BoxDecoration(color: i < ici ? kV : i == ici ? const Color(0xFFFF8A00) : const Color(0xFFD9DED4), borderRadius: BorderRadius.circular(4)))),
+          ],
+        ]),
+        const SizedBox(height: 6),
+        Row(children: [
+          Expanded(child: Text(gauche, maxLines: 1, overflow: TextOverflow.ellipsis, style: titre(13))),
+          Text('$ici / $n', style: texte(12.5, c: kG)),
+        ]),
+      ]),
+    );

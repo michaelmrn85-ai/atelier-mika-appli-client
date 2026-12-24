@@ -814,7 +814,7 @@ class _ParcoursGrandState extends State<ParcoursGrand> {
           ));
         }
         corps.addAll([
-          if (f.pret && f.erreur == null) Text('Question ${_pos(f)} sur ${_seq(f).length} · ${f.nom}', maxLines: 1, overflow: TextOverflow.ellipsis, style: texte(13, c: kG, w: FontWeight.w700)),
+          if (f.pret && f.erreur == null) barreEtapes(_pos(f), _seq(f).length, f.nom),
           const SizedBox(height: 4),
           Text(q.$1, style: titre(19)),
           const SizedBox(height: 10),

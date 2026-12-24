@@ -750,7 +750,7 @@ class _ParcoursBacheState extends State<ParcoursBache> {
       } else if (f != null) {
         final q = _question(f);
         corps.addAll([
-          if (f.pret && f.erreur == null && f.etape != 4) Text('Question ${f.etape} sur 4${f.etape == 1 ? ' · ${f.nom}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: texte(13, c: kG, w: FontWeight.w700)),
+          if (f.pret && f.erreur == null && f.etape != 4) barreEtapes(f.etape, 4, f.nom),
           if (q.$1.isNotEmpty) ...[const SizedBox(height: 4), Text(q.$1, style: titre(19)), const SizedBox(height: 8)],
           ...q.$2,
         ]);

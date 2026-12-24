@@ -28,6 +28,7 @@ const _orange = Color(0xFFFF8A00), _orangeF = Color(0xFFD96F00);
 /// ils partent ensemble au panier. Les prix affichés viennent des mêmes produits de la Gestion que le site (/api/produits-v2).
 
 const _ap = 9; // code de la dernière étape : l'aperçu
+const _nomEtape = {1: 'Couleur', 7: 'Pages', 2: 'Taille', 3: 'Papier', 4: 'Recto verso', 5: 'Mise en page', 6: 'Quantité', 8: 'Finitions', 9: 'Aperçu'};
 List<int> _seq(_Fic f) => [1, if (f.type == 'pdf' && f.total > 1) 7, 2, 3, 4, 5, 6, 8, _ap];
 int _pos(_Fic f, [int? code]) => _seq(f).indexOf(code ?? f.etape) + 1;
 const _rouge = Color(0xFFE5322D);
@@ -567,6 +568,31 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
           ),
       ]);
 
+  // Maquette 2.2-C : pastilles « X pages au total · X en couleur (p. …) · X en noir et blanc » (une pastille à 0 ne s'affiche pas)
+  Widget _pastilles(_Fic f) {
+    final pc = [for (var i = 0; i < f.coul.length; i++) if (f.coul[i]) i + 1];
+    final nC = pc.length, nN = f.total - nC;
+    Widget p(Widget? pt, String t, [String s = '']) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99), border: Border.all(color: _bord, width: 1.5)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (pt != null) ...[pt, const SizedBox(width: 6)],
+            Text(t, style: texte(12.5, w: FontWeight.w700)),
+            if (s.isNotEmpty) Text('  $s', style: texte(11.5, c: kG)),
+          ]),
+        );
+    const arc = DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, gradient: SweepGradient(colors: [Color(0xFFE53935), Color(0xFFFDD835), Color(0xFF43A047), Color(0xFF1E88E5), Color(0xFFE53935)])), child: SizedBox(width: 10, height: 10));
+    const noir = DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: kN), child: SizedBox(width: 10, height: 10));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Wrap(spacing: 6, runSpacing: 6, children: [
+        p(null, '${pl(f.total, 'page')} au total'),
+        if (nC > 0) p(arc, '$nC en couleur', f.total > 1 && nN > 0 ? '(p. ${_liste(pc)})' : ''),
+        if (nN > 0) p(noir, '$nN en noir et blanc'),
+      ]),
+    );
+  }
+
   Widget _lb(String t) => Padding(padding: const EdgeInsets.only(top: 14, bottom: 8), child: Text(t, style: texte(13, w: FontWeight.w700)));
   Widget _s(String t) => Text(t, style: texte(13.5, c: kG));
   Widget _note(String t) => Container(width: double.infinity, margin: const EdgeInsets.only(top: 12), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFF4F5F2), borderRadius: BorderRadius.circular(12)), child: Text(t, style: texte(13, c: kG)));
@@ -601,12 +627,18 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
             _opt(nC == 0 || c['couleur'] == 'nb', nC > 0 ? 'En noir et blanc' : 'Noir et blanc', null, px('nb'), () => _c(f, 'couleur', 'nb')),
           ]);
         }
-        final pc = [for (var i = 0; i < f.coul.length; i++) if (f.coul[i]) i + 1];
-        final t = '${pl(f.total, 'page')} : ${nC == 0 ? 'toutes en noir et blanc' : nN == 0 ? 'toutes en couleur' : '$nN en noir et blanc, $nC en couleur (${nC > 1 ? 'pages' : 'page'} ${_liste(pc)})'}. Que voulez-vous faire ?';
-        return (t, [
-          _opt(c['couleur'] == 'tel', 'Garder tel quel', nC > 0 && nN > 0 ? 'Le noir et blanc reste en noir et blanc, la couleur en couleur' : null, px('tel'), () => _c(f, 'couleur', 'tel')),
-          if (nC > 0) _opt(c['couleur'] == 'nb', 'Tout en noir et blanc', 'Le moins cher', px('nb'), () => _c(f, 'couleur', 'nb')),
-          if (nN > 0) _opt(c['couleur'] == 'couleur', 'Tout en couleur', null, px('couleur'), () => _c(f, 'couleur', 'couleur')),
+        // Maquette 2.2-C : les chiffres sont dans les pastilles ; « Mixte » ou « Tout en noir et blanc » (plus de « Tout en couleur »)
+        if (nC == 0) return ('Toutes les pages sont en noir et blanc.', [_opt(true, 'Noir et blanc', null, px('tel'), () => _c(f, 'couleur', 'tel'))]);
+        if (c['couleur'] == 'couleur') c['couleur'] = 'tel';
+        if (nN == 0) {
+          return ('Toutes les pages sont en couleur. Que voulez-vous faire ?', [
+            _opt(c['couleur'] != 'nb', 'Garder en couleur', null, px('tel'), () => _c(f, 'couleur', 'tel')),
+            _opt(c['couleur'] == 'nb', 'Tout en noir et blanc', 'Le moins cher', px('nb'), () => _c(f, 'couleur', 'nb')),
+          ]);
+        }
+        return ('Mixte ou tout en noir et blanc ?', [
+          _opt(c['couleur'] != 'nb', 'Mixte', 'Couleur seulement sur ${nC > 1 ? 'les $nC pages' : 'la page'} en couleur, le reste en noir et blanc', px('tel'), () => _c(f, 'couleur', 'tel')),
+          _opt(c['couleur'] == 'nb', 'Tout en noir et blanc', 'Le moins cher', px('nb'), () => _c(f, 'couleur', 'nb')),
         ]);
       case 2:
         final det = f.detecte == null ? null : _formats.firstWhere((x) => x.$1 == f.detecte);
@@ -927,7 +959,8 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
           ));
         }
         corps.addAll([
-          if (f.pret && f.erreur == null) Text('Question ${_pos(f)} sur ${_seq(f).length}', style: texte(13, c: kG, w: FontWeight.w700)),
+          if (f.pret && f.erreur == null) barreEtapes(_pos(f), _seq(f).length, _nomEtape[f.etape] ?? f.nom),
+          if (f.pret && f.erreur == null && f.etape == 1 && f.type != 'word') _pastilles(f),
           const SizedBox(height: 4),
           Text(q.$1, style: titre(19)),
           const SizedBox(height: 10),
