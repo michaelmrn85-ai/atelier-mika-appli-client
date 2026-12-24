@@ -15,6 +15,8 @@ import 'commun.dart';
 import 'devis.dart';
 import 'fichiers.dart';
 
+const _orange = Color(0xFFFF8A00), _orangeF = Color(0xFFD96F00);
+
 /// Livrets et catalogues, dépliants : nouveau parcours (maquette AL, validée le 22/12/2026), le même que sur le site (livrets.html, depliants.html).
 /// Livrets : format (A5 ou A4, reconnu) · pages (par 4 ; s'il en manque, des pages blanches à la fin) · couleur de l'intérieur · papier de couverture · quantité · aperçu feuilleté.
 /// Dépliants : format plié (A5 ou A4 fermé, reconnu) · impression · papier · quantité · aperçu des 2 faces avec la ligne de pli.
@@ -465,10 +467,10 @@ class _ParcoursPlieState extends State<ParcoursPlie> {
     final (lab, coul) = switch (f.etat) {
       'ok' => ('✓ prêt', _vertF),
       'ko' => ('à faire', kG),
-      'cur' => ('en cours', kN),
+      'cur' => ('en cours', _orangeF),
       _ => (f.total > 0 ? pl(f.total, 'page') : f.erreur != null ? 'illisible' : 'lecture…', kG),
     };
-    final contour = switch (f.etat) { 'ok' => kV, 'ko' => null, 'cur' => kN, _ => null };
+    final contour = switch (f.etat) { 'ok' => kV, 'cur' => _orange, _ => const Color(0xFFC3CABD) };   // 24/12 : en cours orange, les autres gris dès le départ
     return GestureDetector(
       onTap: () => setState(() {
         cur = i;
@@ -481,7 +483,7 @@ class _ParcoursPlieState extends State<ParcoursPlie> {
             Container(
               width: 50, height: 58, margin: const EdgeInsets.all(4),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4), border: Border.all(color: const Color(0xFFCFD6CA))),
-              foregroundDecoration: contour == null ? null : BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: contour, width: 3, strokeAlign: BorderSide.strokeAlignOutside)),
+              foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: contour, width: f.etat == 'ok' || f.etat == 'cur' ? 3 : 2, strokeAlign: BorderSide.strokeAlignOutside)),
               clipBehavior: Clip.antiAlias,
               alignment: Alignment.center,
               child: f.vign.isNotEmpty ? RawImage(image: f.vign.first, fit: BoxFit.contain) : Text('…', style: titre(20, c: kG)),

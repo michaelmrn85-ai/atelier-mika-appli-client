@@ -15,6 +15,8 @@ import 'commun.dart';
 import 'devis.dart';
 import 'fichiers.dart';
 
+const _orange = Color(0xFFFF8A00), _orangeF = Color(0xFFD96F00);
+
 /// Bâches : nouveau parcours (maquette AL, validée le 22/12/2026), le même que sur le site (bache.html).
 /// Taille en cm (proposée d'après le fichier, prix au m² de la Gestion en direct) · finition (dessin des œillets et de l'ourlet) · quantité · aperçu à l'échelle.
 /// Un texte qui passe sous l'ourlet ou les œillets est signalé : l'atelier peut le remonter, gratuitement.
@@ -365,8 +367,8 @@ class _ParcoursBacheState extends State<ParcoursBache> {
   Widget _note(String t) => Container(width: double.infinity, margin: const EdgeInsets.only(top: 12), padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0xFFF4F5F2), borderRadius: BorderRadius.circular(12)), child: Text(t, style: texte(13, c: kG)));
 
   Widget _mini(_Fic f, int i) {
-    final (lab, coul) = switch (f.etat) { 'ok' => ('✓ prêt', _vertF), 'ko' => ('à faire', kG), 'cur' => ('en cours', kN), _ => (f.erreur != null ? 'illisible' : 'lecture…', kG) };
-    final contour = switch (f.etat) { 'ok' => kV, 'ko' => null, 'cur' => kN, _ => null };
+    final (lab, coul) = switch (f.etat) { 'ok' => ('✓ prêt', _vertF), 'ko' => ('à faire', kG), 'cur' => ('en cours', _orangeF), _ => (f.erreur != null ? 'illisible' : 'lecture…', kG) };
+    final contour = switch (f.etat) { 'ok' => kV, 'cur' => _orange, _ => const Color(0xFFC3CABD) };   // 24/12 : en cours orange, les autres gris dès le départ
     return GestureDetector(
       onTap: () => setState(() {
         cur = i;
@@ -379,7 +381,7 @@ class _ParcoursBacheState extends State<ParcoursBache> {
             Container(
               width: 50, height: 58, margin: const EdgeInsets.all(4),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4), border: Border.all(color: const Color(0xFFCFD6CA))),
-              foregroundDecoration: contour == null ? null : BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: contour, width: 3, strokeAlign: BorderSide.strokeAlignOutside)),
+              foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: contour, width: f.etat == 'ok' || f.etat == 'cur' ? 3 : 2, strokeAlign: BorderSide.strokeAlignOutside)),
               clipBehavior: Clip.antiAlias,
               alignment: Alignment.center,
               child: f.image != null ? RawImage(image: f.image, fit: BoxFit.contain) : Text('…', style: titre(20, c: kG)),

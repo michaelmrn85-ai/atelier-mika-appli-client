@@ -13,6 +13,8 @@ import 'commun.dart';
 import 'fichiers.dart';
 import 'ajuster.dart';
 
+const _orange = Color(0xFFFF8A00), _orangeF = Color(0xFFD96F00);
+
 /// Tirages photo : nouveau parcours (maquette AG validée le 21/12/2026), le même que sur le site (photos.html).
 /// Les photos restent en miniatures en haut (contour noir = en cours, vert = validée, rouge = reste à régler).
 /// Une question par écran : format · cadrage (facultatif) · exemplaires · aperçu avec la vérification de la photo.
@@ -317,10 +319,10 @@ class _ParcoursPhotosState extends State<ParcoursPhotos> {
     final (lab, coul) = switch (f.etat) {
       'ok' => ('validée', _vertF),
       'ko' => ('à faire', kG),
-      'cur' => ('en cours', kN),
+      'cur' => ('en cours', _orangeF),
       _ => (f.erreur != null ? 'illisible' : f.pret ? (f.max > 1 || f.etape == _ap ? _fmt(f.c['format']).$2.replaceAll(' cm', '') : 'à régler') : 'lecture…', kG),
     };
-    final contour = switch (f.etat) { 'ok' => kV, 'ko' => null, 'cur' => kN, _ => null };
+    final contour = switch (f.etat) { 'ok' => kV, 'cur' => _orange, _ => const Color(0xFFC3CABD) };   // 24/12 : en cours orange, les autres gris dès le départ
     return GestureDetector(
       onTap: () => setState(() {
         cur = i;
@@ -333,7 +335,7 @@ class _ParcoursPhotosState extends State<ParcoursPhotos> {
             Container(
               width: 56, height: 62, margin: const EdgeInsets.all(4),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(7), border: Border.all(color: const Color(0xFFCFD6CA))),
-              foregroundDecoration: contour == null ? null : BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: contour, width: 2.5, strokeAlign: BorderSide.strokeAlignOutside)),
+              foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: contour, width: f.etat == 'ok' || f.etat == 'cur' ? 2.5 : 2, strokeAlign: BorderSide.strokeAlignOutside)),
               clipBehavior: Clip.antiAlias,
               alignment: Alignment.center,
               child: f.vign != null ? RawImage(image: f.vign, fit: BoxFit.contain) : Text('…', style: titre(18, c: kG)),

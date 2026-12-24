@@ -15,6 +15,8 @@ import 'api.dart';
 import 'commun.dart';
 import 'fichiers.dart';
 
+const _orange = Color(0xFFFF8A00), _orangeF = Color(0xFFD96F00);
+
 /// Impression de documents : nouveau parcours (maquettes AA et AB, validées le 21/12/2026), le même que sur le site.
 /// Les fichiers restent en miniatures en haut (gris au dépôt, contour noir = en cours, vert = validé,
 /// rouge = reste à régler dès qu'un fichier est validé). Une question par écran :
@@ -458,10 +460,10 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
     final (lab, coul) = switch (f.etat) {
       'ok' => ('validé', _vertF),
       'ko' => ('à faire', kG),
-      'cur' => ('en cours', kN),
+      'cur' => ('en cours', _orangeF),
       _ => (f.type == 'word' ? 'Word' : f.total > 0 ? pl(f.total, 'page') : f.erreur != null ? 'illisible' : 'lecture…', kG),
     };
-    final contour = switch (f.etat) { 'ok' => kV, 'ko' => null, 'cur' => kN, _ => null };
+    final contour = switch (f.etat) { 'ok' => kV, 'cur' => _orange, _ => const Color(0xFFC3CABD) };   // 24/12 : en cours orange, les autres gris dès le départ
     return GestureDetector(
       onTap: () => setState(() {
         cur = i;
@@ -474,7 +476,7 @@ class _ParcoursDocsState extends State<ParcoursDocs> {
             Container(
               width: 50, height: 68, margin: const EdgeInsets.all(4),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4), border: Border.all(color: const Color(0xFFCFD6CA)), boxShadow: const [BoxShadow(color: Color(0x22000000), blurRadius: 3, offset: Offset(0, 1))]),
-              foregroundDecoration: contour == null ? null : BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: contour, width: 3, strokeAlign: BorderSide.strokeAlignOutside)),
+              foregroundDecoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: contour, width: f.etat == 'ok' || f.etat == 'cur' ? 3 : 2, strokeAlign: BorderSide.strokeAlignOutside)),
               clipBehavior: Clip.antiAlias,
               alignment: Alignment.center,
               child: f.vign.isNotEmpty ? RawImage(image: f.vign.first, fit: BoxFit.contain) : Text(f.type == 'word' ? 'W' : '…', style: titre(20, c: const Color(0xFF2B5797))),
