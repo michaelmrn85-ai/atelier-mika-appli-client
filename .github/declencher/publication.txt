@@ -84,3 +84,4 @@ Fri Dec 11 12:57:50 CET 2026
 3.0.82+226 · adresse : propositions en boutons verts · 2026-12-23
 Publication 3.0.83 : accueil 2.2-A, fichier suivant à régler 2026-12-23T22:27:22Z
 Publication 3.0.84 : maquettes 2.2-B et 2.2-C 2026-12-24T01:57:42Z
+Publication 3.0.85 : maquette 2.2-D (en-têtes) 2026-12-24T02:10:49Z
