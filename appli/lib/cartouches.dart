@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'shell.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
@@ -229,32 +230,37 @@ class _PageCartouchesState extends State<PageCartouches> {
     );
   }
 
-  Widget _types() => Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE4E7E2), width: 1.5)),
-        child: Row(children: [
+  // 2.2-U4 : quatre cartes avec une vraie photo (ProLaser), encadré vert clair épais, vert vif quand la carte est choisie
+  static const _typesSous = {'encre': ('Cartouches', 'jet d’encre'), 'flacon': ('Flacons', 'd’encre'), 'toner': ('Toners', 'laser'), 'tambour': ('Tambours', 'et bacs')};
+  Widget _types() => GridView.count(
+        crossAxisCount: 2,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 1.05,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        children: [
           for (final ty in _typesCourts)
-            Expanded(
-              flex: ty.$2.length * 7 + 30,   // chaque case à la largeur de son nom : « Jet d’encre » reste lisible à côté des 3 autres
-              child: GestureDetector(
-                onTap: () { setState(() => type = type == ty.$1 ? '' : ty.$1); _chercher(); },
-                child: Container(
-                  height: 38,
-                  padding: const EdgeInsets.symmetric(horizontal: 3),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: type == ty.$1 ? kN : Colors.transparent, borderRadius: BorderRadius.circular(10)),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      ColorFiltered(colorFilter: ColorFilter.mode(type == ty.$1 ? Colors.white : const Color(0xFF3A3F3A), BlendMode.srcIn), child: iconeCartouche(ty.$1, const ['n'], h: 16)),
-                      const SizedBox(width: 5),
-                      Text(ty.$2, style: titre(13).copyWith(color: type == ty.$1 ? Colors.white : const Color(0xFF3A3F3A))),
+            GestureDetector(
+              onTap: () {
+                setState(() => type = type == ty.$1 ? '' : ty.$1);
+                _chercher();
+              },
+              child: Container(
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: type == ty.$1 ? kV : const Color(0xFFCFF5B4), width: 3)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: Padding(padding: const EdgeInsets.fromLTRB(8, 8, 8, 0), child: Center(child: Image.asset('assets/cartouches/type-${ty.$1}.jpg', fit: BoxFit.contain)))),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(11, 6, 11, 10),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(_typesSous[ty.$1]!.$1, style: titre(14.5)),
+                      Text(_typesSous[ty.$1]!.$2, style: texte(11.5, c: kG)),
                     ]),
                   ),
-                ),
+                ]),
               ),
             ),
-        ]),
+        ],
       );
 
   Widget _marques() => SizedBox(
@@ -332,6 +338,7 @@ class _PageCartouchesState extends State<PageCartouches> {
     final tape = q.text.trim().length >= 2;
     return Scaffold(
       backgroundColor: Colors.white,
+      bottomNavigationBar: barreOnglets(context, -4),
       body: Column(children: [
         const EnteteM('Cartouches et toners', ''),
         Expanded(
@@ -430,11 +437,12 @@ class CarteCartouche extends StatelessWidget {
     return GestureDetector(
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FicheCartouche('${f['id']}', '${f['titre']}'))),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE4E7E2), width: 1.5)),
+        // 2.2-W : l'encadré de la carte « Carte Postale » du site (bord noir, ombre verte décalée)
+        margin: const EdgeInsets.only(bottom: 14, right: 6),
+        padding: const EdgeInsets.all(9),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kN, width: 2), boxShadow: const [BoxShadow(color: kV, offset: Offset(5, 5))]),
         child: Row(children: [
-          SizedBox(width: 64, height: 64, child: FittedBox(fit: BoxFit.scaleDown, child: photoOuDessin(f['photo'], iconeCartouche('${f['sorte']}', f['pastilles'] is List ? f['pastilles'] as List : const [], h: 58), h: 64))),
+          SizedBox(width: 72, height: 72, child: FittedBox(fit: BoxFit.scaleDown, child: photoOuDessin(f['photo'], iconeCartouche('${f['sorte']}', f['pastilles'] is List ? f['pastilles'] as List : const [], h: 58), h: 64))),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -450,6 +458,8 @@ class CarteCartouche extends StatelessWidget {
             ]),
           ),
           if (ult != null) ...[const SizedBox(width: 8), pastilleUltime(ult)],
+          const SizedBox(width: 6),
+          Container(width: 30, height: 30, decoration: const BoxDecoration(color: Color(0xFFF1FFE5), shape: BoxShape.circle), child: const Icon(Icons.chevron_right_rounded, size: 20, color: kN)),
         ]),
       ),
     );
@@ -570,6 +580,7 @@ class _FicheCartoucheState extends State<FicheCartouche> {
     final prix = offre != null ? (offre!['prix'] as num).toDouble() : 0.0;
     return Scaffold(
       backgroundColor: Colors.white,
+      bottomNavigationBar: barreOnglets(context, -4),
       body: Column(children: [
         EnteteM(f != null ? '${f['titre']}' : widget.titreTxt, ''),
         Expanded(

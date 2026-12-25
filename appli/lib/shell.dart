@@ -1,3 +1,4 @@
+import 'cartouches.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'photo_disque.dart';
@@ -365,45 +366,110 @@ class Preparation {
 
 /// Barre d'onglets du bas (maquette validée le 10/12/2026), aussi affichée sur l'écran Scan doc pour garder le menu
 Widget barreOnglets(BuildContext context, int actif) {
-  return Container(
-    decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: kT, width: 1.5))),
-    child: Row(children: [
-      // maquette validée le 10/12/2026 : icône au-dessus du nom ; « Menu » ouvre l'atelier et les pages légales
-      for (final t in [(Icons.home_outlined, 'Accueil', 0), (Icons.document_scanner_outlined, 'Scan doc', -2), if (boiteOuverte()) (Icons.mail_outline, 'Père Noël', -3), (Icons.person_outline, 'Compte', 4), (Icons.menu, 'Menu', -1)])
-        Expanded(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              final dessus = Navigator.of(context).canPop();
-              if (t.$3 == -2) {
-                if (actif == -2) return;
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ScanDoc()));
-                return;
-              }
-              if (t.$3 == -3) {
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LettrePereNoel()));
-                return;
-              }
-              if (t.$3 < 0) {
-                ouvrirMenu(context);
-                return;
-              }
-              if (t.$3 == 1) etat.famille = null;
-              if (dessus) Navigator.of(context).popUntil((r) => r.isFirst);
-              etat.aller(t.$3);
-            },
-            child: Container(
-              alignment: Alignment.center,
-              padding: EdgeInsets.fromLTRB(0, 8, 0, 10 + MediaQuery.of(context).padding.bottom),
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: t.$3 == actif ? kV : Colors.transparent, width: 3))),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                t.$3 == -3 ? SvgPicture.asset('assets/logo/chalet-noel.svg', width: 30, height: 30) : Icon(t.$1, size: 24, color: t.$3 == actif ? kN : kG),
-                const SizedBox(height: 2),
-                Text(t.$2, style: texte(12, c: t.$3 == actif ? kN : kG, w: t.$3 == actif ? FontWeight.w800 : FontWeight.w500)),
-              ]),
-            ),
+  // 2.2-U4 : Accueil, Scan doc, [Cartouches au centre : carré vert surélevé], Compte, Menu (actif -4 = Cartouches)
+  final bas = MediaQuery.of(context).padding.bottom;
+  void aller(int k) {
+    final dessus = Navigator.of(context).canPop();
+    if (k == -2) {
+      if (actif == -2) return;
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ScanDoc()));
+      return;
+    }
+    if (k == -4) {
+      if (actif == -4) {
+        Navigator.of(context).popUntil((r) => r.settings.name == 'cartouches' || r.isFirst);
+        return;
+      }
+      if (dessus) Navigator.of(context).popUntil((r) => r.isFirst);
+      Navigator.of(context).push(MaterialPageRoute(settings: const RouteSettings(name: 'cartouches'), builder: (_) => const PageCartouches()));
+      return;
+    }
+    if (k == -3) {
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LettrePereNoel()));
+      return;
+    }
+    if (k < 0) {
+      ouvrirMenu(context);
+      return;
+    }
+    if (k == 1) etat.famille = null;
+    if (dessus) Navigator.of(context).popUntil((r) => r.isFirst);
+    etat.aller(k);
+  }
+
+  Widget onglet((IconData, String, int) t) => Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => aller(t.$3),
+          child: Container(
+            alignment: Alignment.center,
+            padding: EdgeInsets.fromLTRB(0, 8, 0, 10 + bas),
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: t.$3 == actif ? kV : Colors.transparent, width: 3))),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              t.$3 == -3 ? SvgPicture.asset('assets/logo/chalet-noel.svg', width: 30, height: 30) : Icon(t.$1, size: 24, color: t.$3 == actif ? kN : kG),
+              const SizedBox(height: 2),
+              Text(t.$2, style: texte(12, c: t.$3 == actif ? kN : kG, w: t.$3 == actif ? FontWeight.w800 : FontWeight.w500), maxLines: 1),
+            ]),
           ),
         ),
+      );
+
+  final on = actif == -4;
+  final centre = Expanded(
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => aller(-4),
+      child: Container(
+        alignment: Alignment.bottomCenter,
+        padding: EdgeInsets.fromLTRB(0, 0, 0, 10 + bas),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Transform.translate(
+            offset: const Offset(0, -16),
+            child: Container(
+              width: 54,
+              height: 54,
+              margin: const EdgeInsets.only(bottom: 0),
+              decoration: BoxDecoration(
+                color: kV,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: kN, width: 2.5),
+                boxShadow: [const BoxShadow(color: kN, offset: Offset(3, 3)), if (on) const BoxShadow(color: Color(0xFFCFF5B4), spreadRadius: 5)],
+              ),
+              child: CustomPaint(painter: _CartoucheIc()),
+            ),
+          ),
+          Transform.translate(offset: const Offset(0, -10), child: Text('Cartouches', style: texte(12, c: kN, w: FontWeight.w800), maxLines: 1)),
+        ]),
+      ),
+    ),
+  );
+
+  return Container(
+    decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: kT, width: 1.5))),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+      onglet((Icons.home_outlined, 'Accueil', 0)),
+      onglet((Icons.document_scanner_outlined, 'Scan doc', -2)),
+      centre,
+      if (boiteOuverte()) onglet((Icons.mail_outline, 'Père Noël', -3)),
+      onglet((Icons.person_outline, 'Compte', 4)),
+      onglet((Icons.menu, 'Menu', -1)),
     ]),
   );
+}
+
+/// Icône cartouche (corps arrondi + fenêtre d'encre pleine), comme la maquette 2.2-U4
+class _CartoucheIc extends CustomPainter {
+  @override
+  void paint(Canvas c, Size s) {
+    final p = Paint()
+      ..color = kN
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.4;
+    final w = s.width * .3, h = s.height * .5, x = (s.width - w) / 2, y = (s.height - h) / 2;
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), const Radius.circular(4)), p);
+    c.drawRect(Rect.fromLTWH(x + w * .22, y + h * .55, w * .56, h * .3), Paint()..color = kN);
+  }
+
+  @override
+  bool shouldRepaint(_) => false;
 }

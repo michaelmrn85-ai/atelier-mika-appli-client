@@ -397,24 +397,52 @@ class LigneProduit extends StatelessWidget {
     final p = t.ref.isNotEmpty ? Familles.i.produit(t.ref) : null;
     final nom = t.nom.isNotEmpty ? t.nom : '${p?['nom'] ?? ''}';
     final sub = t.sub.isNotEmpty ? t.sub : (p != null && p['ttc'] is num ? eurosDe(p['ttc']) : '');
+    // 2.2-W : l'encadré de la carte « Carte Postale » du site — bord noir, ombre verte décalée, remise en pastille verte
+    final ttc = p != null && p['ttc'] is num ? (p['ttc'] as num).toDouble() : null;
+    final promo = p != null && p['promo'] is Map && (p['promo'] as Map)['ttc'] is num ? ((p['promo'] as Map)['ttc'] as num).toDouble() : null;
+    final remise = ttc != null && promo != null && promo < ttc ? ((1 - promo / ttc) * 100).round() : 0;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => ouvrirTuile(context, t),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: kT))),
+        margin: const EdgeInsets.only(top: 6, bottom: 12, right: 6),
+        padding: const EdgeInsets.all(9),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kN, width: 2), boxShadow: const [BoxShadow(color: kV, offset: Offset(5, 5))]),
         child: Row(children: [
-          grisHivernage(t.lien, visuelTuile(Tuile(nom, sub, t.lien, ref: t.ref, photo: t.photo, img: t.img, icone: t.icone), 72, 72), court: true),
-          const SizedBox(width: 14),
+          Stack(clipBehavior: Clip.none, children: [
+            grisHivernage(t.lien, visuelTuile(Tuile(nom, sub, t.lien, ref: t.ref, photo: t.photo, img: t.img, icone: t.icone), 78, 78, r: 11), court: true),
+            if (remise > 0)
+              Positioned(
+                top: -13,
+                right: -14,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(99), border: Border.all(color: kN, width: 2)),
+                  child: Text('−$remise %', style: titre(11)),
+                ),
+              ),
+          ]),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(nom, style: titre(16)),
-              if (t.sub.isEmpty && p != null && p['ttc'] is num) ...[const SizedBox(height: 3), prixProduit(p, texte(13.5, c: kG))]
-              else if (sub.isNotEmpty) ...[const SizedBox(height: 3), Text(sub, style: texte(13.5, c: kG), maxLines: 2, overflow: TextOverflow.ellipsis)],
+              Text(nom, style: titre(15.5)),
+              if (t.sub.isEmpty && ttc != null) ...[
+                const SizedBox(height: 4),
+                Text.rich(
+                  TextSpan(children: [
+                    if (remise > 0) TextSpan(text: '${eurosDe(ttc)}  ', style: texte(12, c: const Color(0xFF8A9285)).copyWith(decoration: TextDecoration.lineThrough)),
+                    TextSpan(text: eurosDe(promo != null && promo < ttc ? promo : ttc), style: titre(15)),
+                    TextSpan(text: ' TTC', style: texte(12, c: kG)),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ] else if (sub.isNotEmpty) ...[const SizedBox(height: 3), Text(sub, style: texte(13, c: kG), maxLines: 2, overflow: TextOverflow.ellipsis)],
               if (aventVautTuile(t.lien, nom)) const BadgeAvent(),
             ]),
           ),
-          const Icon(Icons.chevron_right, color: kG, size: 20),
+          const SizedBox(width: 6),
+          Container(width: 30, height: 30, decoration: const BoxDecoration(color: Color(0xFFF1FFE5), shape: BoxShape.circle), child: const Icon(Icons.chevron_right_rounded, size: 20, color: kN)),
         ]),
       ),
     );

@@ -91,23 +91,19 @@ class _RechercheState extends State<_Recherche> {
           Flexible(
             child: trouves.isEmpty
                 ? Padding(padding: const EdgeInsets.all(20), child: Center(child: Text('Aucun résultat', style: texte(14, c: kG))))
-                : ListView.separated(
+                : ListView.builder(
+                    // 2.2-W : mêmes cartes encadrées que les familles
                     shrinkWrap: true,
+                    padding: const EdgeInsets.only(top: 4),
                     itemCount: trouves.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (_, i) {
-                      final t = trouves[i];
-                      return ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                        title: Text(t.nom, style: titre(15), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: t.sub.isEmpty ? null : Text(t.sub, style: texte(12.5, c: kG), maxLines: 1, overflow: TextOverflow.ellipsis),
-                        trailing: const Icon(Icons.chevron_right, color: kG),
-                        onTap: () {
-                          Navigator.pop(context);
-                          ouvrirTuile(widget.parent, t);
-                        },
-                      );
-                    },
+                    itemBuilder: (_, i) => GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        Navigator.pop(context);
+                        ouvrirTuile(widget.parent, trouves[i]);
+                      },
+                      child: AbsorbPointer(child: LigneProduit(trouves[i])),
+                    ),
                   ),
           ),
         ]),
