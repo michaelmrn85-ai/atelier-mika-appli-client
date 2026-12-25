@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -23,6 +24,11 @@ ThemeData theme() => ThemeData(
       scaffoldBackgroundColor: Colors.white,
       colorScheme: ColorScheme.fromSeed(seedColor: kV, primary: kN),
       textTheme: GoogleFonts.interTextTheme(),
+      // 25/12/2026 : glissement de droite à gauche, sans fondu transparent ni flash entre deux pages
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      }),
     );
 
 /// Bouton principal de la charte 2027 : pilule noire, texte vert fluo (maquette validée le 12/12/2026)

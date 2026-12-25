@@ -365,6 +365,14 @@ class Preparation {
 }
 
 /// Barre d'onglets du bas (maquette validée le 10/12/2026), aussi affichée sur l'écran Scan doc pour garder le menu
+/// Les onglets du menu du bas s'ouvrent sur place, sans animation : le menu du bas ne bouge pas
+Route<void> _ongletRoute(Widget page, {String? nom}) => PageRouteBuilder<void>(
+      settings: RouteSettings(name: nom),
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (_, __, ___) => page,
+    );
+
 Widget barreOnglets(BuildContext context, int actif) {
   // 2.2-U4 : Accueil, Scan doc, [Cartouches au centre : carré vert surélevé], Compte, Menu (actif -4 = Cartouches)
   final bas = MediaQuery.of(context).padding.bottom;
@@ -372,7 +380,7 @@ Widget barreOnglets(BuildContext context, int actif) {
     final dessus = Navigator.of(context).canPop();
     if (k == -2) {
       if (actif == -2) return;
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ScanDoc()));
+      Navigator.of(context).push(_ongletRoute(const ScanDoc()));
       return;
     }
     if (k == -4) {
@@ -381,11 +389,11 @@ Widget barreOnglets(BuildContext context, int actif) {
         return;
       }
       if (dessus) Navigator.of(context).popUntil((r) => r.isFirst);
-      Navigator.of(context).push(MaterialPageRoute(settings: const RouteSettings(name: 'cartouches'), builder: (_) => const PageCartouches()));
+      Navigator.of(context).push(_ongletRoute(const PageCartouches(), nom: 'cartouches'));
       return;
     }
     if (k == -3) {
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LettrePereNoel()));
+      Navigator.of(context).push(_ongletRoute(const LettrePereNoel()));
       return;
     }
     if (k < 0) {
