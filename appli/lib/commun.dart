@@ -249,8 +249,9 @@ class EnteteM extends StatelessWidget {
               Padding(
                 padding: EdgeInsets.fromLTRB(retour ? 4 : 18, 6 + MediaQuery.of(context).padding.top, 18, 8),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    if (retour && Navigator.of(context).canPop()) IconButton(onPressed: () => Navigator.maybePop(context), icon: Icon(Icons.arrow_back, color: enc)),
+                  // même hauteur que tous les autres en-têtes (56 sous la barre d'état), avec ou sans flèche retour (retour de Michaël, 25/12/2026)
+                  SizedBox(height: 42, child: Row(children: [
+                    if (retour && Navigator.of(context).canPop()) IconButton(padding: EdgeInsets.zero, constraints: const BoxConstraints(minWidth: 42, minHeight: 42), onPressed: () => Navigator.maybePop(context), icon: Icon(Icons.arrow_back, color: enc)),
                     Transform(transform: Matrix4.skewX(-0.25), alignment: Alignment.center, child: Container(width: 6, height: 24, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
                     const SizedBox(width: 10),
                     Expanded(
@@ -260,7 +261,7 @@ class EnteteM extends StatelessWidget {
                                 if (sous.isNotEmpty) TextSpan(text: '  $sous', style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.w400, color: const Color(0xFFB9C2B4))),
                               ]), maxLines: 1, overflow: TextOverflow.ellipsis)
                             : Text(titreTxt, style: titre(19, c: enc), maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  ]),
+                  ])),
                   if (sous.isNotEmpty && !ligne) Padding(padding: EdgeInsets.fromLTRB(retour && Navigator.of(context).canPop() ? 52 : 16, 0, 0, 0), child: Text(sous, style: texte(12.5, c: const Color(0xFFB9C2B4), w: FontWeight.w500), maxLines: 1, overflow: TextOverflow.ellipsis)),
                 ]),
               ),

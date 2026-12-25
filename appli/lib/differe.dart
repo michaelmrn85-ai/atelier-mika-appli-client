@@ -1075,7 +1075,7 @@ class _PropositionState extends State<_Proposition> {
                 style: texte(13.5, c: kG)),
             const SizedBox(height: 16),
             _point(const [TextSpan(text: 'Vous commandez maintenant, vous payez '), TextSpan(text: 'une fois par mois', style: b), TextSpan(text: ', à la facture.')]),
-            _point(const [TextSpan(text: 'Remise différée de 10 %', style: b), TextSpan(text: ' sur chaque facture du mois.')]),
+            _point(const [TextSpan(text: 'Remise différée', style: b), TextSpan(text: ' sur chaque facture du mois : 15 % pour les associations, 10 % pour les pros et administrations.')]),
             _point(const [TextSpan(text: 'Plafond de '), TextSpan(text: '1 000 € TTC', style: b), TextSpan(text: ' de commandes par mois.')]),
             _point(const [TextSpan(text: 'Facture le 1er du mois, à payer '), TextSpan(text: 'jusqu’au 3 inclus', style: b), TextSpan(text: ', par carte ou virement.')]),
             const SizedBox(height: 4),

@@ -255,44 +255,7 @@ class _CoquilleState extends State<Coquille> {
             ]),
             bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
               if (barre != null && (i == 0 || i == 1 || i == 4)) barre,
-              Container(
-                decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: kT, width: 1.5))),
-                child: Row(children: [
-                  // maquette validée le 10/12/2026 : icône au-dessus du nom ; « Menu » ouvre l'atelier et les pages légales
-                  for (final t in [(Icons.home_outlined, 'Accueil', 0), (Icons.document_scanner_outlined, 'Scan doc', -2), if (boiteOuverte()) (Icons.mail_outline, 'Père Noël', -3), (Icons.person_outline, 'Compte', 4), (Icons.menu, 'Menu', -1)])
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          if (t.$3 == -2) {
-                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ScanDoc()));
-                            return;
-                          }
-                          if (t.$3 == -3) {
-                            Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LettrePereNoel()));
-                            return;
-                          }
-                          if (t.$3 < 0) {
-                            ouvrirMenu(context);
-                            return;
-                          }
-                          if (t.$3 == 1) etat.famille = null;
-                          etat.aller(t.$3);
-                        },
-                        child: Container(
-                          alignment: Alignment.center,
-                          padding: EdgeInsets.fromLTRB(0, 8, 0, 10 + MediaQuery.of(context).padding.bottom),
-                          decoration: BoxDecoration(border: Border(top: BorderSide(color: t.$3 == i ? kV : Colors.transparent, width: 3))),
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            t.$3 == -3 ? SvgPicture.asset('assets/logo/chalet-noel.svg', width: 30, height: 30) : Icon(t.$1, size: 24, color: t.$3 == i ? kN : kG),
-                            const SizedBox(height: 2),
-                            Text(t.$2, style: texte(12, c: t.$3 == i ? kN : kG, w: t.$3 == i ? FontWeight.w800 : FontWeight.w500)),
-                          ]),
-                        ),
-                      ),
-                    ),
-                ]),
-              ),
+              barreOnglets(context, i),
             ]),
           );
           return Stack(children: [Positioned.fill(child: coque), if (!_pret) const Positioned.fill(child: EcranChargement())]);
@@ -398,4 +361,49 @@ class Preparation {
     flux.addListener(l);
     return c.future;
   }
+}
+
+/// Barre d'onglets du bas (maquette validée le 10/12/2026), aussi affichée sur l'écran Scan doc pour garder le menu
+Widget barreOnglets(BuildContext context, int actif) {
+  return Container(
+    decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: kT, width: 1.5))),
+    child: Row(children: [
+      // maquette validée le 10/12/2026 : icône au-dessus du nom ; « Menu » ouvre l'atelier et les pages légales
+      for (final t in [(Icons.home_outlined, 'Accueil', 0), (Icons.document_scanner_outlined, 'Scan doc', -2), if (boiteOuverte()) (Icons.mail_outline, 'Père Noël', -3), (Icons.person_outline, 'Compte', 4), (Icons.menu, 'Menu', -1)])
+        Expanded(
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              final dessus = Navigator.of(context).canPop();
+              if (t.$3 == -2) {
+                if (actif == -2) return;
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ScanDoc()));
+                return;
+              }
+              if (t.$3 == -3) {
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LettrePereNoel()));
+                return;
+              }
+              if (t.$3 < 0) {
+                ouvrirMenu(context);
+                return;
+              }
+              if (t.$3 == 1) etat.famille = null;
+              if (dessus) Navigator.of(context).popUntil((r) => r.isFirst);
+              etat.aller(t.$3);
+            },
+            child: Container(
+              alignment: Alignment.center,
+              padding: EdgeInsets.fromLTRB(0, 8, 0, 10 + MediaQuery.of(context).padding.bottom),
+              decoration: BoxDecoration(border: Border(top: BorderSide(color: t.$3 == actif ? kV : Colors.transparent, width: 3))),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                t.$3 == -3 ? SvgPicture.asset('assets/logo/chalet-noel.svg', width: 30, height: 30) : Icon(t.$1, size: 24, color: t.$3 == actif ? kN : kG),
+                const SizedBox(height: 2),
+                Text(t.$2, style: texte(12, c: t.$3 == actif ? kN : kG, w: t.$3 == actif ? FontWeight.w800 : FontWeight.w500)),
+              ]),
+            ),
+          ),
+        ),
+    ]),
+  );
 }

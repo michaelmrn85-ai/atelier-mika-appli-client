@@ -30,12 +30,21 @@ class AtelierMika extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: theme(),
         home: const Demarrage(),
-        // L'écran « M » recouvre tout (en-tête et barre du bas compris) dès que l'appli attend une information du serveur
+        // L'écran « M » recouvre tout seulement au lancement de l'appli ; ensuite (retour de Michaël, 25/12/2026 : « c'est chiant »),
+        // un chargement montre juste une fine barre verte sous l'en-tête, sans cacher l'écran ni bloquer les doigts
         builder: (context, child) => Stack(children: [
           if (child != null) child,
           ListenableBuilder(
             listenable: Charge.i,
-            builder: (_, __) => Charge.i.visible ? const Positioned.fill(child: AbsorbPointer(child: EcranChargement())) : const SizedBox.shrink(),
+            builder: (ctx, __) => !Charge.i.visible
+                ? const SizedBox.shrink()
+                : Charge.i.imagesDuLancement
+                    ? const Positioned.fill(child: AbsorbPointer(child: EcranChargement()))
+                    : Positioned(
+                        top: MediaQuery.of(ctx).padding.top + 56,
+                        left: 0,
+                        right: 0,
+                        child: const IgnorePointer(child: SizedBox(height: 3, child: LinearProgressIndicator(color: kV, backgroundColor: Colors.transparent)))),
           ),
         ]),
       );

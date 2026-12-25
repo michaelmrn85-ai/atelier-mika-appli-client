@@ -88,3 +88,4 @@ Publication 3.0.85 : maquette 2.2-D (en-têtes) 2026-12-24T02:10:49Z
 3.0.86 cartes visuelles 2.2-E
 3.0.87 carte 1 € minimum
 Publication 3.0.88 : 2.2-M espace client
+Publication 3.0.89 · 2026-12-25 17:22

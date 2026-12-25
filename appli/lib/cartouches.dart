@@ -108,6 +108,20 @@ Widget iconeCartouche(String sorte, List codes, {double h = 90}) {
 
 Widget dessinCartouches(List pastilles, String sorte, {double l = 30, double h = 62}) => iconeCartouche(sorte, pastilles, h: h);
 
+/// Photo ProLaser du produit (maquette 2.2-R, 25/12/2026) ; le dessin reste si la photo n'existe pas ou n'arrive pas
+Widget photoOuDessin(dynamic photo, Widget dessin, {double h = 90}) {
+  final p = '${photo ?? ''}';
+  if (p.isEmpty) return dessin;
+  return Image.network(p.startsWith('http') ? p : '${Api.base}$p', height: h, fit: BoxFit.contain, errorBuilder: (_, __, ___) => dessin);
+}
+
+/// Pastille de gamme sur la photo (maquette 2.2-R)
+Widget? pastilleGamme(dynamic gamme) {
+  final g = {'premium': ('Petit prix', kV, kN), 'switch': ('Switch', kV, kN), 'switchre': ('Switch RE', const Color(0xFFD9F3EC), const Color(0xFF0F5C4A)), 'oem': ('Origine', const Color(0xFFECEEE9), const Color(0xFF3C423A))}['$gamme'];
+  if (g == null) return null;
+  return Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), decoration: BoxDecoration(color: g.$2, borderRadius: BorderRadius.circular(99)), child: Text(g.$1, style: texte(11.5, c: g.$3, w: FontWeight.w700)));
+}
+
 /// Les 4 types de produits (maquette P) : [clé, libellé, icône]
 const typesCartouches = [('encre', 'Cartouches jet d’encre'), ('flacon', 'Flacons d’encre'), ('toner', 'Toners laser'), ('tambour', 'Tambours et bacs')];
 
@@ -420,7 +434,7 @@ class CarteCartouche extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE4E7E2), width: 1.5)),
         child: Row(children: [
-          SizedBox(width: 56, height: 64, child: FittedBox(fit: BoxFit.scaleDown, child: iconeCartouche('${f['sorte']}', f['pastilles'] is List ? f['pastilles'] as List : const [], h: 58))),
+          SizedBox(width: 64, height: 64, child: FittedBox(fit: BoxFit.scaleDown, child: photoOuDessin(f['photo'], iconeCartouche('${f['sorte']}', f['pastilles'] is List ? f['pastilles'] as List : const [], h: 58), h: 64))),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -563,13 +577,18 @@ class _FicheCartoucheState extends State<FicheCartouche> {
               ? Center(child: erreur != null ? Padding(padding: const EdgeInsets.all(24), child: Text(erreur!, style: texte(14, c: kG))) : const CircularProgressIndicator(color: kN))
               : ListView(padding: const EdgeInsets.fromLTRB(14, 14, 14, 18), children: [
                   Container(
-                    height: 150,
+                    height: 170,
+                    width: double.infinity,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
                     child: () {
                       final c = (f['couleurs'] as List).cast<Map>().where((c) => c['label'] == couleur).firstOrNull;
                       final codes = '${c?['codes'] ?? ''}'.split('').where((x) => x.isNotEmpty).toList();
-                      return iconeCartouche('${f['sorte']}', codes, h: 100);
+                      final pill = offre?['photo'] != null && '${offre?['photo']}'.isNotEmpty ? pastilleGamme(offre?['gamme']) : null;
+                      return Stack(fit: StackFit.expand, children: [
+                        Center(child: photoOuDessin(offre?['photo'], iconeCartouche('${f['sorte']}', codes, h: 100), h: 140)),
+                        if (pill != null) Positioned(top: 10, left: 10, child: pill),
+                      ]);
                     }(),
                   ),
                   const SizedBox(height: 12),
@@ -631,7 +650,7 @@ class _FicheCartoucheState extends State<FicheCartouche> {
                   // maquette R : l'éco-participation, comprise dans le prix
                   if (offre != null && offre!['eco'] is num && (offre!['eco'] as num) > 0)
                     Align(alignment: Alignment.centerLeft, child: Container(margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(6)), child: Text('dont éco-participation ${eurosDe((offre!['eco'] as num).toDouble() * qte)}', style: texte(12.5, w: FontWeight.w700)))),
-                  if (f['pro'] == true) Text('Prix pro : remise de 10 % déduite.', style: texte(12.5, c: const Color(0xFF2E6B00), w: FontWeight.w700)),
+                  if (f['pro'] == true) Text('Votre remise de ${f['remisePct'] ?? 10} % est déduite.', style: texte(12.5, c: const Color(0xFF2E6B00), w: FontWeight.w700)),
                   ..._arguments(f),
                   if ((f['imprimantes'] as List).isNotEmpty)
                     Padding(

@@ -9,6 +9,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'api.dart';
 import 'deposer.dart';
 import 'etat.dart';
+import 'shell.dart';
 import 'theme.dart';
 
 /// Scanner de l'appli (maquette validée le 11/12/2026) : bords repérés automatiquement, page redressée et éclaircie (outil du téléphone)
@@ -70,6 +71,8 @@ class _ScanDocState extends State<ScanDoc> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: const Haut(titreTxt: 'Scanner un document', retour: true, panier: false),
+        // le menu du bas reste visible pendant le scan (retour de Michaël, 25/12/2026)
+        bottomNavigationBar: barreOnglets(context, -2),
         body: ListView(padding: const EdgeInsets.all(18), children: [
           if (pages.isEmpty)
             Container(
