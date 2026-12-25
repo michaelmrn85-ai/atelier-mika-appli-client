@@ -613,7 +613,7 @@ class _FicheCartoucheState extends State<FicheCartouche> {
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     for (final c in (f['couleurs'] as List).cast<Map>())
                       GestureDetector(
-                        onTap: () => setState(() { couleur = '${c['label']}'; if (!_offres.contains(offre)) offre = _offres.firstOrNull; }),
+                        onTap: () => setState(() { final g = offre?['gamme']; couleur = '${c['label']}'; if (!_offres.contains(offre)) offre = _offres.where((o) => o['gamme'] == g).firstOrNull ?? _offres.firstOrNull; }),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
                           decoration: BoxDecoration(color: couleur == c['label'] ? kN : Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: kN, width: 1.5)),

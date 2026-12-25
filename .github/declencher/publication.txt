@@ -91,3 +91,4 @@ Publication 3.0.88 : 2.2-M espace client
 Publication 3.0.89 · 2026-12-25 17:22
 Publication 3.0.90 — 2026-12-25 17:58
 Publication 3.0.91 — 2026-12-25 18:57
+Publication 3.0.92 — 2026-12-25 20:00
