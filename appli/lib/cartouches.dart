@@ -202,7 +202,7 @@ class _PageCartouchesState extends State<PageCartouches> {
     return Container(
       height: 54,
       padding: const EdgeInsets.only(left: 14, right: 6),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kN, width: 1.5)),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kN, width: 2.5), boxShadow: const [BoxShadow(color: kV, offset: Offset(4, 4))]),
       child: Row(children: [
         const Icon(Icons.search, size: 22, color: kN),
         const SizedBox(width: 10),
@@ -285,9 +285,9 @@ class _PageCartouchesState extends State<PageCartouches> {
   Widget _etiquette(String t) => Padding(padding: const EdgeInsets.fromLTRB(2, 16, 2, 8), child: Text(t.toUpperCase(), style: texte(12, c: kG, w: FontWeight.w700).copyWith(letterSpacing: .7)));
 
   Widget _imprimantes(List imps) => Container(
-        margin: const EdgeInsets.only(top: 8),
+        margin: const EdgeInsets.only(top: 8, right: 5, bottom: 5),
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE4E7E2), width: 1.5)),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kN, width: 2), boxShadow: const [BoxShadow(color: kV, offset: Offset(5, 5))]),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(padding: const EdgeInsets.fromLTRB(14, 12, 14, 4), child: Text('IMPRIMANTES', style: texte(11.5, c: kG, w: FontWeight.w700).copyWith(letterSpacing: .7))),
           for (var n = 0; n < imps.length; n++)
@@ -591,7 +591,7 @@ class _FicheCartoucheState extends State<FicheCartouche> {
                     height: 170,
                     width: double.infinity,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: kN, width: 2), boxShadow: const [BoxShadow(color: kV, offset: Offset(5, 5))]),
                     child: () {
                       final c = (f['couleurs'] as List).cast<Map>().where((c) => c['label'] == couleur).firstOrNull;
                       final codes = '${c?['codes'] ?? ''}'.split('').where((x) => x.isNotEmpty).toList();
@@ -629,9 +629,9 @@ class _FicheCartoucheState extends State<FicheCartouche> {
                     GestureDetector(
                       onTap: () => setState(() => offre = o),
                       child: Container(
-                        margin: const EdgeInsets.only(bottom: 9),
-                        padding: EdgeInsets.all(o == offre ? 10.5 : 11),
-                        decoration: BoxDecoration(color: o == offre ? const Color(0xFFF1FFE5) : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: o == offre ? kN : const Color(0xFFDFE4DB), width: o == offre ? 2 : 1.5)),
+                        margin: const EdgeInsets.only(bottom: 12, right: 5),
+                        padding: const EdgeInsets.all(10.5),
+                        decoration: BoxDecoration(color: o == offre ? const Color(0xFFF1FFE5) : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kN, width: 2), boxShadow: [BoxShadow(color: o == offre ? kV : const Color(0xFFCFF5B4), offset: const Offset(5, 5))]),
                         child: Row(children: [
                           Container(
                             width: 20, height: 20, padding: const EdgeInsets.all(3),

@@ -402,7 +402,6 @@ Widget barreOnglets(BuildContext context, int actif) {
           behavior: HitTestBehavior.opaque,
           onTap: () => aller(t.$3),
           child: Container(
-            alignment: Alignment.center,
             padding: EdgeInsets.fromLTRB(0, 8, 0, 10 + bas),
             decoration: BoxDecoration(border: Border(top: BorderSide(color: t.$3 == actif ? kV : Colors.transparent, width: 3))),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -420,7 +419,6 @@ Widget barreOnglets(BuildContext context, int actif) {
       behavior: HitTestBehavior.opaque,
       onTap: () => aller(-4),
       child: Container(
-        alignment: Alignment.bottomCenter,
         padding: EdgeInsets.fromLTRB(0, 0, 0, 10 + bas),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Transform.translate(
@@ -435,7 +433,7 @@ Widget barreOnglets(BuildContext context, int actif) {
                 border: Border.all(color: kN, width: 2.5),
                 boxShadow: [const BoxShadow(color: kN, offset: Offset(3, 3)), if (on) const BoxShadow(color: Color(0xFFCFF5B4), spreadRadius: 5)],
               ),
-              child: CustomPaint(painter: _CartoucheIc()),
+              child: const Icon(Icons.water_drop_rounded, size: 28, color: kN),
             ),
           ),
           Transform.translate(offset: const Offset(0, -10), child: Text('Cartouches', style: texte(12, c: kN, w: FontWeight.w800), maxLines: 1)),
@@ -457,19 +455,3 @@ Widget barreOnglets(BuildContext context, int actif) {
   );
 }
 
-/// Icône cartouche (corps arrondi + fenêtre d'encre pleine), comme la maquette 2.2-U4
-class _CartoucheIc extends CustomPainter {
-  @override
-  void paint(Canvas c, Size s) {
-    final p = Paint()
-      ..color = kN
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.4;
-    final w = s.width * .3, h = s.height * .5, x = (s.width - w) / 2, y = (s.height - h) / 2;
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), const Radius.circular(4)), p);
-    c.drawRect(Rect.fromLTWH(x + w * .22, y + h * .55, w * .56, h * .3), Paint()..color = kN);
-  }
-
-  @override
-  bool shouldRepaint(_) => false;
-}
