@@ -56,6 +56,7 @@ class Etat extends ChangeNotifier {
   String adresse = '', modeLivId = '', relaisId = '', cpRelais = '';
   int fraisLiv = 0;
   String? dateRetrait, heureRetrait; // créneau réel du serveur (AAAA-MM-JJ, HH:MM)
+  bool retraitMontreverd = false; // jour réglé « Montréverd » dans Paramétrage (le samedi dès 2027)
   int get livraison => mode == 'atelier' ? 0 : fraisLiv;
   // Bon de bienvenue / crédit du compte : déduit automatiquement par le serveur à la commande
   int bonEnLigne = 0;

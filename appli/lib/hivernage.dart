@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'theme.dart';
 
-/// Mode hivernage (maquette AP validée le 22/12/2026) : du 22 décembre 2026 (avancé, à la demande de Michaël) au 3 janvier 2027 inclus.
+/// Mode hivernage (maquette AP validée le 22/12/2026) : du 22 décembre 2026 (avancé, à la demande de Michaël) au 31 décembre 2026 inclus.
 /// Restent en vente : documents A5 et A4, plans et affiches, photos, tous les supports de com', cartouches.
-/// Reviennent le 4 janvier : impression A3 de documents, livrets et dépliants faits à l'atelier.
+/// Reviennent le 1er janvier : impression A3 de documents, livrets et dépliants faits à l'atelier.
 /// Retrait à l'atelier provisoire de Montréverd ; particuliers : paiement par carte dans l'appli uniquement.
 class Hivernage extends ChangeNotifier {
   Hivernage._();
@@ -17,7 +17,7 @@ class Hivernage extends ChangeNotifier {
   bool get actif {
     if (_serveur != null) return _serveur!;
     final d = DateTime.now(), j = d.year * 10000 + d.month * 100 + d.day;
-    return j >= 20261222 && j <= 20270103; // avancé au 22/12 à la demande de Michaël
+    return j >= 20261222 && j <= 20261231; // avancé au 22/12 à la demande de Michaël
   }
 
   Future<void> charger() async {
@@ -32,7 +32,7 @@ class Hivernage extends ChangeNotifier {
   }
 
   static final _off = RegExp(r'^(livrets|depliants|replie|atelier)\.html|commander\.html\?p=brochure');
-  /// Nom du produit qui revient le 4 janvier, ou null s'il reste en vente
+  /// Nom du produit qui revient le 1er janvier, ou null s'il reste en vente
   static String? horsSaison(String lien) {
     if (!i.actif || !_off.hasMatch(lien)) return null;
     return lien.startsWith('depliants') || lien.contains('t=depliant') ? 'Dépliants' : 'Livrets et catalogues';
@@ -53,14 +53,14 @@ class BandeauHivernage extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(14)),
                 child: Text.rich(TextSpan(children: [
-                  TextSpan(text: '❄ Mode hivernage · 22 déc. → 3 janv.\n', style: titre(14, c: kV)),
+                  TextSpan(text: '❄ Mode hivernage · 22 → 31 déc.\n', style: titre(14, c: kV)),
                   TextSpan(text: 'On imprime toujours. Retrait à l’atelier provisoire de Montréverd, paiement par carte dans l’appli.', style: texte(13, c: const Color(0xFFC8CFC5))),
                 ])),
               ),
       );
 }
 
-/// Visuel grisé + pastille « De retour le 4 janvier »
+/// Visuel grisé + pastille « De retour le 1er janvier »
 Widget grisHivernage(String lien, Widget visuel, {bool court = false}) {
   if (Hivernage.horsSaison(lien) == null) return visuel;
   return Stack(children: [
@@ -71,13 +71,13 @@ Widget grisHivernage(String lien, Widget visuel, {bool court = false}) {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(color: kN, borderRadius: BorderRadius.circular(99)),
-        child: Text(court ? '❄ 4 janvier' : '❄ De retour le 4 janvier', style: titre(10, c: Colors.white)),
+        child: Text(court ? '❄ 1er janvier' : '❄ De retour le 1er janvier', style: titre(10, c: Colors.white)),
       ),
     ),
   ]);
 }
 
-/// Fenêtre « De retour le 4 janvier » avec « Me prévenir au retour »
+/// Fenêtre « De retour le 1er janvier » avec « Me prévenir au retour »
 Future<void> fenetreHivernage(BuildContext context, String nom) => showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -121,13 +121,13 @@ class _PrevenirState extends State<_Prevenir> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Padding(padding: const EdgeInsets.only(top: 3, right: 10), child: Transform(transform: Matrix4.skewX(-0.32), child: Container(width: 6, height: 20, color: kV))),
-              Expanded(child: Text('${widget.nom} : de retour le 4 janvier', style: titre(20))),
+              Expanded(child: Text('${widget.nom} : de retour le 1er janvier', style: titre(20))),
             ]),
             const SizedBox(height: 8),
-            Text('L’atelier est en mode hivernage du 22 décembre au 3 janvier. Ce produit revient le lundi 4 janvier. Laissez votre e-mail : on vous prévient dès qu’il est de nouveau disponible.', style: texte(14, c: kG)),
+            Text('L’atelier est en mode hivernage du 22 au 31 décembre. Ce produit revient le vendredi 1er janvier. Laissez votre e-mail : on vous prévient dès qu’il est de nouveau disponible.', style: texte(14, c: kG)),
             const SizedBox(height: 14),
             if (ok)
-              Container(width: double.infinity, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFF79C043), width: 1.5)), child: Text('✓ C’est noté : vous recevrez un e-mail le 4 janvier.', style: texte(14, w: FontWeight.w700)))
+              Container(width: double.infinity, padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFF79C043), width: 1.5)), child: Text('✓ C’est noté : vous recevrez un e-mail le 1er janvier.', style: texte(14, w: FontWeight.w700)))
             else ...[
               TextField(controller: mail, keyboardType: TextInputType.emailAddress, autofillHints: const [AutofillHints.email], decoration: const InputDecoration(hintText: 'Votre e-mail')),
               if (msg != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(msg!, style: texte(13, c: const Color(0xFFB3261E), w: FontWeight.w600))),

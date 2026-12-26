@@ -65,11 +65,13 @@ class _LivraisonState extends State<Livraison> {
     if (h.isEmpty) {
       etat.dateRetrait = null;
       etat.heureRetrait = null;
+      etat.retraitMontreverd = false;
       return;
     }
     if (etat.creneau >= h.length) etat.creneau = 0;
     etat.dateRetrait = dates[etat.jour]['date'].toString();
     etat.heureRetrait = h[etat.creneau].$2;
+    etat.retraitMontreverd = !Hivernage.i.actif && dates[etat.jour]['lieu'] == 'montreverd';
   }
 
   Widget _creneaux() {
@@ -108,6 +110,8 @@ class _LivraisonState extends State<Livraison> {
           ]
         ]),
       ),
+      if (dates.isNotEmpty && !Hivernage.i.actif && dates[etat.jour]['lieu'] == 'montreverd')
+        Padding(padding: const EdgeInsets.only(top: 10), child: Text('Ce jour-là, retrait à Montréverd (2 rue des Sabotiers).', style: texte(13, w: FontWeight.w700))),
       espace(14),
       GridView.count(
         crossAxisCount: 3,

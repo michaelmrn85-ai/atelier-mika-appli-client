@@ -187,7 +187,7 @@ class _PaiementState extends State<Paiement> {
                 modifier: () => etat.aller(2)),
             espace(10),
             Bloc(etat.mode == 'atelier' ? 'Retrait à l’atelier' : etat.mode == 'livraison' ? 'Livraison par l’atelier' : 'Mondial Relay',
-                Text(etat.mode == 'atelier' ? '${widget.libelle}\n3 rue de la Fragonnette, Chauché' : widget.libelle),
+                Text(etat.mode == 'atelier' ? '${widget.libelle}\n${Hivernage.i.actif ? Hivernage.i.adresse : etat.retraitMontreverd ? '2 rue des Sabotiers, Montréverd' : '3 rue de la Fragonnette, Chauché'}' : widget.libelle),
                 modifier: () => Navigator.of(context).pop()),
             espace(10),
             // Client connecté : ses coordonnées viennent de son compte (il les change dans « Mon compte »), on ne les redemande pas
