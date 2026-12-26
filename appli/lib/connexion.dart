@@ -112,7 +112,20 @@ class _ConnexionState extends State<Connexion> {
             const SizedBox(height: 14),
             _ou(),
             const SizedBox(height: 14),
-            BoutonContour('Continuer avec Google', _google, noir: true),
+            // 2.2-Z : le « G » de Google à gauche, bord noir et ombre verte (maquette validée le 26/12/2026)
+            GestureDetector(
+              onTap: _google,
+              child: Container(
+                height: 52,
+                margin: const EdgeInsets.only(right: 4, bottom: 4),
+                decoration: BoxDecoration(color: Colors.white, border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(99), boxShadow: const [BoxShadow(color: kV, offset: Offset(4, 4))]),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  SvgPicture.asset('assets/logo/google-g.svg', width: 22, height: 22),
+                  const SizedBox(width: 12),
+                  Text('Continuer avec Google', style: titre(15.5)),
+                ]),
+              ),
+            ),
             const SizedBox(height: 14),
             _ou(),
             const SizedBox(height: 14),
