@@ -21,6 +21,7 @@ import 'evenement.dart';
 import 'miseajour.dart';
 import 'devis_valider.dart';
 import 'scan.dart';
+import 'asso_lien.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Version 3 : barre du bas Accueil, Imprimer, Compte, Menu ☰ (icônes au-dessus du nom) ; bouton rond de chat ; le panier s'ouvre par l'icône du haut
@@ -59,6 +60,7 @@ class _CoquilleState extends State<Coquille> {
     super.initState();
     _lirePlace();
     _demarrer();
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) AssoLien.demarrer(context); });
     _cycle = AppLifecycleListener(onResume: etat.actualiserSuivi);
     _minuteurSuivi = Timer.periodic(const Duration(seconds: 30), (_) {
       final visible = WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused;

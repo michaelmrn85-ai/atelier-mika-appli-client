@@ -14,3 +14,6 @@ sed -i 's#android:label="[^"]*"#android:label="Atelier Mika"#' "$f"
 # Icône des notifications reçues quand l'appli est fermée : le M blanc (drawable ic_stat_m) au lieu de l'icône colorée de l'appli
 grep -q 'default_notification_icon' "$f" || sed -i 's#</application>#    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_m"/>\n    </application>#' "$f"
 grep -n 'INTERNET\|android:label' "$f"
+# Mailing « Associations 2027 » : le lien de l'e-mail (ateliermika://asso/<id>) ouvre l'appli si elle est installée
+grep -q 'android:scheme="ateliermika"' "$f" || sed -i '0,/<\/activity>/s##    <intent-filter>\n                <action android:name="android.intent.action.VIEW"/>\n                <category android:name="android.intent.category.DEFAULT"/>\n                <category android:name="android.intent.category.BROWSABLE"/>\n                <data android:scheme="ateliermika" android:host="asso"/>\n            </intent-filter>\n            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>\n        </activity>#' "$f"
+grep -n 'ateliermika' "$f"

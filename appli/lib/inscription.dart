@@ -81,7 +81,8 @@ class MailEnvoye extends StatelessWidget {
 class Profil extends StatefulWidget {
   final String email, preuve, nomInitial;
   final bool google;
-  const Profil({super.key, this.email = '', this.preuve = '', this.google = false, this.nomInitial = ''});
+  final Map<String, dynamic>? asso; // mailing « Associations 2027 » : coordonnées déjà connues de l'association
+  const Profil({super.key, this.email = '', this.preuve = '', this.google = false, this.nomInitial = '', this.asso});
   @override
   State<Profil> createState() => _ProfilState();
 }
@@ -97,6 +98,13 @@ class _ProfilState extends State<Profil> {
     super.initState();
     nom.text = widget.nomInitial;
     mail.text = widget.email;
+    final a = widget.asso;
+    if (a != null) {
+      type = 2;
+      structure.text = '${a['nom'] ?? ''}';
+      if (mail.text.isEmpty) mail.text = '${a['email'] ?? ''}';
+      tel.text = '${a['tel'] ?? ''}';
+    }
   }
 
   Widget _case(bool v, String t, ValueChanged<bool> f) => GestureDetector(
@@ -157,8 +165,16 @@ class _ProfilState extends State<Profil> {
   Widget build(BuildContext context) => Scaffold(
         appBar: const Haut(titreTxt: 'Créer mon compte', retour: true, panier: false),
         body: ListView(padding: const EdgeInsets.all(16), children: [
-          Text('Mon profil', style: titre(22)),
+          Text(widget.asso != null ? 'Bienvenue !' : 'Mon profil', style: titre(22)),
           espace(14),
+          if (widget.asso != null) ...[
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: const Color(0xFFF1FFE5), borderRadius: BorderRadius.circular(12), border: Border.all(color: kN, width: 1.5)),
+              child: Text('${widget.asso!['nom']} : vos coordonnées vous attendaient. Remise de 15 % sur toutes vos commandes en 2027.', style: texte(13.5, w: FontWeight.w600)),
+            ),
+            espace(14),
+          ],
           Seg('Vous êtes', const ['Particulier', 'Pro', 'Asso', 'Admin.'], type, (i) => setState(() => type = i)),
           espace(14),
           Champ('Prénom et nom', nom),

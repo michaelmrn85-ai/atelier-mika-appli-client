@@ -1,7 +1,7 @@
 name: app
 description: Appli Atelier Mika
 publish_to: none
-version: 3.0.95+239
+version: 3.0.96+240
 environment:
   sdk: ">=3.3.0 <4.0.0"
 dependencies:
@@ -26,6 +26,8 @@ dependencies:
   firebase_messaging: ^16.0.0
   in_app_update: ^4.2.3
   cunning_document_scanner: ^1.2.4
+  app_links: ^7.2.2
+  play_install_referrer: ^0.6.0
 flutter:
   uses-material-design: true
   assets:
