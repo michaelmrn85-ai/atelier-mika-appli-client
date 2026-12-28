@@ -46,6 +46,11 @@ class Push {
       launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
       return;
     }
+    // Lien de paiement (maquette 3.4) : la page de paiement s'ouvre dans le navigateur (le client choisit acompte ou totalité)
+    if (RegExp(r'^/payer/[A-Z0-9]{5}$').hasMatch(u)) {
+      launchUrl(Uri.parse('https://atelier-mika.fr$u'), mode: LaunchMode.externalApplication);
+      return;
+    }
     // Toucher d'une notification : on ouvre directement la page concernée (compte, messagerie, accueil)
     etat.actualiserSuivi();
     final nav = navCle.currentState;
