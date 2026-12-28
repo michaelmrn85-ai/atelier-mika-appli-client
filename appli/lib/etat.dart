@@ -172,13 +172,20 @@ class Etat extends ChangeNotifier {
   /// Supports de com' retirés à l'atelier : le client paie en ligne l'acompte (prix d'achat TTC) ou la totalité. Montants en centimes, null = pas d'acompte pour cette commande.
   bool paiementTotal = false;
   ({int acompte, int reste})? acompteEst;
+  /// Acompte 2027 (28/12/2026) : pros et associations peuvent l'envoyer par virement instantané (la fabrication démarre à réception)
+  bool acompteVirement = false;
+  /// RIB et montant à afficher après une commande avec acompte par virement instantané
+  Map<String, dynamic>? virementAcompte;
   Future<void> estimerAcompte() async {
     acompteEst = null;
-    if (lignes.isEmpty || mode != 'atelier') return;
     final type = (profil?['type'] ?? 'particulier').toString();
-    final r = await Api.post('/api/acompte/estimer', {'ids': [for (final l in lignes) l.id], 'mode': mode, 'typeClient': type, 'total': total / 100.0});
+    // Supports de com' : acompte pour tous ; cartouches : sauf compte différé ; administrations : jamais (Chorus Pro) ; livraison payée en ligne : rien
+    if (lignes.isEmpty || type == 'administration' || moyen == 'chorus' || (mode != 'atelier' && moyen == 'en_ligne')) { acompteVirement = false; notifyListeners(); return; }
+    final r = await Api.post('/api/acompte/estimer', {'ids': [for (final l in lignes) l.id], 'mode': mode == 'atelier' ? 'atelier' : 'domicile', 'typeClient': type, 'moyen': moyen, 'total': total / 100.0});
     if (r.ok && r.m['acompte'] != null) acompteEst = (acompte: centimes(r.m['acompte']), reste: centimes(r.m['reste']));
-    if (acompteEst == null) paiementTotal = false;
+    if (acompteEst == null) { paiementTotal = false; acompteVirement = false; }
+    if (moyen != 'en_ligne') paiementTotal = false;
+    if (type == 'particulier') acompteVirement = false;
     notifyListeners();
   }
 
@@ -291,6 +298,7 @@ class Etat extends ChangeNotifier {
       'mode': mode == 'atelier' ? 'atelier' : 'domicile',
       'moyenPaiement': moyen,
       if (moyen == 'en_ligne' && paiementTotal) 'paiementTotal': true,
+      if (acompteEst != null && !paiementTotal && acompteVirement) 'acompteMoyen': 'virement_instantane',
       'cagnotte': cagnotte,
       'notes': 'Commande passée depuis l’appli Android',
       if (liens.isNotEmpty) 'liens': liens,
@@ -309,6 +317,12 @@ class Etat extends ChangeNotifier {
     urlPaiement = null;
     idCommande = '${j['id']}';
     paye = false;
+    virementAcompte = null;
+    final ac = j['acompte'];
+    if (ac is Map && ac['moyen'] == 'virement_instantane') {
+      final rb = await Api.get('/api/compte/rib');
+      virementAcompte = {'montant': centimes(ac['montant']), 'reference': '${j['codeRetrait'] ?? j['id']}', if (rb.ok) ...Map<String, dynamic>.from(rb.m)};
+    }
     attentePaiement = j['moyenPaiement'] == 'en_ligne' && du >= 100;   // 2.2-J : 1 € minimum (du est en centimes)
     if (attentePaiement) {
       final pr = await Api.post('/api/paiement/creer', {'orderId': j['id']});
@@ -318,6 +332,7 @@ class Etat extends ChangeNotifier {
     _sauv = (lignes: List<Ligne>.from(lignes), cagnotte: cagnotte, fraisLiv: fraisLiv, relaisId: relaisId, modeLivId: modeLivId);
     lignes.clear();
     paiementTotal = false;
+    acompteVirement = false;
     acompteEst = null;
     cagnotte = true;
     fraisLiv = 0;

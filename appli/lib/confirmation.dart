@@ -265,6 +265,22 @@ class Confirmation extends StatelessWidget {
               ]),
             ),
             const PaiementEnAttente(),
+            if (etat.virementAcompte != null) ...[
+              espace(14),
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                decoration: BoxDecoration(color: kD, border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(18)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Acompte à envoyer par virement instantané', style: titre(16)),
+                  espace(6),
+                  if ('${etat.virementAcompte!['iban'] ?? ''}'.isNotEmpty) SelectableText('IBAN ${etat.virementAcompte!['iban']}${'${etat.virementAcompte!['bic'] ?? ''}'.isEmpty ? '' : '\nBIC ${etat.virementAcompte!['bic']}'}', style: texte(14, w: FontWeight.w700)),
+                  Text('Montant : ${euros(etat.virementAcompte!['montant'] as int)}', style: texte(14)),
+                  SelectableText('Référence : ${etat.virementAcompte!['reference']}', style: texte(14, w: FontWeight.w700)),
+                  espace(4),
+                  Text('La fabrication démarre dès réception.', style: texte(13, c: kG)),
+                ]),
+              ),
+            ],
             espace(18),
             const Titre('Et maintenant ?'),
             espace(14),

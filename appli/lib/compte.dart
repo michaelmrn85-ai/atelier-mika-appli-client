@@ -173,6 +173,20 @@ class _CompteState extends State<Compte> {
                         Text('à utiliser sur votre prochaine commande', style: texte(12.5, c: const Color(0xFF3E5A2B))),
                       ]),
                     ),
+                    // Remise 2027 des comptes pros, associations et administrations (comme sur le site) : à la place de la carte de fidélité
+                    if ((p['type'] ?? 'particulier') != 'particulier')
+                      CarteM(
+                        t: p['type'] == 'association' ? 'Carte Association' : p['type'] == 'administration' ? 'Carte Administration' : 'Carte Pro',
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text.rich(TextSpan(children: [
+                            TextSpan(text: p['type'] == 'association' ? '−15 %' : '−10 %', style: titre(26)),
+                            TextSpan(text: '  de remise ${p['type'] == 'association' ? 'association' : p['type'] == 'administration' ? 'administration' : 'professionnelle'} en 2027', style: texte(13, c: kG)),
+                          ])),
+                          const SizedBox(height: 6),
+                          Text('${p['enCompte'] == true ? 'Compte différé : la remise est calculée sur la facture du mois, le 1er.' : 'Remise sur toutes vos commandes (non cumulable avec une autre offre).'}\nLivraison Mondial Relay offerte dès 10 € d’achat.', style: texte(12.5, c: kG)),
+                        ]),
+                      ),
+                    if ((p['type'] ?? 'particulier') == 'particulier')
                     CarteM(
                       t: 'Carte de fidélité',
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

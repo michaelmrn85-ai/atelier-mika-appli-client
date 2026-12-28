@@ -75,7 +75,7 @@ class _PaiementState extends State<Paiement> {
   Widget _carteMoyen(String k, String t, String s) {
     final off = _bloque(k), on = !off && etat.moyen == k;
     return GestureDetector(
-      onTap: off ? null : () => setState(() => etat.moyen = k),
+      onTap: off ? null : () { setState(() => etat.moyen = k); etat.estimerAcompte(); },
       child: Opacity(
         opacity: off ? .5 : 1,
         child: Container(
@@ -243,26 +243,31 @@ class _PaiementState extends State<Paiement> {
               for (final (k, t, s) in _moyens) _carteMoyen(k, t, s),
               if (_sousMin) _alerteMin(),
             ])),
-            if (etat.moyen == 'en_ligne' && etat.acompteEst != null) ...[
+            // Acompte 2027 (maquette 3.3) : prix d'achat HT des supports et cartouches ; carte pour tous, virement instantané en plus pour les pros
+            if (etat.acompteEst != null) ...[
               espace(10),
-              Bloc('Acompte ou totalité', Column(children: [
-                for (final (tot, t, s) in [
-                  (false, 'Payer l’acompte · ${euros(etat.acompteEst!.acompte)}', 'Le reste, ${euros(etat.acompteEst!.reste)}, se règle à l’atelier au retrait'),
-                  (true, 'Payer la totalité · ${euros(etat.total)}', 'Tout est réglé en ligne, rien à payer au retrait'),
+              Bloc('Acompte à régler maintenant · ${euros(etat.acompteEst!.acompte)}', Column(children: [
+                for (final (k, t, s) in [
+                  ('cb', '💳 Carte bancaire · ${euros(etat.acompteEst!.acompte)}', etat.moyen == 'compte' ? 'Le reste, ${euros(etat.acompteEst!.reste)}, va sur la facture du mois' : etat.mode == 'atelier' && (etat.moyen == 'en_ligne' || etat.moyen == 'especes' || etat.moyen == 'cb') ? 'Le reste, ${euros(etat.acompteEst!.reste)}, se règle à l’atelier au retrait' : 'Le reste, ${euros(etat.acompteEst!.reste)}, se règle ensuite'),
+                  if ((etat.profil?['type'] ?? 'particulier') != 'particulier') ('vi', '⚡ Virement instantané · ${euros(etat.acompteEst!.acompte)}', 'Reçu en quelques secondes ; la fabrication démarre à réception'),
+                  if (etat.moyen == 'en_ligne') ('tot', 'Payer la totalité · ${euros(etat.total)}', 'Tout est réglé en ligne, rien à payer ensuite'),
                 ])
-                  GestureDetector(
-                    onTap: () => setState(() => etat.paiementTotal = tot),
-                    child: Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
-                      decoration: BoxDecoration(color: etat.paiementTotal == tot ? kD : null, border: Border.all(color: etat.paiementTotal == tot ? kN : kT, width: etat.paiementTotal == tot ? 2 : 1.5), borderRadius: BorderRadius.circular(16)),
-                      child: Row(children: [
-                        Pastille(etat.paiementTotal == tot),
-                        const SizedBox(width: 12),
-                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: titre(15)), Text(s, style: texte(12.5, c: kG))])),
-                      ]),
-                    ),
-                  ),
+                  Builder(builder: (_) {
+                    final on = k == 'tot' ? etat.paiementTotal : !etat.paiementTotal && (k == 'vi') == etat.acompteVirement;
+                    return GestureDetector(
+                      onTap: () => setState(() { etat.paiementTotal = k == 'tot'; etat.acompteVirement = k == 'vi'; }),
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+                        decoration: BoxDecoration(color: on ? kD : null, border: Border.all(color: on ? kN : kT, width: on ? 2 : 1.5), borderRadius: BorderRadius.circular(16)),
+                        child: Row(children: [
+                          Pastille(on),
+                          const SizedBox(width: 12),
+                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(t, style: titre(15)), Text(s, style: texte(12.5, c: kG))])),
+                        ]),
+                      ),
+                    );
+                  }),
               ])),
             ],
             if (erreur != null) ...[espace(12), Text(erreur!, style: texte(13.5, c: const Color(0xFFB3261E), w: FontWeight.w700))],
@@ -271,7 +276,7 @@ class _PaiementState extends State<Paiement> {
               ? const SizedBox(height: 54, child: Center(child: CircularProgressIndicator(color: kN)))
               : _sousMin && _toutBloque
                   ? Container(height: 54, alignment: Alignment.center, decoration: BoxDecoration(color: const Color(0xFFDFE4DB), border: Border.all(color: const Color(0xFFB9C2B3), width: 2), borderRadius: BorderRadius.circular(99)), child: Text('Minimum 1 € pour payer par carte', style: titre(15, c: const Color(0xFF6F776B))))
-                  : BoutonVert(etat.moyen == 'en_ligne' ? 'Commander et payer · ${euros(etat.acompteEst != null && !etat.paiementTotal ? etat.acompteEst!.acompte : etat.total)}' : 'Valider ma commande · ${euros(etat.total)}', _commander)),
+                  : BoutonVert(etat.acompteEst != null && !etat.paiementTotal ? (etat.acompteVirement ? 'Commander, j’envoie le virement · ${euros(etat.acompteEst!.acompte)}' : 'Commander et payer l’acompte · ${euros(etat.acompteEst!.acompte)}') : etat.moyen == 'en_ligne' ? 'Commander et payer · ${euros(etat.total)}' : 'Valider ma commande · ${euros(etat.total)}', _commander)),
           );
         },
       );

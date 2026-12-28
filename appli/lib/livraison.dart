@@ -169,7 +169,7 @@ class _LivraisonState extends State<Livraison> {
   // Seuil de la livraison offerte : celui du serveur s'il l'a donné, sinon 10 € jusqu'au 31/12/2026 (promo en cours), puis 30 €
   String _seuil() {
     final s = num.tryParse('${opt?['seuil'] ?? ''}');
-    final v = s ?? (DateTime.now().isBefore(DateTime(2027, 1, 1)) ? 10 : 30);
+    final v = s ?? (DateTime.now().isBefore(DateTime(2027, 1, 1)) ? 10 : 20);   // 2027 : 20 € particuliers, 10 € pros (le serveur donne le bon seuil)
     return v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2).replaceAll('.', ',');
   }
   bool get gratuit => opt?['mode'] == 'gratuit';
