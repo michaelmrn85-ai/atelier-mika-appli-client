@@ -49,7 +49,7 @@ class _Fic {
   bool pret = false, reelle = false;
   String? erreur;
   String etat = 'att';
-  int etape = 1, max = 1, l = 200, h = 100, qte = 1;
+  int etape = 1, max = 1, l = 0, h = 0, qte = 1;   // 29/12/2026 : compteurs à zéro, le client tape sa taille
   String fin = '';
   Map<String, dynamic>? srv;
   List<String> bords = const [];
@@ -156,6 +156,7 @@ class _ParcoursBacheState extends State<ParcoursBache> {
 
   // ---------------------------------------------------------------- prix (serveur)
   Map<String, dynamic>? _prix(_Fic f) {
+    if (f.l <= 0 || f.h <= 0) return null;
     final ligne = {'nature': 'bache', 'largeur': f.l, 'hauteur': f.h, 'finition': f.fin, 'qte': f.qte};
     final k = jsonEncode(ligne);
     if (_px.containsKey(k)) return _px[k];
@@ -176,7 +177,7 @@ class _ParcoursBacheState extends State<ParcoursBache> {
     return r >= 1 ? '${_nf(r)} : 1' : '1 : ${_nf(1 / r)}';
   }
 
-  double _ecart(_Fic f) => ((f.l / f.h) - f.ratio).abs() / f.ratio;
+  double _ecart(_Fic f) => f.l > 0 && f.h > 0 ? ((f.l / f.h) - f.ratio).abs() / f.ratio : 0;
 
   // ---------------------------------------------------------------- fichiers
   Future<void> _choisir({_Fic? remplace}) async {
@@ -221,14 +222,8 @@ class _ParcoursBacheState extends State<ParcoursBache> {
         f.image = (await (await ui.instantiateImageCodec(o, targetWidth: math.min(900, d.width))).getNextFrame()).image;
         f.ratio = f.pxW / f.pxH;
       }
-      if (f.mm != null && math.max(f.mm!.$1, f.mm!.$2) >= 300) {
-        f.l = (f.mm!.$1 / 10).round();
-        f.h = (f.mm!.$2 / 10).round();
-        f.reelle = true;
-      } else {
-        f.l = f.ratio >= 1 ? 200 : (100 * f.ratio).round();
-        f.h = f.ratio >= 1 ? (200 / f.ratio).round() : 100;
-      }
+      // 29/12/2026 : aucune taille proposée
+      if (f.mm != null && math.max(f.mm!.$1, f.mm!.$2) >= 300) f.reelle = true;
       await _controler(f);
     } catch (e) {
       f.erreur = e is Exception ? e.toString().replaceFirst('Exception: ', '') : 'Impossible de lire « ${f.nom} ». Vérifiez le fichier.';
@@ -241,6 +236,10 @@ class _ParcoursBacheState extends State<ParcoursBache> {
   Future<void> _controler(_Fic f) async {
     final im = f.image;
     if (im == null) return;
+    if (f.l <= 0 || f.h <= 0) {
+      f.bords = const [];
+      return;
+    }
     final bd = await im.toByteData(format: ui.ImageByteFormat.rawRgba);
     if (bd == null) return;
     final D = bd.buffer.asUint8List(), W = im.width, H = im.height, out = <String>[];
@@ -497,34 +496,30 @@ class _ParcoursBacheState extends State<ParcoursBache> {
       case 1:
         String mil(double v) => v.round().toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ');
         if (!_saisie) {
-          _cL.text = '${f.l}';
-          _cH.text = '${f.h}';
+          _cL.text = f.l > 0 ? '${f.l}' : '';
+          _cH.text = f.h > 0 ? '${f.h}' : '';
         }
         void taille(bool larg, int v) {
           _saisie = false;
           if (v <= 0) return setState(() {});
           setState(() {
             v = math.min(5000, v);
+            // 29/12/2026 : largeur et hauteur indépendantes (le client choisit sa taille librement)
             if (larg) {
               f.l = v;
-              f.h = math.max(1, (v / f.ratio).round());
             } else {
               f.h = v;
-              f.l = math.max(1, (v * f.ratio).round());
             }
-            _cL.text = '${f.l}';
-            _cH.text = '${f.h}';
             _controler(f).then((_) => mounted ? setState(() {}) : null);
           });
         }
 
-        final pre = [for (final w in [100, 150, 200, 300]) f.ratio >= 1 ? (w, (w / f.ratio).round()) : ((w * f.ratio).round(), w)].where((x) => math.min(x.$1, x.$2) <= lmax && math.min(x.$1, x.$2) >= 20).toList();
         return ('Quelle taille ?', [
-          _s(f.reelle ? 'Votre fichier fait ${mil(f.mm!.$1)} × ${mil(f.mm!.$2)} mm : on vous propose la même taille.' : 'Votre fichier est aux proportions ${_prop(f.ratio)} : choisissez la taille, on garde les proportions.'),
+          _s('${f.reelle ? 'Votre fichier fait ${mil(f.mm!.$1)} × ${mil(f.mm!.$2)} mm.' : 'Votre fichier est aux proportions ${_prop(f.ratio)}.'} Tapez la largeur et la hauteur de votre bâche.'),
           const SizedBox(height: 12),
           Row(children: [_champ('Largeur', _cL, (v) => taille(true, v)), const SizedBox(width: 10), _champ('Hauteur', _cH, (v) => taille(false, v))]),
           // 2.2-E : la bâche dessinée aux mesures tapées, à côté d'une personne de 1,70 m
-          Container(
+          if (f.l > 0 && f.h > 0) Container(
             margin: const EdgeInsets.only(top: 10),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDFE4DB), width: 1.5)),
@@ -535,19 +530,12 @@ class _ParcoursBacheState extends State<ParcoursBache> {
             ]),
           ),
           const SizedBox(height: 10),
-          Wrap(spacing: 6, runSpacing: 6, children: [
-            for (final x in pre)
-              GestureDetector(
-                onTap: () => taille(true, x.$1),
-                child: Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99), border: Border.all(color: f.l == x.$1 && f.h == x.$2 ? kN : _bord, width: f.l == x.$1 && f.h == x.$2 ? 2 : 1.5), boxShadow: f.l == x.$1 && f.h == x.$2 ? const [BoxShadow(color: kV, spreadRadius: 2)] : null), child: Text('${x.$1} × ${x.$2}', style: texte(13, w: FontWeight.w700))),
-              ),
-          ]),
           const SizedBox(height: 10),
           for (final l in [('Surface', '${_nf(f.l * f.h / 10000)} m²'), ('Prix au m²', euros((pm2 * 100).round())), (matiere, p == null ? '…' : p['net'] != null ? euros(((p['net'] as int) / f.qte).round()) : '—')])
             Container(padding: const EdgeInsets.symmetric(vertical: 7), decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFE6E9E3)))), child: Row(children: [Expanded(child: Text(l.$1, style: texte(13.5))), Text(l.$2, style: titre(14))])),
           if (p != null && p['erreur'] != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${p['erreur']}', style: texte(13, c: const Color(0xFFB3261E), w: FontWeight.w700))),
           if (_ecart(f) > 0.02) _note('Attention : ${f.l} × ${f.h} cm n’a pas les proportions de votre fichier (${_prop(f.ratio)}). Il sera agrandi sans être déformé.'),
-          _note('Jusqu’à ${_nf(lmax / 100)} m de haut, longueur libre. Les proportions de votre fichier sont gardées.'),
+          _note('Jusqu’à ${_nf(lmax / 100)} m de haut, longueur libre. Prix TTC.'),
         ]);
       case 2:
         final P = _principales, liste = plus ? fins : [...P, if (!P.contains(_finDe(f.fin)) && _finDe(f.fin) != null) _finDe(f.fin)!];
