@@ -138,6 +138,7 @@ class _NouvelleCommandeLiveState extends State<NouvelleCommandeLive> {
   final msg = TextEditingController(), prenom = TextEditingController(), contact = TextEditingController();
   String erreur = '';
   bool envoi = false;
+  final ouvertLe = DateTime.now();   // 3.6 : durée de remplissage envoyée au serveur (un robot envoie en moins d'une seconde)
 
   @override
   void initState() {
@@ -193,7 +194,7 @@ class _NouvelleCommandeLiveState extends State<NouvelleCommandeLive> {
     try {
       final rq = http.MultipartRequest('POST', Uri.parse('${Api.base}/api/live'));
       rq.headers.addAll({'Accept': 'application/json', ...Api.enteteCompte});
-      rq.fields.addAll({'prenom': prenom.text.trim(), 'contact': c, 'message': msg.text.trim(), 'canal': 'appli'});
+      rq.fields.addAll({'prenom': prenom.text.trim(), 'contact': c, 'message': msg.text.trim(), 'canal': 'appli', 'duree': '${DateTime.now().difference(ouvertLe).inMilliseconds}'});
       for (final f in fics) {
         rq.files.add(await http.MultipartFile.fromPath('fichiers', f.chemin, filename: f.nom));
       }
