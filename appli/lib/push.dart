@@ -8,6 +8,7 @@ import 'api.dart';
 import 'etat.dart';
 import 'chat.dart';
 import 'ma_reception.dart';
+import 'compte_ecrans.dart';
 
 /// Notifications instantanées (Firebase) : le serveur envoie directement, même appli fermée.
 /// Sans Firebase (fichier absent), l'appli continue avec la vérification toutes les 15 minutes.
@@ -20,7 +21,11 @@ class Push {
       _pret = true;
       // canal « atelier » (importance haute) : celui que le serveur indique dans chaque notification
       final p = FlutterLocalNotificationsPlugin();
-      await p.initialize(const InitializationSettings(android: AndroidInitializationSettings('@drawable/ic_stat_m')));
+      // 30/12/2026 : toucher la notification affichée appli ouverte mène aussi à la bonne page
+      await p.initialize(const InitializationSettings(android: AndroidInitializationSettings('@drawable/ic_stat_m')), onDidReceiveNotificationResponse: (r) {
+        final x = (r.payload ?? '').split('|');
+        _aller(x.isNotEmpty ? x[0] : '', x.length > 1 ? x.sublist(1).join('|') : '');
+      });
       await p.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.createNotificationChannel(const AndroidNotificationChannel('atelier', 'Atelier Mika', importance: Importance.high));
       // Toucher d'une notification dont le lien est la fiche Google Play : on l'ouvre (appli ouverte, en arrière-plan ou fermée)
       FirebaseMessaging.onMessageOpenedApp.listen(_ouvrir);
@@ -29,7 +34,7 @@ class Push {
         etat.actualiserSuivi();
         final n = m.notification;
         if (n != null) {
-          p.show(m.hashCode, n.title, n.body, const NotificationDetails(android: AndroidNotificationDetails('atelier', 'Atelier Mika', importance: Importance.high, priority: Priority.high, icon: '@drawable/ic_stat_m')));
+          p.show(m.hashCode, n.title, n.body, const NotificationDetails(android: AndroidNotificationDetails('atelier', 'Atelier Mika', importance: Importance.high, priority: Priority.high, icon: '@drawable/ic_stat_m')), payload: '${m.data['tag'] ?? ''}|${m.data['url'] ?? ''}');
         }
       });
       final premier = await FirebaseMessaging.instance.getInitialMessage();
@@ -40,8 +45,31 @@ class Push {
     } catch (_) {}
   }
 
-  static void _ouvrir(RemoteMessage m) {
-    final u = '${m.data['url'] ?? ''}';
+  static void _ouvrir(RemoteMessage m) => _aller('${m.data['tag'] ?? ''}', '${m.data['url'] ?? ''}');
+
+  /// Notification d'une commande (tag commande-<id>) : la commande s'ouvre directement avec ses étapes
+  static Future<void> _commande(String id) async {
+    final nav = navCle.currentState;
+    if (nav == null) return;
+    nav.popUntil((r) => r.isFirst);
+    Map<String, dynamic>? trouver() => etat.commandesWeb.where((w) => w['cle'] == 'site:$id' || '${w['id'] ?? ''}' == id).firstOrNull;
+    var o = trouver();
+    if (o == null) {
+      await etat.actualiserSuivi();
+      if (etat.commandesWeb.isEmpty) await etat.charger();
+      o = trouver();
+    }
+    final n = navCle.currentState;
+    if (n == null) return;
+    n.push(MaterialPageRoute(builder: (_) => o != null ? CommandeDetail(Map<String, dynamic>.from(o)) : const CommandesEcran()));
+  }
+
+  static void _aller(String tag, String u) {
+    final cmd = RegExp(r'^commande-(.+)$').firstMatch(tag);
+    if (cmd != null) {
+      _commande(cmd.group(1)!);
+      return;
+    }
     if (u.startsWith('https://play.google.com/store/apps/details?id=fr.ateliermika.app')) {
       launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
       return;
