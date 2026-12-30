@@ -37,6 +37,7 @@ class _Ph {
   final String orig, nom;
   String chemin;
   int pxW = 0, pxH = 0;
+  bool lie = false; // réglée avec « Mêmes réglages pour toutes » : part avec les autres photos liées
   ui.Image? vign, image;
   bool pret = false, recadree = false;
   String? erreur;
@@ -174,7 +175,7 @@ class _ParcoursPhotosState extends State<ParcoursPhotos> {
 
   List<_Ph> _pareilles(_Ph f) => [
         for (final x in F)
-          if (x.etat != 'ok' && x.pret && x.erreur == null && x.c['format'] == f.c['format'] && x.c['qte'] == f.c['qte'] && x.c['cadrage'] == f.c['cadrage'] && (x == f || !_faible(x))) x
+          if (x.etat != 'ok' && x.pret && x.erreur == null && x.c['format'] == f.c['format'] && x.c['qte'] == f.c['qte'] && x.c['cadrage'] == f.c['cadrage'] && (x == f || (x.lie && f.lie && !_faible(x)))) x
       ];
 
   // ---------------------------------------------------------------- états
@@ -195,6 +196,7 @@ class _ParcoursPhotosState extends State<ParcoursPhotos> {
   }
 
   void _copier(_Ph de, _Ph vers) {
+    de.lie = vers.lie = true;
     vers.c = {...de.c};
     if (vers.c['cadrage'] == 'entiere' && vers.recadree) {
       vers.chemin = vers.orig;

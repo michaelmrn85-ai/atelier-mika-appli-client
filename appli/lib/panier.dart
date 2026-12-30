@@ -207,11 +207,16 @@ class _CarteLignePanierState extends State<CarteLignePanier> {
     );
   }
 
+  // 30/12/2026 : à la charte (bord noir 2 px, ombre noire, coins 13), comme sur le site
   Widget _bouton(String t, bool plein, VoidCallback? f) => GestureDetector(
         onTap: f,
-        child: Opacity(
-          opacity: f == null ? .35 : 1,
-          child: Container(width: 32, height: 30, alignment: Alignment.center, color: plein ? kN : Colors.white, child: Text(t, style: titre(17, c: plein ? kV : kN))),
+        child: Container(
+          width: 38, height: 36, alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: f == null ? const Color(0xFFF4F6F2) : plein ? kV : Colors.white,
+            border: Border(left: plein ? const BorderSide(color: kN, width: 2) : BorderSide.none, right: plein ? BorderSide.none : const BorderSide(color: kN, width: 2)),
+          ),
+          child: Text(t, style: titre(18, c: f == null ? const Color(0xFFB8BFB4) : kN)),
         ),
       );
 
@@ -227,11 +232,11 @@ class _CarteLignePanierState extends State<CarteLignePanier> {
       final moins = occupe ? null : pal ? (k > 0 ? () => _fenetre(c, '${opts[k - 1]['ref']}') : null) : (q > (c['min'] as num) ? () => _envoyer({'qte': q - 1}) : null);
       final plus = occupe ? null : pal ? (k >= 0 && k < opts.length - 1 ? () => _fenetre(c, '${opts[k + 1]['ref']}') : null) : (q < (c['max'] as num) ? () => _envoyer({'qte': q + 1}) : null);
       stepper = Container(
-        decoration: BoxDecoration(color: Colors.white, border: Border.all(color: kT, width: 1.5), borderRadius: BorderRadius.circular(99)),
+        decoration: BoxDecoration(color: Colors.white, border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(13), boxShadow: const [BoxShadow(color: kN, offset: Offset(3, 3))]),
         clipBehavior: Clip.antiAlias,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           _bouton('−', false, moins),
-          ConstrainedBox(constraints: const BoxConstraints(minWidth: 62), child: Text(_lib(c), textAlign: TextAlign.center, style: texte(12.5, w: FontWeight.w700))),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: ConstrainedBox(constraints: const BoxConstraints(minWidth: 62), child: Text(_lib(c), textAlign: TextAlign.center, style: texte(13, w: FontWeight.w700)))),
           _bouton('+', true, plus),
         ]),
       );
@@ -260,18 +265,18 @@ class _CarteLignePanierState extends State<CarteLignePanier> {
           Text(euros(l.prix), style: titre(15)),
         ]),
         if (err != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(err!, style: texte(12.5, c: const Color(0xFFB3261E)))),
-        const SizedBox(height: 7),
+        const SizedBox(height: 10),
         Row(children: [
           if (c != null && c['modifiable'] == true) ...[
             GestureDetector(
               onTap: occupe ? null : _modifier,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                decoration: BoxDecoration(color: kD, border: Border.all(color: const Color(0xFFBFE9A0), width: 1.5), borderRadius: BorderRadius.circular(99)),
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                decoration: BoxDecoration(color: Colors.white, border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(13), boxShadow: const [BoxShadow(color: kN, offset: Offset(3, 3))]),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [if (!ouvre) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.edit_outlined, size: 14, color: kN)), Text(ouvre ? 'Ouverture…' : 'Modifier', style: texte(12, w: FontWeight.w700))]),
               ),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 10),
           ],
           GestureDetector(
             onTap: occupe ? null : () => etat.supprimer(widget.i),
