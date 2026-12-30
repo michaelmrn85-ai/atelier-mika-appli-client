@@ -209,15 +209,74 @@ class _CommandeDetailState extends State<CommandeDetail> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  Widget _colis(Map c) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: kD, border: Border.all(color: kV, width: 2), borderRadius: BorderRadius.circular(16)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [const Icon(Icons.local_shipping_outlined, size: 20), const SizedBox(width: 8), Expanded(child: Text('${c['transporteur'] ?? 'Colis'}${'${c['numero'] ?? ''}'.isNotEmpty ? ' · n° ${c['numero']}' : ''}', style: titre(15)))]),
-          if ('${c['statut'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${c['statut']}', style: texte(13.5, c: kG))),
-          if ('${c['url'] ?? ''}'.startsWith('https://')) ...[espace(10), BoutonVert('Suivre mon colis', () => launchUrl(Uri.parse('${c['url']}'), mode: LaunchMode.externalApplication))],
+  /// Carte « Où est mon colis » (maquette 30/12/2026) : trajet détaillé avec date, heure et ville, le plus récent en haut
+  Widget _colis(Map c) {
+    final ev = [for (final e in (c['evenements'] is List ? c['evenements'] as List : const [])) if (e is Map) e];
+    String hh(String iso) { final d = DateTime.tryParse(iso)?.toLocal(); return d == null ? '' : '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}'; }
+    String jj(String iso) { final d = DateTime.tryParse(iso)?.toLocal(); return d == null ? '' : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}'; }
+    String quand(Map e) {
+      final le = '${e['le'] ?? ''}';
+      if (le.isNotEmpty) return [jj(le), hh(le)].where((x) => x.isNotEmpty).join(' à ');
+      return ['${e['date'] ?? ''}', '${e['heure'] ?? ''}'].where((x) => x.isNotEmpty).join(' à ');
+    }
+    final verif = hh('${c['verifieLe'] ?? ''}');
+    final url = '${c['url'] ?? ''}';
+    return Container(   // posée dans une CarteM : pas de second cadre
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(child: Text('${c['transporteur'] ?? 'Colis'}${'${c['numero'] ?? ''}'.isNotEmpty ? ' · n° ${c['numero']}' : ''}', style: titre(15))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+            decoration: BoxDecoration(color: kD, border: Border.all(color: kN, width: 1.5), borderRadius: BorderRadius.circular(99)),
+            child: Text('En direct', style: titre(11)),
+          ),
         ]),
-      );
+        if (verif.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Vérifié à $verif', style: texte(12.5, c: kG))),
+        const SizedBox(height: 10),
+        if (ev.isEmpty)
+          Text('${c['statut'] ?? ''}'.isNotEmpty ? '${c['statut']}' : 'Le transporteur n’a pas encore donné d’étape.', style: texte(13.5, c: kG))
+        else
+          for (final (i, e) in ev.indexed)
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                SizedBox(
+                  width: 24,
+                  child: Column(children: [
+                    Container(width: 14, height: 14, margin: const EdgeInsets.only(top: 3), decoration: BoxDecoration(color: i == 0 ? kV : Colors.white, shape: BoxShape.circle, border: Border.all(color: kN, width: 2))),
+                    if (i < ev.length - 1) Expanded(child: Container(width: 2, color: kT)),
+                  ]),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${e['lib'] ?? ''}', style: texte(13.5, w: FontWeight.w700)),
+                      if (quand(e).isNotEmpty || '${e['lieu'] ?? ''}'.isNotEmpty)
+                        Text.rich(TextSpan(style: texte(12.5, c: kG), children: [
+                          TextSpan(text: quand(e)),
+                          if (quand(e).isNotEmpty && '${e['lieu'] ?? ''}'.isNotEmpty) const TextSpan(text: ' · '),
+                          if ('${e['lieu'] ?? ''}'.isNotEmpty) TextSpan(text: '${e['lieu']}', style: texte(12.5, w: FontWeight.w600)),
+                        ])),
+                    ]),
+                  ),
+                ),
+              ]),
+            ),
+        if (url.startsWith('https://')) ...[
+          const SizedBox(height: 4),
+          GestureDetector(
+            onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+            child: Container(
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: Colors.white, border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(13), boxShadow: const [BoxShadow(color: kN, offset: Offset(3, 3))]),
+              child: Text('Voir sur le site de ${c['transporteur'] ?? 'du transporteur'}', style: titre(13.5)),
+            ),
+          ),
+        ],
+      ]),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
