@@ -228,7 +228,7 @@ class Etat extends ChangeNotifier {
     return t.startsWith('http') ? t : '${Api.base}$t';
   }
 
-  /// Ouvre la page de paiement sécurisée (SumUp) dans le navigateur ; null si tout va bien, sinon le message d'erreur
+  /// Ouvre la page de paiement sécurisée de la banque (Crédit Mutuel · Monetico) dans le navigateur ; null si tout va bien, sinon le message d'erreur
   Future<String?> relancerPaiement() async {
     if (idCommande == null) return 'Commande introuvable.';
     final pr = await Api.post('/api/paiement/creer', {'orderId': idCommande});
@@ -323,7 +323,7 @@ class Etat extends ChangeNotifier {
       final rb = await Api.get('/api/compte/rib');
       virementAcompte = {'montant': centimes(ac['montant']), 'reference': '${j['codeRetrait'] ?? j['id']}', if (rb.ok) ...Map<String, dynamic>.from(rb.m)};
     }
-    attentePaiement = j['moyenPaiement'] == 'en_ligne' && du >= 100;   // 2.2-J : 1 € minimum (du est en centimes)
+    attentePaiement = j['moyenPaiement'] == 'en_ligne' && du >= 1;   // dès 0,01 € (du est en centimes)
     if (attentePaiement) {
       final pr = await Api.post('/api/paiement/creer', {'orderId': j['id']});
       if (pr.ok && pr.m['url'] != null) urlPaiement = _abs(pr.m['url']);

@@ -40,7 +40,7 @@ class _PaiementState extends State<Paiement> {
   List<(String, String, String)> get _moyens {
     // Maquette AP : pendant l'hivernage, plus de paiement à l'atelier (ni carte, ni espèces, ni chèque)
     final atelier = etat.mode == 'atelier' && !Hivernage.i.actif;
-    final r = <(String, String, String)>[('en_ligne', 'Payer en ligne par carte', 'SumUp · carte, Apple Pay, Google Pay · 1 € minimum')];
+    final r = <(String, String, String)>[('en_ligne', 'Payer en ligne par carte', 'Crédit Mutuel · paiement sécurisé · dès 0,01 €')];
     if (_type == 'particulier') {
       if (atelier) {
         r.add(('cb', 'Carte bancaire à l’atelier', 'Au retrait de votre commande'));
@@ -56,8 +56,8 @@ class _PaiementState extends State<Paiement> {
     return r;
   }
 
-  // 2.2-J : la carte (en ligne ou à l'atelier) demande 1 € minimum (SumUp)
-  bool get _sousMin => etat.total > 0 && etat.total < 100;
+  // 30/12/2026 : carte (en ligne ou à l'atelier) dès 0,01 € (Crédit Mutuel) ; le minimum de 1 € de SumUp (2.2-J) est levé
+  bool get _sousMin => etat.total > 0 && etat.total < 1;
   bool _bloque(String k) => _sousMin && (k == 'en_ligne' || k == 'cb');
   bool get _toutBloque => _moyens.every((m) => _bloque(m.$1));
   String get _manque => euros(100 - etat.total);
