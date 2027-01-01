@@ -7,7 +7,6 @@ import 'shell.dart';
 import 'api.dart';
 import 'session.dart';
 import 'inscription.dart';
-import 'commun.dart';
 import 'turnstile.dart';
 
 class Connexion extends StatefulWidget {

@@ -74,8 +74,6 @@ void infoCartouches(BuildContext context) {
   }));
 }
 
-BoxDecoration _fond(String code, double r) => code == 't' ? BoxDecoration(gradient: _tri, borderRadius: BorderRadius.circular(r)) : BoxDecoration(color: _coul[code] ?? const Color(0xFF6B6F6B), borderRadius: BorderRadius.circular(r));
-
 /// Icône propre à chaque produit (maquette P, mêmes dessins que le site : cartouches-icones.js) :
 /// cartouche jet d'encre, flacon, toner (cartouche laser allongée), tambour, bac de récupération
 const _hex = {'n': '#0d0f0d', 'p': '#3a3f3a', 'a': '#2b2b2b', 'c': '#00a6e0', 'm': '#e0007a', 'j': '#ffd400', 't': 'url(#mkTri)', 'q': '#7fd3f2', 's': '#f08cc4', 'g': '#8a8f8a', 'l': '#c4c8c4', 'd': '#5a5e5a', 'r': '#d62020', 'v': '#1e9e3a', 'b': '#2a55c9'};

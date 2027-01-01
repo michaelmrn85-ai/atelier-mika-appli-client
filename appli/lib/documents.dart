@@ -526,17 +526,6 @@ class _MesBatState extends State<MesBat> {
     Compteurs.i.charger();
   }
 
-  /// Aperçu image du BAT (PNG ou JPG) ; un PDF s'ouvre avec « Voir en grand »
-  Future<void> _apercu(Map x) async {
-    final nom = '${x['bat']['nomFichier'] ?? ''}'.toLowerCase();
-    if (!(nom.endsWith('.png') || nom.endsWith('.jpg') || nom.endsWith('.jpeg'))) return;
-    final r = await Api.get('/api/bat-v2/${Uri.encodeComponent('${x['id']}')}/fichier${x['bat']['signe'] == true && x['bat']['statut'] == 'accepte' ? '?signe=1' : ''}');
-    if (!r.ok || !mounted) return;
-    final f = File('${(await getTemporaryDirectory()).path}/bat-${'${x['id']}'.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}.${nom.split('.').last}');
-    await f.writeAsBytes(r.octets);
-    if (mounted) setState(() => apercus['${x['id']}'] = f);
-  }
-
   Future<void> _voir(Map x) async {
     final nom = '${x['bat']['nomFichier'] ?? 'bat'}'.replaceAll(RegExp(r'\.[a-z0-9]+$', caseSensitive: false), '');
     final r = await Api.get('/api/bat-v2/${Uri.encodeComponent('${x['id']}')}/fichier');
@@ -618,24 +607,6 @@ class _MesBatState extends State<MesBat> {
       ]),
     );
   }
-
-  Widget _petit(Map x) => Container(
-        margin: const EdgeInsets.only(top: 12),
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
-        child: Row(children: [
-          Container(width: 40, height: 50, decoration: BoxDecoration(color: const Color(0xFFF2F4F0), borderRadius: BorderRadius.circular(4)), child: const Icon(Icons.image_outlined, color: kG, size: 20)),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(_ref(x), style: titre(15)), Text(_titre(x), style: texte(13, c: kG))])),
-          GestureDetector(
-            onTap: () {
-              setState(() => bats = [x, ...bats.where((y) => y != x)]);
-              _apercu(x);
-            },
-            child: Container(height: 38, padding: const EdgeInsets.symmetric(horizontal: 14), alignment: Alignment.center, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(10)), child: Text('Vérifier', style: titre(14))),
-          ),
-        ]),
-      );
 
   @override
   Widget build(BuildContext context) {

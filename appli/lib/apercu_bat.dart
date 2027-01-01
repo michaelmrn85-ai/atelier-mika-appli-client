@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'api.dart';
 import 'theme.dart';
-import 'commun.dart';
 
 /// Aperçu réel d'un BAT (photo ou première page du PDF), le même fichier que dans la Gestion.
 /// Les fichiers déjà lus sont gardés le temps de la session : la liste et le détail de commande ne les retéléchargent pas.

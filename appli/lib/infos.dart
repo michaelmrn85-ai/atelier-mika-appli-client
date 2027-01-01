@@ -3,10 +3,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'horaires.dart';
 import 'theme.dart';
-import 'commun.dart';
 import 'pages_appli.dart';
-
-const _site = 'https://atelier-mika.fr';
 
 /// Page du site Atelier Mika affichée dans l'appli (tarifs, mentions légales, CGV, confidentialité, cookies).
 /// Le texte vient du site : il reste toujours identique à celui du site.

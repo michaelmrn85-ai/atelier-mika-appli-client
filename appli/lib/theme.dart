@@ -106,50 +106,6 @@ bool noel() {
 
 const kRouge = Color(0xFFD8262C);
 
-/// Guirlande lumineuse, neige qui tombe et bord enneigé sur le bandeau noir
-class _DecoHaut extends CustomPainter {
-  final double haut;
-  const _DecoHaut(this.haut);
-  @override
-  void paint(Canvas c, Size s) {
-    final fil = Paint()
-      ..color = const Color(0xFF4A4F4A)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-    final cols = [kRouge, kV, const Color(0xFFFFD23F)];
-    final y0 = haut + 2;
-    final chemin = Path()..moveTo(-28, y0);
-    var k = 0;
-    for (double x = -28; x < s.width + 64; x += 64) {
-      chemin.quadraticBezierTo(x + 32, y0 + 16, x + 64, y0);
-      final col = cols[k % 3];
-      c.drawCircle(Offset(x + 32, y0 + 8), 8, Paint()..color = col.withOpacity(0.22));
-      c.drawCircle(Offset(x + 32, y0 + 8), 4.2, Paint()..color = col);
-      k++;
-    }
-    c.drawPath(chemin, fil);
-    final neige = Paint()..color = Colors.white;
-    for (var i = 0; i < 26; i++) {
-      final x = (i * 53 + 17) % s.width;
-      final y = haut + 22 + (i * 37) % (s.height - haut - 34).clamp(10, 200);
-      c.drawCircle(Offset(x, y), 1.1 + (i % 3) * 0.55, neige..color = Colors.white.withOpacity(0.55 + (i % 4) * 0.1));
-    }
-    final bord = Path()..moveTo(0, s.height);
-    for (double x = 0; x <= s.width + 40; x += 40) {
-      bord.quadraticBezierTo(x + 10, s.height - 9, x + 20, s.height - 4);
-      bord.quadraticBezierTo(x + 30, s.height + 1, x + 40, s.height - 5);
-    }
-    bord
-      ..lineTo(s.width + 40, s.height + 2)
-      ..lineTo(0, s.height + 2)
-      ..close();
-    c.drawPath(bord, Paint()..color = Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(_DecoHaut o) => o.haut != haut;
-}
-
 /// En-tête blanc de la charte 2027 (maquette validée le 12/12/2026).
 /// Accueil : logo noir et vert, panier, filet vert dessous. Autres pages : « ‹ / Titre 🛒 » sur une seule ligne (flèche retour, slash vert fluo, titre, panier).
 class Haut extends StatelessWidget implements PreferredSizeWidget {
@@ -167,7 +123,6 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
       listenable: Listenable.merge([AnnonceAppli.i, etat]),
       builder: (_, __) {
         // Maquette AK (22/12/2026) : en-tête toujours noir, charte 2027 ; le thème en ligne colore seulement la bande dessous (accueil)
-        const Color? fondT = null;
         const sombre = true;
         const enc = Colors.white;
         final loupe = GestureDetector(onTap: () => ouvrirRecherche(context), child: Padding(padding: const EdgeInsets.all(8), child: Icon(Icons.search, color: enc, size: 26)));
@@ -208,8 +163,8 @@ class Haut extends StatelessWidget implements PreferredSizeWidget {
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: SystemUiOverlayStyle.dark.copyWith(
               statusBarColor: Colors.transparent,
-              statusBarIconBrightness: sombre ? Brightness.light : Brightness.dark,
-              statusBarBrightness: sombre ? Brightness.dark : Brightness.light),
+              statusBarIconBrightness: Brightness.light,
+              statusBarBrightness: Brightness.dark),
           child: Container(
             height: h,
             decoration: const BoxDecoration(color: kN),

@@ -2,7 +2,6 @@ import 'legal_data.dart';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'theme.dart';
-import 'commun.dart';
 
 /// Pages propres à l'appli (ne dépendent d'aucun site) : textes légaux et tarifs lus sur le serveur de l'appli.
 
@@ -67,7 +66,7 @@ class _LegalEcranState extends State<LegalEcran> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${(l as List).first}', style: texte(12.5, c: kG, w: FontWeight.w700)),
                 const SizedBox(height: 3),
-                Text((l as List).skip(1).join(' · '), style: texte(14.5)),
+                Text(l.skip(1).join(' · '), style: texte(14.5)),
               ]),
             ),
         ]),

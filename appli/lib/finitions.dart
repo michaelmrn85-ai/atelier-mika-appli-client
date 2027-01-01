@@ -51,7 +51,7 @@ Future<bool> choisirFinition(BuildContext context, {required Prod p, required Fi
     builder: (_) => _Fenetre(actuelle: actuelle, f: f, resume: p.resume(f.c, f.pages), total: total),
   );
   if (r is String && context.mounted) {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => _ecranDe(r as String)));
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => _ecranDe(r)));
     return false;
   }
   return r == true;

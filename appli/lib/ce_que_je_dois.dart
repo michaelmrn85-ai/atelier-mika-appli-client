@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'theme.dart';
 import 'etat.dart';
-import 'commun.dart';
 
 /// « Ce que je dois » (maquette validée le 17/12/2026) : acompte payé, reste à payer dès que la commande est prête, retirée ou livrée,
 /// et choix du moyen de paiement selon le profil. Particulier : carte ou à l'atelier. Pro, association, administration : carte,

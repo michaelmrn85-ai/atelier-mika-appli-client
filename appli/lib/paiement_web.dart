@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'theme.dart';
-import 'commun.dart';
 
 /// Paiement sécurisé de la banque affiché dans l'appli : le client reste dans l'appli du début à la fin.
 /// Le retour de la banque (page « paiement-retour » du site) est intercepté : on ferme cet écran, l'appli affiche sa propre confirmation.

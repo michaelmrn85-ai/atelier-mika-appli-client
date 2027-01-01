@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'theme.dart';
 import 'etat.dart';
 import 'commun.dart';
@@ -128,19 +127,6 @@ class _PagePaiementState extends State<PagePaiement> with WidgetsBindingObserver
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
     // la fenêtre de paiement de l'appli vérifie elle-même à sa fermeture
-  }
-
-  Future<void> _apresFenetre() async {
-    if (verif || etat.paye || refuse) return;
-    setState(() => verif = true);
-    for (var i = 0; i < 4 && mounted && !etat.paye && !etat.echecPaiement; i++) {
-      await etat.verifierPaiement();
-      if (etat.paye || etat.echecPaiement) break;
-      await Future.delayed(const Duration(seconds: 2));
-    }
-    if (!mounted) return;
-    setState(() { verif = false; if (!etat.paye) refuse = true; });
-    if (refuse) _redirection();
   }
 
   @override

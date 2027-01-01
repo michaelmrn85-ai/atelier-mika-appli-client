@@ -1,139 +1,23 @@
-import 'parcours_photos.dart';
-import 'parcours_grand.dart';
 import 'commande_live.dart';
 import 'package:flutter/material.dart';
 import 'commun.dart';
 import 'hivernage.dart';
 import 'theme.dart';
 import 'etat.dart';
-import 'deposer.dart';
-import 'devis.dart';
-import 'fichiers.dart';
-import 'compte_ecrans.dart';
 import 'horaires.dart';
 import 'vitrine.dart';
 import 'api.dart';
 import 'dart:async';
 import 'familles.dart';
 import 'avent.dart';
-import 'documents.dart' show eurosDe;
 
 class Accueil extends StatelessWidget {
   const Accueil({super.key});
-
-  Widget _carte(BuildContext context, String img, String titreTxt, Widget Function() ecran, [String? sous]) => GestureDetector(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ecran())),
-      child: Container(
-        decoration: BoxDecoration(border: Border.all(color: kT), borderRadius: BorderRadius.circular(16), color: Colors.white),
-        clipBehavior: Clip.antiAlias,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(height: 84, width: double.infinity, color: kD),
-          Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(titreTxt, style: titre(14)),
-              if (sous != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(sous, style: texte(12.5, c: kG))),
-            ]),
-          ),
-        ]),
-      ));
-
-  // Où mène une carte de la Vitrine : les quatre cartes d'origine gardent leur écran, les autres ouvrent le catalogue
-  Widget Function()? _ecranDe(CarteVitrine c) {
-    final k = c.photo.isNotEmpty ? '' : c.img;
-    if (k == 'documents.jpg') return () => const Deposer();
-    if (k == 'photos.jpg') return () => const ParcoursPhotos(); // maquette AG
-    if (k == 'flyers.jpg') return () => const PageFamille('supports');
-    if (k == 'plans.jpg') return () => const ParcoursGrand(type: 'plan'); // maquette AH
-    if (k == 'affiches.jpg') return () => const ParcoursGrand(type: 'affiche');
-    return null;
-  }
-
-  Widget _carteVitrine(BuildContext context, CarteVitrine c) {
-    final ecran = _ecranDe(c);
-    final Widget visuel = c.photo.isNotEmpty
-        ? ImgSrv('${Api.base}/accueil-photo/${c.photo}?v=${Api.vPhoto}', height: 84, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Container(height: 84, color: kD))
-        : Container(height: 84, color: kD);
-    return GestureDetector(
-        onTap: () => ecran != null ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => ecran())) : etat.aller(1),
-        child: Container(
-          decoration: BoxDecoration(border: Border.all(color: kT), borderRadius: BorderRadius.circular(16), color: Colors.white),
-          clipBehavior: Clip.antiAlias,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            visuel,
-            Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(c.nom, style: titre(14)),
-                if (c.sous.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(c.sous, style: texte(12.5, c: kG))),
-              ]),
-            ),
-          ]),
-        ));
-  }
 
 
   void _voirTout(String k) {
     etat.famille = k;
     etat.aller(1);
-  }
-
-  Widget _ligneFamille(BuildContext context, String k, List<Tuile> L) {
-    final nom = Familles.i.nomFamille(k);
-    return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Transform(transform: Matrix4.skewX(-0.24), child: Container(width: 6, height: 20, decoration: BoxDecoration(color: kV, borderRadius: BorderRadius.circular(2)))),
-          const SizedBox(width: 9),
-          Expanded(child: Text(nom, style: titre(18), maxLines: 1, overflow: TextOverflow.ellipsis)),
-          GestureDetector(
-            onTap: () => _voirTout(k),
-            child: Container(
-              padding: const EdgeInsets.only(bottom: 1),
-              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: kV, width: 3))),
-              child: Text('Voir tout ›', style: titre(14)),
-            ),
-          ),
-        ]),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 168,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            itemCount: L.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (_, i) => _carteProduit(context, L[i]),
-          ),
-        ),
-      ]),
-    );
-  }
-
-  Widget _carteProduit(BuildContext context, Tuile t) {
-    final p = t.ref.isNotEmpty ? Familles.i.produit(t.ref) : null;
-    final nom = t.nom.isNotEmpty ? t.nom : '${p?['nom'] ?? ''}';
-    final bas = p != null && p['ttc'] is num ? eurosDe(p['ttc']) : (t.sub.isNotEmpty ? t.sub : 'Voir le produit');
-    return GestureDetector(
-      onTap: () => ouvrirTuile(context, t),
-      child: Container(
-        width: 146,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: kT, width: 1.5)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          grisHivernage(t.lien, visuelTuile(Tuile(nom, t.sub, t.lien, ref: t.ref, photo: t.photo, img: t.img, icone: t.icone), 146, 98, r: 0)),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(nom, style: titre(14), maxLines: 2, overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 2),
-              if (p != null && p['ttc'] is num) prixProduit(p, texte(12.5, c: kG)) else Text(bas, style: texte(12.5, c: kG), maxLines: 1, overflow: TextOverflow.ellipsis),
-            ]),
-          ),
-        ]),
-      ),
-    );
   }
 
   @override

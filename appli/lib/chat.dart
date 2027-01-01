@@ -11,7 +11,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'etat.dart';
 import 'theme.dart';
-import 'commun.dart';
 import 'horaires.dart';
 
 /// Fenêtre du chat (maquette validée le 11/12/2026) : bouton rond flottant, la fenêtre s'ouvre au-dessus de l'écran,
