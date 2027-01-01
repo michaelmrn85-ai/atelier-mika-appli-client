@@ -432,9 +432,11 @@ class CarteCartouche extends StatelessWidget {
   Widget build(BuildContext context) {
     final pn = f['prixNormal'] is num ? (f['prixNormal'] as num).toDouble() : null;
     final ult = f['ultime'] is num ? (f['ultime'] as num).round() : null;
+    final rv = f['rachat'] is Map && (f['rachat'] as Map)['parVide'] is num ? ((f['rachat'] as Map)['parVide'] as num).toDouble() : 0.0;
     return GestureDetector(
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FicheCartouche('${f['id']}', '${f['titre']}'))),
-      child: Container(
+      child: Stack(clipBehavior: Clip.none, children: [
+      Container(
         // 2.2-W : l'encadré de la carte « Carte Postale » du site (bord noir, ombre verte décalée)
         margin: const EdgeInsets.only(bottom: 14, right: 6),
         padding: const EdgeInsets.all(9),
@@ -460,6 +462,8 @@ class CarteCartouche extends StatelessWidget {
           Container(width: 30, height: 30, decoration: const BoxDecoration(color: Color(0xFFF1FFE5), shape: BoxShape.circle), child: const Icon(Icons.chevron_right_rounded, size: 20, color: kN)),
         ]),
       ),
+      if (rv > 0) Positioned(top: -10, left: 28, child: Macaron(rv, 1, taille: 54)),
+      ]),
     );
   }
 }
@@ -520,7 +524,8 @@ class _FicheCartoucheState extends State<FicheCartouche> {
     // maquette R : nom de la fiche, couleur et gamme, référence Atelier Mika, éco-participation
     final eco = l['eco'] is num ? (l['eco'] as num).toDouble() * qte : 0.0;
     final detail = [if ('${l['variante'] ?? ''}'.isNotEmpty) '${l['variante']}', '$qte × ${eurosDe((o['prix'] as num).toDouble())}', if ('${l['ref'] ?? ''}'.isNotEmpty) 'Réf. ${l['ref']}', if (eco > 0) 'dont éco-participation ${eurosDe(eco)}'].join(' · ');
-    etat.ajouter(Ligne('${F?['titre'] ?? l['nom'] ?? 'Cartouche'}', detail, 'assets/img/documents.jpg', centimes(r.m['total']), id: '${r.m['id']}', qte: qte));
+    final rv = o['rachat'] is Map ? o['rachat'] as Map : const {};
+    etat.ajouter(Ligne('${F?['titre'] ?? l['nom'] ?? 'Cartouche'}', detail, 'assets/img/documents.jpg', centimes(r.m['total']), id: '${r.m['id']}', qte: qte, rachat: rv['montant'] is num ? (rv['montant'] as num).toDouble() * qte : 0, vides: rv['nb'] is num ? (rv['nb'] as num).toInt() * qte : 0));
     etat.famille = null;
     etat.aller(2);
     Navigator.of(context).popUntil((r) => r.isFirst);
@@ -597,6 +602,7 @@ class _FicheCartoucheState extends State<FicheCartouche> {
                       return Stack(fit: StackFit.expand, children: [
                         Center(child: photoOuDessin(offre?['photo'], iconeCartouche('${f['sorte']}', codes, h: 100), h: 140)),
                         if (pill != null) Positioned(top: 10, left: 10, child: pill),
+                        if (offre?['rachat'] is Map && (offre!['rachat'] as Map)['montant'] is num) Positioned(top: 8, right: 8, child: Macaron(((offre!['rachat'] as Map)['montant'] as num).toDouble(), ((offre!['rachat'] as Map)['nb'] as num?)?.toInt() ?? 1, taille: 84)),
                       ]);
                     }(),
                   ),
@@ -730,3 +736,29 @@ Widget pastilleUltime(int pct) => Container(
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(7), border: Border.all(color: const Color(0xFFA87F22)), gradient: const LinearGradient(colors: [Color(0xFFC9A13B), Color(0xFFF7E08A), Color(0xFFD8B04A), Color(0xFFFFF3BD), Color(0xFFC99A32)])),
       child: Text('−$pct %', style: titre(11.5)),
     );
+
+
+/// Macaron vert « Je rachète ta vide X € » (maquette validée le 02/01/2027), comme sur le site
+class Macaron extends StatelessWidget {
+  final double montant;
+  final int nb; // 0 : montant seul (panier)
+  final double taille;
+  const Macaron(this.montant, this.nb, {super.key, this.taille = 96});
+  @override
+  Widget build(BuildContext context) {
+    final k = taille / 96;
+    return Transform.rotate(
+      angle: -0.14,
+      child: Container(
+        width: taille,
+        height: taille,
+        decoration: BoxDecoration(color: kV, shape: BoxShape.circle, border: Border.all(color: kN, width: 2), boxShadow: const [BoxShadow(color: kN, offset: Offset(3, 3))]),
+        alignment: Alignment.center,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (nb > 0) Text(nb > 1 ? 'Je rachète\ntes $nb vides' : 'Je rachète\nta vide', textAlign: TextAlign.center, style: texte(10.5 * k, w: FontWeight.w600).copyWith(height: 1.1)),
+          Text(eurosDe(montant), style: titre((nb > 0 ? 22 : 17) * k)),
+        ]),
+      ),
+    );
+  }
+}

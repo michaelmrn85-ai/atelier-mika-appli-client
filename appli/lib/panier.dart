@@ -7,6 +7,7 @@ import 'api.dart';
 import 'reprise.dart';
 import 'familles.dart';
 import 'parcours_docs.dart';
+import 'cartouches.dart' show Macaron;
 
 class PanierEcran extends StatelessWidget {
   const PanierEcran({super.key});
@@ -31,6 +32,7 @@ class PanierEcran extends StatelessWidget {
             Expanded(
               child: ListView(padding: const EdgeInsets.all(16), children: [
                 for (var i = 0; i < etat.lignes.length; i++) CarteLignePanier(i, key: ValueKey('lp-${etat.lignes[i].id}-$i')),
+                if (etat.lignes.any((l) => l.rachat > 0)) const EncadreVides(),
                 espace(14),
                 GestureDetector(
                     onTap: () => etat.aller(1), child: Text('← Ajouter un autre produit', style: texte(14.5, w: FontWeight.w700))),
@@ -119,7 +121,7 @@ class _CarteLignePanierState extends State<CarteLignePanier> {
     final c = Map.from(r.m['choix'] as Map);
     _cache[ligne.id] = c;
     final n = int.tryParse(_lib(c).split(' ').first) ?? 0;
-    etat.remplacer(i, Ligne(ligne.titre, n > 0 ? _detail(ligne.detail, n) : ligne.detail, ligne.image, centimes(r.m['total']), id: ligne.id, qte: ligne.qte));
+    etat.remplacer(i, Ligne(ligne.titre, n > 0 ? _detail(ligne.detail, n) : ligne.detail, ligne.image, centimes(r.m['total']), id: ligne.id, qte: ligne.qte, rachat: ligne.rachat, vides: ligne.vides));
     setState(() {
       occupe = false;
       ch = c;
@@ -287,6 +289,55 @@ class _CarteLignePanierState extends State<CarteLignePanier> {
             ),
           ),
         ]),
+      ]),
+    );
+  }
+}
+
+
+/// Rachat des vides (maquette A, 02/01/2027) : le client déclare les vides qu'il va rapporter ; rien n'est déduit aujourd'hui
+class EncadreVides extends StatelessWidget {
+  const EncadreVides({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final L = etat.lignes.where((l) => l.rachat > 0).toList();
+    final tot = L.fold<double>(0, (a, l) => a + l.rachat), nb = L.fold<int>(0, (a, l) => a + (l.vides > 0 ? l.vides : l.qte));
+    final les = nb > 1 ? 'les' : 'la';
+    Widget choix(String v, String t) => InkWell(
+          onTap: () => etat.choisirRachat(v),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(children: [
+              Container(width: 16, height: 16, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: etat.rachatVides == v ? kN : const Color(0xFF9AA197), width: etat.rachatVides == v ? 5 : 1.2))),
+              const SizedBox(width: 10),
+              Expanded(child: Text(t, style: texte(14))),
+            ]),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: const Color(0xFFF8FDF3), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFDDF3C9))),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Macaron(tot, 0, taille: 58),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('J’ai ${nb > 1 ? 'mes $nb cartouches vides' : 'ma cartouche vide'} à revendre', style: texte(14.5, w: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text('Bon d’achat de ${euros((tot * 100).round())} sur ta prochaine commande, une fois ${nb > 1 ? 'les vides reçues et vérifiées' : 'la vide reçue et vérifiée'} par l’atelier.', style: texte(12.5, c: kG)),
+              ])),
+            ]),
+            const SizedBox(height: 10),
+            choix('atelier', 'Je $les rapporte à l’atelier de Chauché'),
+            choix('etiquette', 'J’habite loin : l’atelier m’envoie une étiquette pour $les renvoyer'),
+            choix('non', 'Non merci'),
+          ]),
+        ),
+        const SizedBox(height: 10),
+        Note(Text('Rien n’est déduit aujourd’hui : le panier ne change pas. Le bon d’achat apparaît dans « Mon compte » quand l’atelier a validé ${nb > 1 ? 'les vides' : 'la vide'}.')),
       ]),
     );
   }

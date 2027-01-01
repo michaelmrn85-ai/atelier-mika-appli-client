@@ -22,7 +22,9 @@ int htDe(int ttc) => ttc - tvaDe(ttc); // le TTC est la référence, le HT s'en 
 class Ligne {
   final String titre, detail, image, id; // id = dossier créé sur le serveur (même base que le site et la Gestion)
   final int prix, qte;
-  Ligne(this.titre, this.detail, this.image, this.prix, {this.id = '', this.qte = 1});
+  final double rachat; // cartouches : bon d'achat possible pour les vides (macaron vert), déclaré après la commande si le client le choisit
+  final int vides;
+  Ligne(this.titre, this.detail, this.image, this.prix, {this.id = '', this.qte = 1, this.rachat = 0, this.vides = 0});
 }
 
 class Commande {
@@ -40,6 +42,8 @@ class Etat extends ChangeNotifier {
   String mondialMode = 'Point relais';
   int relais = 0;
   bool cagnotte = true; // le client peut décliner la déduction de sa cagnotte
+  String rachatVides = 'atelier'; // rachat des vides : atelier | etiquette | non (rien n'est déduit aujourd'hui)
+  void choisirRachat(String v) { rachatVides = v; notifyListeners(); }
   int credit = 0; // lu sur le compte du client (en centimes)
   int points = 0;
   double achats = 0; // achats en euros (factures payées) : carte de fidélité
@@ -312,6 +316,13 @@ class Etat extends ChangeNotifier {
     final r = await Api.post('/api/orders/${lignes.first.id}/finaliser', corps);
     if (!r.ok) return r.erreur;
     final j = r.m;
+    // Vides à revendre choisies au panier : déclarées à l'atelier, le bon d'achat vient après son contrôle
+    final aRacheter = [for (final l in lignes) if (l.rachat > 0 && l.id.isNotEmpty) l.id];
+    if (aRacheter.isNotEmpty && rachatVides != 'non') {
+      try {
+        await Api.post('/api/rachat/declarer', {'commandes': aRacheter, 'mode': rachatVides == 'etiquette' ? 'etiquette' : 'atelier', 'source': 'appli'});
+      } catch (_) {}
+    }
     final du = centimes(j['aPayerEnLigne'] ?? j['totalDu']);
     final totalDu = centimes(j['totalDu']);
     urlPaiement = null;
