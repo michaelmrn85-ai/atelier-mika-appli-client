@@ -209,17 +209,17 @@ class _CarteLignePanierState extends State<CarteLignePanier> {
     );
   }
 
-  // 30/12/2026 : à la charte (bord noir 2 px, ombre noire, coins 13), comme sur le site
+  // Maquette N1 (02/01/2027) : quantité en pilule fine (− 1 +), « Retirer » en petit lien gris, plus d'ombre noire
   Widget _bouton(String t, bool plein, VoidCallback? f) => GestureDetector(
         onTap: f,
-        child: Container(
-          width: 38, height: 36, alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: f == null ? const Color(0xFFF4F6F2) : plein ? kV : Colors.white,
-            border: Border(left: plein ? const BorderSide(color: kN, width: 2) : BorderSide.none, right: plein ? BorderSide.none : const BorderSide(color: kN, width: 2)),
-          ),
-          child: Text(t, style: titre(18, c: f == null ? const Color(0xFFB8BFB4) : kN)),
-        ),
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(width: 36, height: 36, child: Center(child: Text(t, style: texte(18, c: f == null ? const Color(0xFFB8BFB4) : kN, w: FontWeight.w500)))),
+      );
+
+  Widget _lien(IconData ic, String t, VoidCallback? f) => GestureDetector(
+        onTap: f,
+        behavior: HitTestBehavior.opaque,
+        child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(ic, size: 16, color: kG), const SizedBox(width: 4), Text(t, style: texte(13, c: kG))])),
       );
 
   @override
@@ -234,61 +234,46 @@ class _CarteLignePanierState extends State<CarteLignePanier> {
       final moins = occupe ? null : pal ? (k > 0 ? () => _fenetre(c, '${opts[k - 1]['ref']}') : null) : (q > (c['min'] as num) ? () => _envoyer({'qte': q - 1}) : null);
       final plus = occupe ? null : pal ? (k >= 0 && k < opts.length - 1 ? () => _fenetre(c, '${opts[k + 1]['ref']}') : null) : (q < (c['max'] as num) ? () => _envoyer({'qte': q + 1}) : null);
       stepper = Container(
-        decoration: BoxDecoration(color: Colors.white, border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(13), boxShadow: const [BoxShadow(color: kN, offset: Offset(3, 3))]),
-        clipBehavior: Clip.antiAlias,
+        height: 36,
+        decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFCFD5C9), width: 1), borderRadius: BorderRadius.circular(99)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           _bouton('−', false, moins),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 10), child: ConstrainedBox(constraints: const BoxConstraints(minWidth: 62), child: Text(_lib(c), textAlign: TextAlign.center, style: texte(13, w: FontWeight.w700)))),
+          ConstrainedBox(constraints: const BoxConstraints(minWidth: 30), child: Text(_lib(c), textAlign: TextAlign.center, style: texte(15, w: FontWeight.w600))),
           _bouton('+', true, plus),
         ]),
       );
     }
+    final img = l.image;
     return Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
-      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: kT, width: 1.5), borderRadius: BorderRadius.circular(14)),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: const Color(0xFFE1E5DC), width: 1), borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(width: 46, height: 46, decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(10)), child: const Icon(Icons.inventory_2_outlined, color: kN, size: 22)),
-          const SizedBox(width: 10),
+          Container(
+            width: 52, height: 52, clipBehavior: Clip.antiAlias, padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(color: const Color(0xFFF3F6F0), borderRadius: BorderRadius.circular(10)),
+            child: img.startsWith('http') || img.startsWith('/') ? Image.network(img.startsWith('http') ? img : '${Api.base}$img', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.inventory_2_outlined, color: kN, size: 22)) : const Icon(Icons.inventory_2_outlined, color: kN, size: 22),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(l.titre, style: titre(14)),
-              const SizedBox(height: 2),
-              Text(l.detail, style: texte(12, c: kG)),
+              Text(l.titre, style: titre(16)),
+              const SizedBox(height: 3),
+              Text(l.detail, style: texte(12.5, c: kG).copyWith(height: 1.4)),
             ]),
           ),
         ]),
-        const SizedBox(height: 9),
+        const SizedBox(height: 12),
         Row(children: [
-          if (stepper != null) stepper,
+          if (stepper != null) ...[stepper, const SizedBox(width: 12)],
+          if (c != null && c['modifiable'] == true) ...[_lien(Icons.edit_outlined, ouvre ? 'Ouverture…' : 'Modifier', occupe ? null : _modifier), const SizedBox(width: 12)],
+          _lien(Icons.delete_outline_rounded, 'Retirer', occupe ? null : () => etat.supprimer(widget.i)),
           if (occupe) Padding(padding: const EdgeInsets.only(left: 8), child: Text('Calcul…', style: texte(12, c: kG))),
           const Spacer(),
-          Text(euros(l.prix), style: titre(15)),
+          Text(euros(l.prix), style: titre(17)),
         ]),
         if (err != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(err!, style: texte(12.5, c: const Color(0xFFB3261E)))),
-        const SizedBox(height: 10),
-        Row(children: [
-          if (c != null && c['modifiable'] == true) ...[
-            GestureDetector(
-              onTap: occupe ? null : _modifier,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-                decoration: BoxDecoration(color: Colors.white, border: Border.all(color: kN, width: 2), borderRadius: BorderRadius.circular(13), boxShadow: const [BoxShadow(color: kN, offset: Offset(3, 3))]),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [if (!ouvre) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.edit_outlined, size: 14, color: kN)), Text(ouvre ? 'Ouverture…' : 'Modifier', style: texte(12, w: FontWeight.w700))]),
-              ),
-            ),
-            const SizedBox(width: 10),
-          ],
-          GestureDetector(
-            onTap: occupe ? null : () => etat.supprimer(widget.i),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-              decoration: BoxDecoration(border: Border.all(color: kT, width: 1.5), borderRadius: BorderRadius.circular(99)),
-              child: Text('Retirer', style: texte(12, w: FontWeight.w700)),
-            ),
-          ),
-        ]),
       ]),
     );
   }
