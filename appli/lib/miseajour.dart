@@ -45,7 +45,9 @@ class _Pop extends StatelessWidget {
         backgroundColor: Colors.white,
         insetPadding: const EdgeInsets.symmetric(horizontal: 28),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: Padding(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400), // tablette et Chromebook : carte compacte au milieu, pas sur toute la largeur
+          child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 22, 20, 14),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Container(
@@ -82,6 +84,7 @@ class _Pop extends StatelessWidget {
                 child: const Text('Plus tard', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _gris)),
               ),
           ]),
+        ),
         ),
       );
 }
