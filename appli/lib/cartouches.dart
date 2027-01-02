@@ -128,6 +128,8 @@ Widget _pastilleCoul(String code, {double t = 14, Color bord = kN}) => Container
 
 // ---------------------------------------------------------------- page famille (écran 4)
 
+const Map<String, String> _logos = {'HP': 'hp', 'Canon': 'canon', 'Epson': 'epson', 'Brother': 'brother', 'Samsung': 'samsung', 'Lexmark': 'lexmark'};
+
 class PageCartouches extends StatefulWidget {
   const PageCartouches({super.key});
   @override
@@ -147,7 +149,7 @@ class _PageCartouchesState extends State<PageCartouches> {
   List sugImps = const [], sugFiches = const [];
   Map? res;
   static const _base = ['HP', 'Canon', 'Epson', 'Brother', 'Samsung', 'Lexmark'];
-  static const _bord = Color(0xFFE1E5DC), _trait = Color(0xFFEEF1EB), _gris = Color(0xFF8A9186), _pale = Color(0xFFF3F6F0);
+  static const _bord = Color(0xFFE1E5DC), _trait = Color(0xFFEEF1EB), _gris = Color(0xFF8A9186);
 
   @override
   void initState() {
@@ -283,7 +285,14 @@ class _PageCartouchesState extends State<PageCartouches> {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             child: Row(children: [
-              Container(width: 32, height: 32, alignment: Alignment.center, decoration: BoxDecoration(color: _pale, borderRadius: BorderRadius.circular(9)), child: Text(ini, style: titre(12))),
+              // maquette Q (02/01/2027) : logo de la marque dans un petit cadre blanc, initiales pour les autres marques
+              Container(
+                width: 80, height: 36, alignment: Alignment.center,
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFFEEF0EC))),
+                child: _logos[nom] != null
+                    ? Padding(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7), child: Image.network('${Api.base}/assets/marques/${_logos[nom]}.png', fit: BoxFit.contain, errorBuilder: (_, __, ___) => Text(ini, style: titre(12))))
+                    : Text(ini, style: titre(13)),
+              ),
               const SizedBox(width: 12),
               Expanded(child: Text(nom, style: texte(15, w: FontWeight.w600))),
               _chev(),

@@ -173,6 +173,7 @@ class MenuInfos extends StatelessWidget {
                 Text('Atelier Mika', style: titre(16)),
                 const SizedBox(height: 4),
                 Text('3 rue de la Fragonnette, 85140 Chauché', style: texte(13.5)),
+                Text('Point relais UPS Access Point™ dès le 4 janvier 2027', style: texte(13.5, w: FontWeight.w600)),
                 Wrap(children: [
                   GestureDetector(onTap: () => launchUrl(Uri.parse('tel:0259154275')), child: Text('02 59 15 42 75', style: texte(13.5))),
                   Text(' · ', style: texte(13.5)),

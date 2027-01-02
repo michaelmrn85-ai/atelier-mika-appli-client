@@ -48,12 +48,19 @@ class CarteCommandeLive extends StatefulWidget {
 
 class _CarteCommandeLiveState extends State<CarteCommandeLive> {
   bool enLigne = true;
+  String sous = '';   // maquette T : « jusqu'à 19 h » / « Réouverture lundi à 9 h »
   Map<String, dynamic>? enCours;
   @override
   void initState() {
     super.initState();
     Api.get('/api/chat/statut', silencieux: true).then((r) {
-      if (mounted && r.ok) setState(() => enLigne = r.m['enLigne'] == true);
+      if (mounted && r.ok) {
+        setState(() {
+          enLigne = r.m['enLigne'] == true;
+          final j = r.m['jusqua'], o = r.m['reouverture'];
+          sous = enLigne ? (j != null ? 'Réponse en quelques minutes jusqu’à $j' : '') : (o != null ? 'Réouverture $o' : '');
+        });
+      }
     });
     _memo().then((L) {
       if (mounted && L.isNotEmpty) setState(() => enCours = L.first);
@@ -88,11 +95,12 @@ class _CarteCommandeLiveState extends State<CarteCommandeLive> {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Container(width: 7, height: 7, decoration: BoxDecoration(color: enLigne ? kN : const Color(0xFF9AA394), shape: BoxShape.circle)),
                   const SizedBox(width: 6),
-                  Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(enLigne ? 'En ligne' : 'Fermé · préparé dès l’ouverture', maxLines: 1, style: texte(10.5, w: FontWeight.w700, c: enLigne ? kN : const Color(0xFFC8CFC5))))),
+                  Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(enLigne ? 'Ouvert · en direct' : 'Fermé · préparé dès l’ouverture', maxLines: 1, style: texte(10.5, w: FontWeight.w700, c: enLigne ? kN : const Color(0xFFC8CFC5))))),
                 ]),
               ),
               const SizedBox(height: 4),
               Text('Commande en live', style: titre(18, c: Colors.white), maxLines: 1, overflow: TextOverflow.ellipsis),
+              if (sous.isNotEmpty) Text(sous, style: texte(11.5, c: const Color(0xFFB8C0B3)), maxLines: 2, overflow: TextOverflow.ellipsis),
             ]),
           ),
           const SizedBox(width: 6),
