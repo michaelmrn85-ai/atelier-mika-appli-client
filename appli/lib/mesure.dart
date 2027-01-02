@@ -9,8 +9,8 @@ import 'familles.dart';
 import 'shell.dart';
 
 /// Visites de l'appli, envoyées anonymement à la Gestion (module « Trafic WEB », canal « appli »).
-/// Aucun identifiant de l'appareil : un numéro tiré au hasard à chaque ouverture de l'appli. Un client connecté est reconnu
-/// par sa session, comme sur le site.
+/// Aucun identifiant de l'appareil : un numéro tiré au hasard à chaque ouverture de l'appli. Jamais rattaché au compte du client
+/// (décision de Michaël, 02/01/2027) : la session n'est pas envoyée avec les statistiques.
 class Mesure with WidgetsBindingObserver {
   static final Mesure _m = Mesure._();
   Mesure._();
@@ -63,7 +63,7 @@ class Mesure with WidgetsBindingObserver {
   void _envoyer(String evt, String page) {
     final corps = jsonEncode({'sid': _sid, 'evt': evt, 'page': page, 'canal': 'appli', if (evt == 'vue') 'ref': 'appli', if (evt == 'ping') 'ecran': _dernier});
     http
-        .post(Uri.parse('${Api.base}/api/stats'), headers: {...Api.enteteCompte, 'Content-Type': 'application/json'}, body: corps)
+        .post(Uri.parse('${Api.base}/api/stats'), headers: {'Content-Type': 'application/json'}, body: corps)
         .timeout(const Duration(seconds: 10))
         .catchError((_) => http.Response('', 0));
   }
