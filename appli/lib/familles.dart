@@ -1,3 +1,4 @@
+import 'livre_photo.dart';
 import 'parcours_photos.dart';
 import 'parcours_grand.dart';
 import 'parcours_supports.dart';
@@ -5,7 +6,6 @@ import 'parcours_plie.dart';
 import 'parcours_bache.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'api.dart';
 import 'commun.dart';
 import 'hivernage.dart';
@@ -282,28 +282,6 @@ Widget visuelFamille(String k, double l, double h, {double r = 14}) {
   }
   final t = Familles.i.tuiles(k);
   return t.isNotEmpty ? visuelTuile(t.first, l, h, r: r) : Container(width: l, height: h, decoration: BoxDecoration(color: kD, borderRadius: BorderRadius.circular(r)));
-}
-
-/// Livre photo : nom, prix et description viennent de la Gestion ; la création du livre se fait dans l'éditeur en ligne du site
-class LivrePhoto extends StatelessWidget {
-  const LivrePhoto({super.key});
-  @override
-  Widget build(BuildContext context) {
-    final p = Familles.i.produits.where((x) => x['famille'] == 'livre').firstOrNull;
-    final prix = p != null && p['ttc'] is num ? '${(p['ttc'] as num).toStringAsFixed(2).replaceAll('.', ',')} €' : '';
-    return Scaffold(
-      appBar: const Haut(titreTxt: 'Livre photo', retour: true, panier: false),
-      body: ListView(padding: const EdgeInsets.all(18), children: [
-        Text('${p?['nom'] ?? 'Livre photo'}', style: titre(22)),
-        if (prix.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text('$prix TTC', style: titre(18))),
-        if ('${p?['description'] ?? ''}'.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('${p?['description']}', style: texte(15, c: kG))),
-        const SizedBox(height: 18),
-        Text('Le livre se crée dans l’éditeur en ligne d’Atelier Mika, puis il est imprimé et relié à Chauché.', style: texte(14.5, c: kG)),
-        const SizedBox(height: 20),
-        BoutonVert('Créer mon livre', () => launchUrl(Uri.parse('${Api.base}/livre-photo.html'), mode: LaunchMode.externalApplication)),
-      ]),
-    );
-  }
 }
 
 /// Ce qu'ouvre une tuile (mêmes liens que le site)
